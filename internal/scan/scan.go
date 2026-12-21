@@ -113,13 +113,12 @@ func (s *Scanner) ScanLine(file string, lineNo int, line string) []Finding {
 	if len(line) < 8 || strings.Contains(line, AllowMarker) {
 		return nil
 	}
-	lower := strings.ToLower(line)
 	buf := s.scratch.Get().(*[]bool)
-	candidates := s.filter.Candidates(lower, *buf)
+	candidates := s.filter.Candidates(line, *buf)
 	s.scratch.Put(buf)
 	var out []Finding
 	for _, r := range candidates {
-		for _, m := range r.FindAll(line, lower) {
+		for _, m := range r.Match(line) {
 			if s.Config.AllowedSecret(m.Secret) {
 				continue
 			}

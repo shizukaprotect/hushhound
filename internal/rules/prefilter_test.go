@@ -15,7 +15,7 @@ func TestPrefilterMatchesNaive(t *testing.T) {
 	p := rules.NewPrefilter(rs)
 	seen := make([]bool, len(rs))
 	lines := []string{"", "nothing here", "token = ghp_abc", "aws secret", "xoxb-1 and sk_live_ and ghp_",
-		"ghghghp_", "SK.EYJ sk.eyj", "a://b", "q~", "-us1", "pat", strings.Repeat("a", 30)}
+		"ghghghp_", "SK.EYJ sk.eyj", "GHP_ABC", "Token = XOXB-1", "a://b", "q~", "-us1", "pat", strings.Repeat("a", 30)}
 	for _, l := range lines {
 		lower := strings.ToLower(l)
 		var want []string
@@ -29,7 +29,7 @@ func TestPrefilterMatchesNaive(t *testing.T) {
 			}
 		}
 		var got []string
-		for _, r := range p.Candidates(lower, seen) {
+		for _, r := range p.Candidates(l, seen) { // mixed case in, same answer
 			got = append(got, r.ID)
 		}
 		if strings.Join(got, ",") != strings.Join(want, ",") {

@@ -5,6 +5,12 @@ package rules
 // each byte costs one table lookup. With about a hundred rules this replaces a hundred
 // substring searches per line; the regexes then run only for rules that can match.
 type Prefilter struct {
+	// Bytes that occur in no keyword all behave alike, so the table has one column per byte
+	// class instead of 256: class[b] is the column of byte b, and the table stays small enough
+	// to sit in the CPU cache.
+	class  [256]uint8
+	width  int32
+	table  []int32 // table[state*width + class]
 	delta  [][256]int32
 	out    [][]int32 // rule indices whose keyword ends in this state (suffixes merged in)
 	always []int32   // rules without keywords run on every line
@@ -67,16 +73,50 @@ func NewPrefilter(rs []*Rule) *Prefilter {
 			}
 		}
 	}
+	// compress: class 0 for bytes in no keyword, then one class per keyword byte
+	used := [256]bool{}
+	for _, r := range rs {
+		for _, k := range r.Keywords {
+			for j := 0; j < len(k); j++ {
+				used[k[j]] = true
+			}
+		}
+	}
+	p.width = 1
+	for b := 0; b < 256; b++ {
+		if used[b] {
+			p.class[b] = uint8(p.width)
+			p.width++
+		}
+	}
+	// ASCII case folding happens here, so lines need no strings.ToLower before the scan
+	for b := 'A'; b <= 'Z'; b++ {
+		p.class[b] = p.class[b+('a'-'A')]
+	}
+	rep := make([]int, p.width) // a byte standing for each class
+	for b := 255; b >= 0; b-- {
+		if b < 'A' || b > 'Z' {
+			rep[p.class[b]] = b
+		}
+	}
+	p.table = make([]int32, int32(len(p.delta))*p.width)
+	for s := range p.delta {
+		for c := int32(0); c < p.width; c++ {
+			p.table[int32(s)*p.width+c] = p.delta[s][rep[c]]
+		}
+	}
+	p.delta = nil
 	return p
 }
 
-// Candidates returns the rules worth running on a lowercase line, each once, in rule order.
+// Candidates returns the rules worth running on a line, each once, in rule order. Keywords
+// match regardless of ASCII case.
 // seen is scratch space reused between calls (len(seen) >= number of rules).
 func (p *Prefilter) Candidates(lower string, seen []bool) []*Rule {
 	var hits []int32
 	s := int32(0)
 	for i := 0; i < len(lower); i++ {
-		s = p.delta[s][lower[i]]
+		s = p.table[s*p.width+int32(p.class[lower[i]])]
 		if o := p.out[s]; o != nil {
 			hits = append(hits, o...)
 		}

@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.3.0] — 2026-12-21
+
+### Added
+- 122 new rules: 219 content rules instead of 97, 222 with the three file-name rules.
+  - 75 keyword-context rules for providers whose keys have no prefix (Asana, Algolia,
+    Datadog, Dropbox, Twitch, Twitter, Zendesk, Plaid, …): the key counts only next to the
+    provider's name, as in `ASANA_CLIENT_SECRET="…"`.
+  - 41 more prefixed token formats: Google OAuth, Amazon Bedrock, OpenRouter, LangSmith,
+    Langfuse, Pinecone, Neon, Render, Netlify, Tailscale, Buildkite, CircleCI, Contentful,
+    PostHog, HubSpot, Atlassian, Bitbucket, Braintree, Square, Flutterwave, MaxMind, and more.
+  - HTTP and config rules: `Authorization: Basic` (only when it decodes to `user:password`)
+    and `Bearer` headers, `curl -u`, WireGuard private keys, Docker `config.json` and `.npmrc`
+    credentials.
+- Every new rule's regex and test sample are generated from one declaration.
+- The README compares leakhound with gitleaks and trufflehog.
+
+### Changed
+- The keyword prefilter folds ASCII case itself and uses a compressed table, so scans stay as
+  fast as 0.2 with more than twice the rules.
+- A token format's prefilter keyword is its longest literal.
+
 ## [0.2.2] — 2026-12-21
 
 ### Changed

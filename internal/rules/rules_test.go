@@ -1,6 +1,7 @@
 package rules_test
 
 import (
+	"encoding/base64"
 	"strings"
 	"testing"
 
@@ -148,7 +149,7 @@ func TestRuleIDsUnique(t *testing.T) {
 			t.Errorf("%s has no keywords: its regex would run on every line", r.ID)
 		}
 	}
-	if len(seen) < 90 {
+	if len(seen) < 200 {
 		t.Errorf("only %d rules", len(seen))
 	}
 }
@@ -181,4 +182,61 @@ func TestMoreCoreRules(t *testing.T) {
 func uuid(seed int64) string {
 	h := td.Rand(seed, 32, "0123456789abcdef")
 	return h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
+}
+
+// Every keyword-context format is tested from its own declaration: the sample is found with
+// exactly its value as the secret, and the value alone, without the provider's name, is not.
+func TestContextFormats(t *testing.T) {
+	for i, c := range rules.ContextFormats() {
+		line, value := c.Sample(int64(2000 + i))
+		r := c.Rule()
+		if m := r.FindAll(line, strings.ToLower(line)); len(m) != 1 || m[0].Secret != value {
+			t.Errorf("%s: %q gave %v", c.ID, line, m)
+		}
+		for _, other := range []string{
+			strings.ToUpper(c.Names[0]) + "_SECRET: '" + value + "'",
+			`{"` + c.Names[0] + `_token": "` + value + `"}`,
+		} {
+			if m := r.FindAll(other, strings.ToLower(other)); len(m) != 1 {
+				t.Errorf("%s: not found in %q", c.ID, other)
+			}
+		}
+		if m := r.FindAll(`value = "`+value+`"`, `value = "`+strings.ToLower(value)+`"`); len(m) != 0 {
+			t.Errorf("%s: matched without its provider name", c.ID)
+		}
+	}
+}
+
+func TestStructuralRules(t *testing.T) {
+	cred := base64.StdEncoding.EncodeToString([]byte("deploy:" + td.Rand(80, 16, td.Alnum)))
+	cases := map[string]string{
+		"basic-auth-header":     "Authorization: Basic " + cred,
+		"bearer-token-header":   `headers = {"Authorization": "Bearer ` + td.Rand(81, 40, td.Alnum) + `"}`,
+		"curl-user-password":    "curl -s -u admin:" + td.Rand(82, 14, td.Alnum) + " https://api.example.com",
+		"wireguard-private-key": "PrivateKey = " + td.Rand(83, 42, td.Alnum) + "A=",
+		"docker-config-auth":    `"auth": "` + cred + `"`,
+		"npmrc-auth":            "//registry.example.com/:_authToken=" + td.Rand(84, 36, "0123456789abcdef-"),
+	}
+	for id, line := range cases {
+		got := find(line)
+		ok := false
+		for _, g := range got {
+			ok = ok || g == id
+		}
+		if !ok {
+			t.Errorf("%s: not found in %q (got %v)", id, line, got)
+		}
+	}
+	// base64 that is not user:password is not Basic credentials
+	for _, line := range []string{
+		"Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte(td.Rand(85, 24, td.Alnum))),
+		"Authorization: Bearer ${TOKEN}",
+		"curl -u user:$PASSWORD https://x",
+	} {
+		for _, g := range find(line) {
+			if g == "basic-auth-header" || g == "bearer-token-header" || g == "curl-user-password" {
+				t.Errorf("false positive %s on %q", g, line)
+			}
+		}
+	}
 }

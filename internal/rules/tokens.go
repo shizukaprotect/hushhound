@@ -33,6 +33,39 @@ func Run(alpha string, min, max int) Part {
 	return Part{class: a[0], alphabet: a[1], min: min, max: max}
 }
 
+// Cls is min to max characters of a regexp character class body such as `a-z0-9_\-`.
+func Cls(body string, min, max int) Part {
+	return Part{class: body, alphabet: expandClass(body), min: min, max: max}
+}
+
+// expandClass spells out a character class body: ranges, \- \. \/ \+ \= escapes and \w.
+func expandClass(body string) string {
+	var b strings.Builder
+	for i := 0; i < len(body); i++ {
+		c := body[i]
+		switch {
+		case c == '\\' && i+1 < len(body):
+			i++
+			switch body[i] {
+			case 'w':
+				b.WriteString("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_")
+			case 'd':
+				b.WriteString("0123456789")
+			default:
+				b.WriteByte(body[i])
+			}
+		case i+2 < len(body) && body[i+1] == '-' && body[i+2] != '\\':
+			for x := c; x <= body[i+2]; x++ {
+				b.WriteByte(x)
+			}
+			i += 2
+		default:
+			b.WriteByte(c)
+		}
+	}
+	return b.String()
+}
+
 // N is exactly n characters of a named alphabet.
 func N(alpha string, n int) Part { return Run(alpha, n, n) }
 
@@ -79,14 +112,19 @@ func (t TokenFormat) regex() string {
 	return `(?:^|[^A-Za-z0-9_\-])(` + b.String() + `)(?:$|[^` + tail + `])`
 }
 
-// keyword is the first literal, lowercased, used to skip lines quickly.
+// keyword is the longest literal, lowercased: the prefilter only runs the regex on lines that
+// contain it, and a longer keyword occurs on fewer lines.
 func (t TokenFormat) keyword() string {
+	best := ""
 	for _, p := range t.Parts {
-		if p.lit != "" {
-			return strings.ToLower(p.lit)
+		if len(p.lit) > len(best) {
+			best = p.lit
 		}
 	}
-	panic("token format " + t.ID + " has no literal")
+	if best == "" {
+		panic("token format " + t.ID + " has no literal")
+	}
+	return strings.ToLower(best)
 }
 
 // Sample returns a string in this format, for tests.
@@ -184,5 +222,47 @@ func TokenFormats() []TokenFormat {
 		{"slack-app-token", "Slack app-level token", h, []Part{Lit("xapp-"), N("digit", 1), Lit("-"), Run("UPPER", 8, 14), Lit("-"), Run("digit", 10, 16), Lit("-"), Run("lower", 32, 80)}},
 		{"scalingo-token", "Scalingo API token", h, []Part{Lit("tk-us-"), N("url", 48)}},
 		{"frameio-token", "Frame.io API token", h, []Part{Lit("fio-u-"), N("url", 64)}},
+		// more cloud, AI and developer platforms
+		{"google-oauth-client-secret", "Google OAuth client secret", h, []Part{Lit("GOCSPX-"), N("url", 28)}},
+		{"google-oauth-access-token", "Google OAuth access token", Medium, []Part{Lit("ya29."), Run("url", 60, 250)}},
+		{"aws-bedrock-api-key", "Amazon Bedrock API key", h, []Part{Lit("ABSK"), Run("b64", 109, 269)}},
+		{"adobe-client-secret", "Adobe client secret", h, []Part{Lit("p8e-"), N("alnum", 32)}},
+		{"artifactory-api-key", "JFrog Artifactory API key", h, []Part{Lit("AKCp"), N("alnum", 69)}},
+		{"clickhouse-cloud-secret", "ClickHouse Cloud API secret", h, []Part{Lit("4b1d"), N("alnum", 38)}},
+		{"openrouter-api-key", "OpenRouter API key", h, []Part{Lit("sk-or-v1-"), N("hex", 64)}},
+		{"langsmith-api-key", "LangSmith API key", h, []Part{Lit("lsv2_pt_"), N("hex", 32), Lit("_"), N("hex", 10)}},
+		{"langsmith-service-key", "LangSmith service key", h, []Part{Lit("lsv2_sk_"), N("hex", 32), Lit("_"), N("hex", 10)}},
+		{"langfuse-secret-key", "Langfuse secret key", h, []Part{Lit("sk-lf-"), N("hex", 8), Lit("-"), N("hex", 4), Lit("-"), N("hex", 4), Lit("-"), N("hex", 4), Lit("-"), N("hex", 12)}},
+		{"pinecone-api-key", "Pinecone API key", h, []Part{Lit("pcsk_"), Run("url", 60, 80)}},
+		{"neon-api-key", "Neon API key", h, []Part{Lit("napi_"), N("lower", 64)}},
+		{"render-api-key", "Render API key", h, []Part{Lit("rnd_"), N("alnum", 32)}},
+		{"netlify-pat", "Netlify personal access token", h, []Part{Lit("nfp_"), Run("alnum", 36, 40)}},
+		{"tailscale-key", "Tailscale API or auth key", h, []Part{Lit("tskey-"), Run("url", 40, 90)}},
+		{"buildkite-token", "Buildkite API token", h, []Part{Lit("bkua_"), N("hex", 40)}},
+		{"circleci-pat", "CircleCI personal API token", h, []Part{Lit("CCIPAT_"), N("alnum", 22), Lit("_"), N("hex", 40)}},
+		{"contentful-pat", "Contentful personal access token", h, []Part{Lit("CFPAT-"), N("url", 43)}},
+		{"posthog-personal-key", "PostHog personal API key", h, []Part{Lit("phx_"), Run("alnum", 40, 50)}},
+		{"hubspot-pat", "HubSpot private app token", h, []Part{Lit("pat-na1-"), N("hex", 8), Lit("-"), N("hex", 4), Lit("-"), N("hex", 4), Lit("-"), N("hex", 4), Lit("-"), N("hex", 12)}},
+		{"hubspot-pat-eu", "HubSpot private app token (EU)", h, []Part{Lit("pat-eu1-"), N("hex", 8), Lit("-"), N("hex", 4), Lit("-"), N("hex", 4), Lit("-"), N("hex", 4), Lit("-"), N("hex", 12)}},
+		{"atlassian-api-token", "Atlassian API token", h, []Part{Lit("ATATT3"), Run("url", 150, 250)}},
+		{"bitbucket-app-password", "Bitbucket app password", h, []Part{Lit("ATBB"), N("alnum", 32)}},
+		{"braintree-access-token", "Braintree / PayPal access token", h, []Part{Lit("access_token$production$"), N("lower", 16), Lit("$"), N("hex", 32)}},
+		{"square-production-token", "Square production access token", h, []Part{Lit("EAAA"), Run("url", 60, 64)}},
+		{"flutterwave-secret-key", "Flutterwave secret key", h, []Part{Lit("FLWSECK-"), N("hex", 32), Lit("-X")}},
+		{"flutterwave-encryption-key", "Flutterwave encryption key", h, []Part{Lit("FLWSECK"), N("hex", 12)}},
+		{"intra42-client-secret", "42 Intra client secret", h, []Part{Lit("s-s4t2ud-"), N("hex", 64)}},
+		{"maxmind-license-key", "MaxMind license key", h, []Part{N("alnum", 6), Lit("_"), N("alnum", 29), Lit("_mmk")}},
+		{"octopus-deploy-api-key", "Octopus Deploy API key", h, []Part{Lit("API-"), N("UPPER", 26)}},
+		{"openshift-user-token", "OpenShift user token", h, []Part{Lit("sha256~"), N("url", 43)}},
+		{"settlemint-application-token", "SettleMint application access token", h, []Part{Lit("sm_aat_"), N("alnum", 16)}},
+		{"settlemint-personal-token", "SettleMint personal access token", h, []Part{Lit("sm_pat_"), N("alnum", 16)}},
+		{"settlemint-service-token", "SettleMint service access token", h, []Part{Lit("sm_sat_"), N("alnum", 16)}},
+		{"new-relic-browser-key", "New Relic browser API key", Medium, []Part{Lit("NRJS-"), N("hex", 19)}},
+		{"new-relic-insert-key", "New Relic insert key", h, []Part{Lit("NRII-"), N("url", 32)}},
+		{"mailgun-api-key", "Mailgun private API key", h, []Part{Lit("key-"), N("hex", 32)}},
+		{"dropbox-short-lived-token", "Dropbox short-lived access token", h, []Part{Lit("sl."), Run("url", 130, 140)}},
+		{"yandex-api-key", "Yandex API key", h, []Part{Lit("AQVN"), Run("url", 35, 38)}},
+		{"zapier-webhook", "Zapier webhook URL", Medium, []Part{Lit("https://hooks.zapier.com/hooks/catch/"), Run("digit", 5, 12), Lit("/"), Run("lower", 5, 10)}},
+		{"sidekiq-pro-url", "Sidekiq Pro or Enterprise credentials in a URL", h, []Part{Lit("https://"), N("hex", 8), Lit(":"), N("hex", 8), Lit("@enterprise.contribsys.com")}},
 	}
 }

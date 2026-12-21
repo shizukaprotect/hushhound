@@ -3,9 +3,11 @@
 package rules
 
 import (
+	"encoding/base64"
 	"hash/crc32"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 )
 
 // Severity of a finding.
@@ -51,7 +53,8 @@ type Match struct {
 	Start  int // byte offset of the secret in the line
 }
 
-// FindAll runs the rule on one line.
+// FindAll runs the rule on one line, checking its keywords first. lower is the line in
+// lowercase.
 func (r *Rule) FindAll(line, lower string) []Match {
 	if len(r.Keywords) > 0 {
 		hit := false
@@ -65,6 +68,12 @@ func (r *Rule) FindAll(line, lower string) []Match {
 			return nil
 		}
 	}
+	return r.Match(line)
+}
+
+// Match runs the rule's regex and checks on a line whose keywords were already found (the
+// scanner's prefilter does that for all rules at once).
+func (r *Rule) Match(line string) []Match {
 	var out []Match
 	for _, idx := range r.Regex.FindAllStringSubmatchIndex(line, -1) {
 		s, e := idx[2*r.Group], idx[2*r.Group+1]
@@ -109,6 +118,20 @@ func checksumTail(prefix string) func(string) bool {
 	}
 }
 
+// basicCredentials accepts base64 that decodes to "user:password", the shape of HTTP Basic
+// credentials, so a random base64 blob after "Basic" or "auth" is not reported.
+func basicCredentials(v string) bool {
+	raw, err := base64.StdEncoding.DecodeString(v)
+	if err != nil {
+		raw, err = base64.RawStdEncoding.DecodeString(strings.TrimRight(v, "="))
+	}
+	if err != nil || !utf8.Valid(raw) {
+		return false
+	}
+	user, pass, ok := strings.Cut(string(raw), ":")
+	return ok && user != "" && len(pass) >= 4 && !IsPlaceholder(pass)
+}
+
 var (
 	// words joined by separators: identifiers, header names, routes, file names
 	wordsOnly = regexp.MustCompile(`^[A-Za-z]+(?:[\-_./|:][A-Za-z]*)*$`)
@@ -139,13 +162,16 @@ func plausibleGenericSecret(v string) bool {
 // re compiles with a word boundary that also works next to quotes, '=' and ':'.
 func re(expr string) *regexp.Regexp { return regexp.MustCompile(expr) }
 
-// Builtin returns the built-in content rules: the hand-written ones below, then the
-// prefix-based provider tokens from tokens.go. Each call returns fresh values, so callers may
+// Builtin returns the built-in content rules: the hand-written ones below, the prefix-based
+// provider tokens from tokens.go, and the keyword-context rules from context.go. Each call returns fresh values, so callers may
 // filter or extend the list.
 func Builtin() []*Rule {
 	out := core()
 	for _, t := range TokenFormats() {
 		out = append(out, t.Rule())
+	}
+	for _, c := range ContextFormats() {
+		out = append(out, c.Rule())
 	}
 	return out
 }
@@ -222,6 +248,22 @@ func core() []*Rule {
 			Keywords: []string{"sntrys_"}, Regex: re(`\b(sntrys_eyJ[A-Za-z0-9+/=]{40,}_[A-Za-z0-9+/]{43})`), Group: 1},
 		{ID: "putty-private-key", Description: "PuTTY private key file", Severity: High,
 			Keywords: []string{"putty-user-key-file-"}, Regex: re(`^(PuTTY-User-Key-File-[0-9]: \S+)`), Group: 1},
+		{ID: "basic-auth-header", Description: "HTTP Basic credentials in an Authorization header", Severity: High,
+			Keywords: []string{"basic "}, Regex: re(`(?i)authorization["']?\s*[:=]\s*["']?basic\s+([A-Za-z0-9+/]{12,}={0,2})`), Group: 1,
+			Check: basicCredentials},
+		{ID: "bearer-token-header", Description: "Bearer token in an Authorization header", Severity: Medium,
+			Keywords: []string{"bearer "}, Regex: re(`(?i)authorization["']?\s*[:=]\s*["']?bearer\s+([A-Za-z0-9_\-.~+/]{20,}=*)`), Group: 1,
+			Entropy: true, Check: func(s string) bool { return plausibleGenericSecret(s) && !strings.HasPrefix(s, "eyJ") }}, // JWTs: the jwt rule
+		{ID: "curl-user-password", Description: "Password passed to curl -u", Severity: High,
+			Keywords: []string{"curl"}, Regex: re(`\bcurl\b.*?\s(?:-u|--user)\s+['"]?[^:\s'"]+:([^\s'"@]{6,})`), Group: 1,
+			Check: func(s string) bool { return !IsPlaceholder(s) && !strings.HasPrefix(s, "$") }},
+		{ID: "wireguard-private-key", Description: "WireGuard private key", Severity: High,
+			Keywords: []string{"privatekey"}, Regex: re(`(?i)^\s*PrivateKey\s*=\s*([A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=)`), Group: 1},
+		{ID: "docker-config-auth", Description: "Registry credentials in a Docker config file", Severity: High,
+			Keywords: []string{`"auth"`}, Regex: re(`"auth"\s*:\s*"([A-Za-z0-9+/]{12,}={0,2})"`), Group: 1, Check: basicCredentials},
+		{ID: "npmrc-auth", Description: "Registry credentials in an .npmrc file", Severity: High,
+			Keywords: []string{"_auth", "_password"}, Regex: re(`^\s*(?://[^\s=]+:)?(?:_authToken|_auth|_password)\s*=\s*["']?([A-Za-z0-9+/=_\-.]{16,})["']?\s*$`), Group: 1,
+			Entropy: true, Check: func(s string) bool { return !strings.HasPrefix(s, "npm_") }},
 		{ID: "generic-secret", Description: "High-entropy value assigned to a secret-looking name", Severity: Medium,
 			Keywords: []string{"secret", "token", "passw", "pwd", "api_key", "apikey", "api-key", "access_key", "private_key", "auth", "credential"},
 			Regex: re(`(?i)(?:secret|token|passw(?:or)?d|pwd|api[_\-]?key|access[_\-]?key|private[_\-]?key|auth[_\-]?key|credentials?)` +

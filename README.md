@@ -13,7 +13,7 @@ In your files, in every commit of your git history, and in the commit you are ab
 [![Download](https://img.shields.io/badge/⬇_Download-binaries-cf222e?style=for-the-badge)](https://github.com/shizukaprotect/leakhound/releases/latest)
 [![GitHub Action](https://img.shields.io/badge/▶_Use_in-GitHub_Actions-2088ff?style=for-the-badge&logo=githubactions&logoColor=white)](#-github-action)
 [![Pre-commit](https://img.shields.io/badge/🛡_Add-pre--commit_hook-2ea44f?style=for-the-badge)](#-pre-commit-hook)
-[![Benchmark](https://img.shields.io/badge/⚡_3×_faster-than_gitleaks-6e40c9?style=for-the-badge)](#-compared-with-gitleaks)
+[![Benchmark](https://img.shields.io/badge/⚡_3–6×_faster-than_gitleaks_and_trufflehog-6e40c9?style=for-the-badge)](#-compared-with-gitleaks-and-trufflehog)
 
 <img src="docs/demo.gif" alt="leakhound finds a token in git history that a later commit removed, then blocks a commit that adds a .env file" width="820">
 
@@ -23,8 +23,8 @@ In your files, in every commit of your git history, and in the commit you are ab
 <tr>
 <td width="33%" valign="top">
 
-### 🔍 97 rules
-GitHub, AWS, OpenAI, Anthropic, Stripe, Slack and 60 more providers, private keys, passwords in URLs, risky files.
+### 🔍 222 rules
+GitHub, AWS, Google, OpenAI, Anthropic, Stripe, Slack and 200+ more formats, private keys, passwords in URLs and headers, risky files.
 
 </td>
 <td width="33%" valign="top">
@@ -36,7 +36,7 @@ GitHub and npm tokens are checked against their CRC32 checksum. Placeholders, UU
 <td width="33%" valign="top">
 
 ### ⚡ Fast
-One pass per line picks the rules that can match. About 3× faster than gitleaks on the same code.
+One pass per line picks the rules that can match. 3× faster than gitleaks, 6× faster than trufflehog.
 
 </td>
 </tr>
@@ -89,8 +89,8 @@ Exit codes: `0` clean · `1` secrets found · `2` error.
 
 | | Linux | macOS | Windows |
 | --- | :---: | :---: | :---: |
-| **amd64** | [⬇ tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.2.2/leakhound_0.2.2_linux_amd64.tar.gz) | [⬇ tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.2.2/leakhound_0.2.2_darwin_amd64.tar.gz) | [⬇ zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.2.2/leakhound_0.2.2_windows_amd64.zip) |
-| **arm64** | [⬇ tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.2.2/leakhound_0.2.2_linux_arm64.tar.gz) | [⬇ tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.2.2/leakhound_0.2.2_darwin_arm64.tar.gz) | [⬇ zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.2.2/leakhound_0.2.2_windows_arm64.zip) |
+| **amd64** | [⬇ tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.3.0/leakhound_0.3.0_linux_amd64.tar.gz) | [⬇ tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.3.0/leakhound_0.3.0_darwin_amd64.tar.gz) | [⬇ zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.3.0/leakhound_0.3.0_windows_amd64.zip) |
+| **arm64** | [⬇ tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.3.0/leakhound_0.3.0_linux_arm64.tar.gz) | [⬇ tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.3.0/leakhound_0.3.0_darwin_arm64.tar.gz) | [⬇ zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.3.0/leakhound_0.3.0_windows_arm64.zip) |
 
 Or with Go 1.22+: `go install github.com/shizukaprotect/leakhound@latest`. The `history` and
 `staged` commands also need `git`.
@@ -101,7 +101,7 @@ Or with Go 1.22+: `go install github.com/shizukaprotect/leakhound@latest`. The `
 **Linux**
 
 ```sh
-VERSION=0.2.2
+VERSION=0.3.0
 ARCHIVE=leakhound_${VERSION}_linux_amd64       # or linux_arm64
 curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -113,7 +113,7 @@ sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
 **macOS**
 
 ```sh
-VERSION=0.2.2
+VERSION=0.3.0
 ARCHIVE=leakhound_${VERSION}_darwin_arm64      # or darwin_amd64 on Intel
 curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -125,7 +125,7 @@ sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
 **Windows** (PowerShell)
 
 ```powershell
-$Version = "0.2.2"
+$Version = "0.3.0"
 $Archive = "leakhound_${Version}_windows_amd64"   # or windows_arm64
 Invoke-WebRequest "https://github.com/shizukaprotect/leakhound/releases/download/v$Version/$Archive.zip" -OutFile "$Archive.zip"
 (Get-FileHash "$Archive.zip" -Algorithm SHA256).Hash   # compare with the line in SHA256SUMS
@@ -136,7 +136,7 @@ Expand-Archive "$Archive.zip" -DestinationPath .
 **Build provenance:** every release file is attested by this repository's release workflow.
 
 ```sh
-gh attestation verify leakhound_0.2.2_linux_amd64.tar.gz --repo shizukaprotect/leakhound
+gh attestation verify leakhound_0.3.0_linux_amd64.tar.gz --repo shizukaprotect/leakhound
 ```
 
 </details>
@@ -216,7 +216,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/shizukaprotect/leakhound
-    rev: v0.2.2
+    rev: v0.3.0
     hooks:
       - id: leakhound
 ```
@@ -273,7 +273,7 @@ and, with the SARIF upload, as alerts in the **Security** tab.
 Output: `findings`, the number of findings.
 
 At a release tag the action downloads that release's binary and checks it against
-`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.2.2` stays on
+`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.3.0` stays on
 one version, and a commit SHA (the strongest pin) builds from source with `actions/setup-go`.
 
 </details>
@@ -339,7 +339,7 @@ leakhound history --baseline .leakhound-baseline.json
 
 ## 🔍 Rules
 
-**97 content rules and 3 file-name rules.** Run `leakhound rules` for the full list.
+**219 content rules and 3 file-name rules.** Run `leakhound rules` for the full list.
 
 | | Covers |
 | :---: | --- |
@@ -350,8 +350,10 @@ leakhound history --baseline .leakhound-baseline.json
 | 🤖 | OpenAI, Anthropic, Hugging Face, Perplexity, Groq, Replicate, xAI |
 | 💳 | Stripe, Shopify, Square, Shippo, Duffel, EasyPost |
 | 💬 | Slack, Discord, Teams, Telegram, Twilio, SendGrid, Brevo, Mailchimp |
-| 🛠 | Grafana, Sentry, New Relic, Dynatrace, Postman, Linear, Notion, Airtable, Figma, Typeform, Sourcegraph |
-| 🔑 | PEM and PuTTY private keys, JWTs, passwords in URLs, high-entropy `secret = "..."` values |
+| 🛠 | Grafana, Sentry, New Relic, Dynatrace, Postman, Linear, Notion, Airtable, Figma, Typeform, Sourcegraph, Atlassian, Bitbucket, Buildkite, CircleCI, PostHog |
+| 🧠 | Google OAuth, OpenRouter, LangSmith, Langfuse, Pinecone, Neon, Render, Netlify, Tailscale, Amazon Bedrock |
+| 🏷 | 75 services whose keys have no prefix, matched next to the service's name: Asana, Algolia, Datadog, Dropbox, Twitch, Twitter, Zendesk, Plaid, Mailgun and more |
+| 🔑 | PEM, PuTTY and WireGuard private keys, JWTs, passwords in URLs, `Authorization: Basic/Bearer` headers, `curl -u`, Docker and npm config credentials, high-entropy `secret = "..."` values |
 | 📄 | `.env`, `id_rsa`, `*.pem`, `*.p12`, keystores, `.netrc`, `.git-credentials`, `terraform.tfstate` |
 
 <details>
@@ -368,49 +370,54 @@ leakhound history --baseline .leakhound-baseline.json
 
 </details>
 
-## ⚡ Compared with gitleaks
+## ⚡ Compared with gitleaks and trufflehog
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/benchmark-dark.svg">
-  <img src="docs/benchmark-light.svg" alt="Scan time in seconds: leakhound is faster than gitleaks 8.30.1 on all seven codebases, 5.8 s against 16.8 s in total" width="820">
+  <img src="docs/benchmark-light.svg" alt="Scan time in seconds on seven codebases: leakhound 7.5 s, gitleaks 22.5 s, trufflehog 48.3 s in total" width="820">
 </picture>
 
-| | leakhound | gitleaks |
-| --- | :---: | :---: |
-| Total scan time, 8 codebases (45,319 files) | **5.8 s** | 16.8 s |
-| Findings on code with no real secrets | **93** | 207 |
-| Planted secrets found (of 36) | **36** | 34 |
-| Rules | 100 | **~220** |
-| Checksum-verified tokens · redaction by default · file-name rules | ✅ | ❌ |
-| Years of real-world use | ❌ | ✅ |
+| | leakhound | gitleaks | trufflehog |
+| --- | :---: | :---: | :---: |
+| Total scan time, 8 codebases (45,319 files) | **7.5 s** | 22.5 s | 48.3 s |
+| Findings on code with no real secrets | 95 | 207 | **75** |
+| Planted secrets found (of 36) | **36** | 34 | 23 |
+| Rules / detectors | 222 | ~220 | **~900** |
+| Checks if a key is live (needs network) | ❌ | ❌ | ✅ |
+| Redaction by default · file-name rules · checksum-verified tokens | ✅ | ❌ | ❌ |
+| Years of real-world use | ❌ | ✅ | ✅ |
 
 <details>
 <summary><b>Per-codebase results and how to read them</b></summary>
 
-Both tools scanned the same directories (`leakhound scan --no-git`, `gitleaks dir`) on one
-machine (2 cores, Intel Xeon 2.1 GHz), gitleaks 8.30.1, best of five runs. Findings count each
-distinct secret once per file.
+All three tools scanned the same directories (`leakhound scan --no-git`, `gitleaks dir`,
+`trufflehog filesystem --no-verification`) on one machine (2 cores, Intel Xeon 2.1 GHz),
+best of three runs. Findings count each distinct secret once per file, for every tool.
 
-| Codebase | Files | leakhound | gitleaks | leakhound findings | gitleaks findings |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Go 1.24 stdlib | 10,703 | 1.42 s | 3.82 s | 14 | 81 |
-| django | 7,109 | 0.67 s | 2.81 s | 4 | 8 |
-| react | 7,353 | 0.61 s | 2.17 s | 2 | 3 |
-| terraform | 5,677 | 0.45 s | 1.93 s | 9 | 65 |
-| express | 216 | 0.02 s | 0.51 s | 0 | 0 |
-| fastapi *(held out)* | 3,305 | 1.20 s | 1.45 s | 23 | 21 |
-| ansible *(held out)* | 5,885 | 0.41 s | 1.69 s | 13 | 10 |
-| rails *(held out)* | 5,071 | 0.96 s | 2.42 s | 28 | 19 |
+| Codebase | Files | leakhound | gitleaks | trufflehog | leakhound findings | gitleaks findings | trufflehog findings |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Go 1.24 stdlib | 10,703 | 1.45 s | 4.57 s | 12.91 s | 16 | 81 | 20 |
+| django | 7,109 | 0.77 s | 3.84 s | 6.30 s | 4 | 8 | 13 |
+| react | 7,353 | 0.78 s | 2.56 s | 6.75 s | 2 | 3 | 3 |
+| terraform | 5,677 | 0.76 s | 2.97 s | 4.33 s | 9 | 65 | 10 |
+| express | 216 | 0.04 s | 0.61 s | 2.84 s | 0 | 0 | 0 |
+| fastapi *(held out)* | 3,305 | 1.86 s | 2.31 s | 4.94 s | 23 | 21 | 2 |
+| ansible *(held out)* | 5,885 | 0.56 s | 2.56 s | 4.44 s | 13 | 10 | 19 |
+| rails *(held out)* | 5,071 | 1.32 s | 3.09 s | 5.75 s | 28 | 19 | 8 |
 
-- These repositories contain no real secrets, so nearly every finding from either tool is test
+- These repositories contain no real secrets, so nearly every finding from any tool is test
   data or a false alarm.
 - leakhound's filters were tuned on the first five codebases. On the three **held out** ones
-  it reports somewhat more than gitleaks, mostly passwords in test URLs.
-- The 36 planted secrets cover formats both tools support; gitleaks missed a Telegram bot token
-  and a password in a `postgres://` URL. leakhound's author wrote that test set.
+  it reports more than gitleaks, mostly passwords in test URLs.
+- trufflehog ran without verification, because verification calls each provider's API. Its
+  detectors also check structure (a private key must parse, a JWT must decode), which the
+  random values in the 36-secret test set do not satisfy, so its 23 understates it.
+  leakhound's author wrote that test set.
+- Adding 122 rules in 0.3.0 left leakhound's findings on these codebases unchanged.
 
-**Choose leakhound** for speed, verified tokens and redaction by default. **Choose gitleaks**
-for the widest rule set and a long track record. Running both is cheap.
+**Choose leakhound** for speed, low noise without network access and redaction by default.
+**Choose gitleaks** for a long track record. **Choose trufflehog** when you want each finding
+checked against the provider's API. Running two of them is cheap.
 
 </details>
 
@@ -448,7 +455,7 @@ or encoded can get through.
 
 <div align="center">
 
-[📖 Contributing](CONTRIBUTING.md) · [🔐 Security policy](SECURITY.md) · [📝 Changelog](CHANGELOG.md) · [⚖️ MIT License](LICENSE)
+[📖 Contributing](CONTRIBUTING.md) · [🔐 Security policy](SECURITY.md) · [📝 Changelog](CHANGELOG.md) · [⚖️ MIT License](LICENSE) · [Notice](NOTICE)
 
 If leakhound caught something for you, a ⭐ helps others find it.
 
