@@ -139,7 +139,7 @@ type Verifier struct {
 func New(version string) *Verifier {
 	return &Verifier{
 		Client:    &http.Client{Timeout: 10 * time.Second, CheckRedirect: noRedirects},
-		UserAgent: "leakhound/" + version + " (+https://github.com/shizukaprotect/leakhound; key check)",
+		UserAgent: "hushhound/" + version + " (+https://github.com/shizukaprotect/hushhound; key check)",
 		Workers:   4,
 	}
 }

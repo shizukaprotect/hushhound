@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Report a vulnerability in leakhound
-    url: https://github.com/shizukaprotect/leakhound/security/advisories/new
+  - name: Report a vulnerability in hushhound
+    url: https://github.com/shizukaprotect/hushhound/security/advisories/new
     about: Please report security problems privately, not in a public issue.

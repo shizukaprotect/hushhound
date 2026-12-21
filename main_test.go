@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	td "github.com/shizukaprotect/leakhound/internal/testdata"
+	td "github.com/shizukaprotect/hushhound/internal/testdata"
 )
 
 func runCLI(args ...string) (int, string, string) {
@@ -99,7 +99,7 @@ func TestJSONAndSARIF(t *testing.T) {
 func TestGitHubAnnotations(t *testing.T) {
 	dir, tok := leakyDir(t)
 	_, out, _ := runCLI("scan", "--no-git", "--format", "github", dir)
-	if !strings.HasPrefix(out, "::error file=deploy.sh,line=1,col=11,title=leakhound%3A github-pat::") || strings.Contains(out, tok) {
+	if !strings.HasPrefix(out, "::error file=deploy.sh,line=1,col=11,title=hushhound%3A github-pat::") || strings.Contains(out, tok) {
 		t.Fatalf("annotation: %q", out)
 	}
 }
@@ -143,7 +143,7 @@ func TestInstallHookAndStaged(t *testing.T) {
 		t.Fatalf("install-hook: %s", errs)
 	}
 	hook, err := os.ReadFile(filepath.Join(dir, ".git", "hooks", "pre-commit"))
-	if err != nil || !strings.Contains(string(hook), "leakhound staged") {
+	if err != nil || !strings.Contains(string(hook), "hushhound staged") {
 		t.Fatalf("hook: %v %s", err, hook)
 	}
 	// installing twice is fine; replacing someone else's hook is not
@@ -166,7 +166,7 @@ func TestInstallHookAndStaged(t *testing.T) {
 }
 
 func TestVersionAndRules(t *testing.T) {
-	if code, out, _ := runCLI("version"); code != 0 || !strings.HasPrefix(out, "leakhound ") {
+	if code, out, _ := runCLI("version"); code != 0 || !strings.HasPrefix(out, "hushhound ") {
 		t.Fatal(out)
 	}
 	if code, out, _ := runCLI("rules"); code != 0 || !strings.Contains(out, "github-pat") || !strings.Contains(out, "dotenv-file") {
@@ -174,5 +174,17 @@ func TestVersionAndRules(t *testing.T) {
 	}
 	if code, _, _ := runCLI("frobnicate"); code != exitError {
 		t.Fatal("unknown command")
+	}
+}
+
+func TestLegacyNamesStillWork(t *testing.T) {
+	dir := t.TempDir()
+	tok := td.ChecksumToken("ghp_", 41)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("t = "+tok+"\nu = "+td.ChecksumToken("ghp_", 42)+" # leakhound:allow\n"), 0o644)
+	// a .leakhound.json from before the rename still applies
+	os.WriteFile(filepath.Join(dir, ".leakhound.json"), []byte(`{"allow":{"regexes":["^`+tok+`$"]}}`), 0o644)
+	var out, errb bytes.Buffer
+	if code := run([]string{"scan", "--no-git", dir}, &out, &errb); code != 0 {
+		t.Fatalf("exit %d: %s %s", code, out.String(), errb.String())
 	}
 }

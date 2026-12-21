@@ -9,8 +9,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/shizukaprotect/leakhound/internal/rules"
-	"github.com/shizukaprotect/leakhound/internal/scan"
+	"github.com/shizukaprotect/hushhound/internal/rules"
+	"github.com/shizukaprotect/hushhound/internal/scan"
 )
 
 // Options for writing a report.
@@ -166,7 +166,7 @@ func SARIF(w io.Writer, findings []scan.Finding, o Options) error {
 		}
 		results = append(results, sarifResult{
 			RuleID: f.RuleID, Level: level(f.Severity), Message: sarifText{msg},
-			Locations: []sarifLocation{loc}, PartialFingerprints: map[string]string{"leakhound/v1": f.Fingerprint},
+			Locations: []sarifLocation{loc}, PartialFingerprints: map[string]string{"hushhound/v1": f.Fingerprint},
 		})
 	}
 	sort.Slice(srules, func(i, j int) bool { return srules[i].ID < srules[j].ID })
@@ -177,7 +177,7 @@ func SARIF(w io.Writer, findings []scan.Finding, o Options) error {
 		Schema:  "https://json.schemastore.org/sarif-2.1.0.json",
 		Version: "2.1.0",
 		Runs: []sarifRun{{
-			Tool:    sarifTool{Driver: sarifDriver{Name: "leakhound", Version: o.Version, InformationURI: "https://github.com/shizukaprotect/leakhound", Rules: srules}},
+			Tool:    sarifTool{Driver: sarifDriver{Name: "hushhound", Version: o.Version, InformationURI: "https://github.com/shizukaprotect/hushhound", Rules: srules}},
 			Results: results,
 		}},
 	}
@@ -201,7 +201,7 @@ func GitHub(w io.Writer, findings []scan.Finding) error {
 		if f.Line > 0 {
 			props += fmt.Sprintf(",line=%d,col=%d", f.Line, f.Column)
 		}
-		props += ",title=" + esc("leakhound: "+f.RuleID)
+		props += ",title=" + esc("hushhound: "+f.RuleID)
 		msg := f.Description
 		if f.Secret != "" {
 			msg += " (" + f.Secret + ")"
@@ -222,7 +222,7 @@ func GitHub(w io.Writer, findings []scan.Finding) error {
 // Markdown writes a summary table, for $GITHUB_STEP_SUMMARY or a pull request comment.
 func Markdown(w io.Writer, findings []scan.Finding) error {
 	if len(findings) == 0 {
-		_, err := fmt.Fprintln(w, "### leakhound: no secrets found :white_check_mark:")
+		_, err := fmt.Fprintln(w, "### hushhound: no secrets found :white_check_mark:")
 		return err
 	}
 	counts := map[rules.Severity]int{}
@@ -230,7 +230,7 @@ func Markdown(w io.Writer, findings []scan.Finding) error {
 		counts[f.Severity]++
 	}
 	cell := func(s string) string { return strings.NewReplacer("|", "\\|", "\n", " ", "`", "'").Replace(s) }
-	fmt.Fprintf(w, "### leakhound: %d finding(s)\n\n**%d high, %d medium, %d low.** Rotate a leaked secret at its provider first: deleting it from the code does not remove it from git history.\n\n",
+	fmt.Fprintf(w, "### hushhound: %d finding(s)\n\n**%d high, %d medium, %d low.** Rotate a leaked secret at its provider first: deleting it from the code does not remove it from git history.\n\n",
 		len(findings), counts[rules.High], counts[rules.Medium], counts[rules.Low])
 	fmt.Fprintln(w, "| Severity | Location | Finding | Secret | Commit |")
 	fmt.Fprintln(w, "| --- | --- | --- | --- | --- |")

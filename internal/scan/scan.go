@@ -21,13 +21,20 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"github.com/shizukaprotect/leakhound/internal/config"
-	"github.com/shizukaprotect/leakhound/internal/ml"
-	"github.com/shizukaprotect/leakhound/internal/rules"
+	"github.com/shizukaprotect/hushhound/internal/config"
+	"github.com/shizukaprotect/hushhound/internal/ml"
+	"github.com/shizukaprotect/hushhound/internal/rules"
 )
 
 // AllowMarker on a line (in any comment style) silences findings on that line.
-const AllowMarker = "leakhound:allow"
+const AllowMarker = "hushhound:allow"
+
+// legacyAllowMarker is the marker from before the rename (leakhound); it still works.
+const legacyAllowMarker = "leakhound:allow"
+
+func allowed(line string) bool {
+	return strings.Contains(line, AllowMarker) || strings.Contains(line, legacyAllowMarker)
+}
 
 // DefaultMaxFileSize skips files larger than this (minified bundles, data dumps).
 const DefaultMaxFileSize = 5 << 20
@@ -152,7 +159,7 @@ func (s *Scanner) ScanLine(file string, lineNo int, line string) []Finding {
 
 // scanLine is ScanLine with the test-file decision already made, once per file.
 func (s *Scanner) scanLine(file string, lineNo int, line string, inTest bool) []Finding {
-	if len(line) < 8 || strings.Contains(line, AllowMarker) {
+	if len(line) < 8 || allowed(line) {
 		return nil
 	}
 	out, mlHit := s.ruleFindings(file, lineNo, line, inTest)
@@ -341,7 +348,7 @@ func (s *Scanner) ScanReader(file string, r io.Reader) ([]Finding, error) {
 			found := s.scanLine(file, n, text, inTest)
 			// "abc" +
 			//     "def": a string literal split across two lines
-			if continued(prev) && startsQuoted(text) && !strings.Contains(text, AllowMarker) {
+			if continued(prev) && startsQuoted(text) && !allowed(text) {
 				found = append(found, s.joinedFindings(file, n-1, prev, text, inTest, append(prevFound, found...))...)
 			}
 			pem.watch(len(raw), found)
@@ -494,7 +501,7 @@ func (s *Scanner) ScanDir(root string, useGit bool) ([]Finding, []error) {
 		}()
 	}
 	for _, f := range files {
-		if s.Config.AllowedPath(f) || filepath.Base(f) == config.FileName {
+		if s.Config.AllowedPath(f) || config.IsConfigFile(filepath.Base(f)) {
 			continue
 		}
 		jobs <- f

@@ -31,7 +31,7 @@ type Model struct {
 	Threshold    float64  `json:"threshold"` // reported, as low severity
 	Medium       float64  `json:"medium"`    // reported as medium severity
 	Trees        []tree   `json:"trees"`
-	Trained      string   `json:"trained"` // what it was trained on, for `leakhound version`
+	Trained      string   `json:"trained"` // what it was trained on, for `hushhound version`
 }
 
 var (

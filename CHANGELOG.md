@@ -1,10 +1,21 @@
 # Changelog
 
-## [Unreleased]
+## [0.8.0] — 2026-12-21
+
+### Changed
+- **leakhound is now hushhound.** The repository, the command, the Go module
+  (`github.com/shizukaprotect/hushhound`), the GitHub Action (`shizukaprotect/hushhound@v0`),
+  the Homebrew formula and Scoop manifest, and the release archives
+  (`hushhound_0.8.0_linux_amd64.tar.gz`, …) all carry the new name. GitHub redirects the old
+  repository URL.
+- Upgrading: install `hushhound` and run `hushhound install-hook` once in each repository that
+  had the leakhound hook; it replaces it. `.leakhound.json` and `leakhound:allow` comments are
+  still honored, so no file has to change; `.hushhound.json` and `hushhound:allow` are the new
+  names. Baseline fingerprints are unchanged.
 
 ### Documentation
 - Benchmarks now include Nosey Parker 0.24.0 and Kingfisher 2.23.0, on CredData and on the
-  eight codebases. Nosey Parker is the fastest; leakhound finds the most credentials.
+  eight codebases. Nosey Parker is the fastest; hushhound finds the most credentials.
   `ml/evaluate.py` scores both (`--noseyparker`, `--kingfisher`).
 
 ## [0.7.0] — 2026-12-21

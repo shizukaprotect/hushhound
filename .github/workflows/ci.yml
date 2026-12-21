@@ -58,7 +58,7 @@ jobs:
             internal/scan/testdata/fuzz
             internal/ml/testdata/fuzz
 
-  # leakhound scans itself, through its own action, history included
+  # hushhound scans itself, through its own action, history included
   self-scan:
     runs-on: ubuntu-latest
     permissions:
@@ -78,13 +78,13 @@ jobs:
         uses: ./
         with:
           mode: history
-          sarif-file: leakhound.sarif
+          sarif-file: hushhound.sarif
           args: --min-severity medium
       - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         if: always() && github.event_name == 'push'
         with:
-          sarif_file: leakhound.sarif
-          category: leakhound
+          sarif_file: hushhound.sarif
+          category: hushhound
         continue-on-error: true
 
   # the published action, exactly as users run it: release binary download + checksum.
@@ -101,7 +101,7 @@ jobs:
         with:
           persist-credentials: false
       - id: lh
-        uses: shizukaprotect/leakhound@v0
+        uses: shizukaprotect/hushhound@v0
         with:
           sarif-file: ""
           # test files hold fake secrets on purpose; they are reported as low
@@ -128,10 +128,10 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-          brew tap shizukaprotect/leakhound "$GITHUB_WORKSPACE"
-          brew install shizukaprotect/leakhound/leakhound
-          leakhound version
-          brew test shizukaprotect/leakhound/leakhound
+          brew tap shizukaprotect/hushhound "$GITHUB_WORKSPACE"
+          brew install shizukaprotect/hushhound/hushhound
+          hushhound version
+          brew test shizukaprotect/hushhound/hushhound
       - name: Scoop
         if: runner.os == 'Windows'
         shell: pwsh
@@ -148,6 +148,6 @@ jobs:
           }
           Step "install" { Invoke-RestMethod -Uri https://get.scoop.sh -OutFile install-scoop.ps1; .\install-scoop.ps1 -RunAsAdmin }
           $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
-          Step "bucket" { scoop bucket add leakhound "https://github.com/$env:GITHUB_REPOSITORY" }
-          Step "install leakhound" { scoop install leakhound/leakhound }
-          Step "run" { leakhound version }
+          Step "bucket" { scoop bucket add hushhound "https://github.com/$env:GITHUB_REPOSITORY" }
+          Step "install hushhound" { scoop install hushhound/hushhound }
+          Step "run" { hushhound version }

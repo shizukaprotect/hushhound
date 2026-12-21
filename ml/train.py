@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Trains leakhound's candidate classifier on Samsung's CredData benchmark.
+"""Trains hushhound's candidate classifier on Samsung's CredData benchmark.
 
-    leakhound ml-features /path/to/CredData/data > features.jsonl
+    hushhound ml-features /path/to/CredData/data > features.jsonl
     python3 ml/train.py --meta /path/to/CredData/meta --features features.jsonl \
         --out internal/ml/model.json
 
 Repositories are split 70/30 by a hash of their ID, so no repository contributes to both
 training and testing. The decision threshold is chosen on a validation slice of the training
 repositories, never on the test repositories. The script prints test-set metrics; the README
-reports the end-to-end numbers measured with the leakhound binary.
+reports the end-to-end numbers measured with the hushhound binary.
 
 Requires numpy and scikit-learn. Only feature vectors are read: no secret values.
 """

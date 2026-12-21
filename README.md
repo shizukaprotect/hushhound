@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="leakhound: secret scanner for code and git history. 222 rules plus a machine-learning classifier, finds 1.8 times as many secrets as gitleaks, no dependencies." width="100%">
+  <img src="docs/banner.svg" alt="hushhound: secret scanner for code and git history. 222 rules plus a machine-learning classifier, finds 1.8 times as many secrets as gitleaks, no dependencies." width="100%">
 </p>
 
 <p align="center">
@@ -8,24 +8,28 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/shizukaprotect/leakhound/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/shizukaprotect/leakhound/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/shizukaprotect/leakhound/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/shizukaprotect/leakhound?color=e5534b"></a>
-  <a href="https://pkg.go.dev/github.com/shizukaprotect/leakhound"><img alt="Go Reference" src="https://pkg.go.dev/badge/github.com/shizukaprotect/leakhound.svg"></a>
+  <a href="https://github.com/shizukaprotect/hushhound/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/shizukaprotect/hushhound/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/shizukaprotect/hushhound/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/shizukaprotect/hushhound?color=e5534b"></a>
+  <a href="https://pkg.go.dev/github.com/shizukaprotect/hushhound"><img alt="Go Reference" src="https://pkg.go.dev/badge/github.com/shizukaprotect/hushhound.svg"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/shizukaprotect/leakhound/releases/latest"><img alt="Download binaries" src="https://img.shields.io/badge/Download-binaries-e5534b?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxwYXRoIGQ9Ik0xMiAxNVYzIiAvPjxwYXRoIGQ9Ik0yMSAxNXY0YTIgMiAwIDAgMS0yIDJINWEyIDIgMCAwIDEtMi0ydi00IiAvPjxwYXRoIGQ9Im03IDEwIDUgNSA1LTUiIC8+PC9zdmc+"></a>
+  <a href="https://github.com/shizukaprotect/hushhound/releases/latest"><img alt="Download binaries" src="https://img.shields.io/badge/Download-binaries-e5534b?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxwYXRoIGQ9Ik0xMiAxNVYzIiAvPjxwYXRoIGQ9Ik0yMSAxNXY0YTIgMiAwIDAgMS0yIDJINWEyIDIgMCAwIDEtMi0ydi00IiAvPjxwYXRoIGQ9Im03IDEwIDUgNSA1LTUiIC8+PC9zdmc+"></a>
   <a href="#github-action"><img alt="Use in GitHub Actions" src="https://img.shields.io/badge/Use_in-GitHub_Actions-2088ff?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxyZWN0IHdpZHRoPSI4IiBoZWlnaHQ9IjgiIHg9IjMiIHk9IjMiIHJ4PSIyIiAvPjxwYXRoIGQ9Ik03IDExdjRhMiAyIDAgMCAwIDIgMmg0IiAvPjxyZWN0IHdpZHRoPSI4IiBoZWlnaHQ9IjgiIHg9IjEzIiB5PSIxMyIgcng9IjIiIC8+PC9zdmc+"></a>
   <a href="#pre-commit-hook"><img alt="Add a pre-commit hook" src="https://img.shields.io/badge/Add-pre--commit_hook-2da44e?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjMiIC8+PGxpbmUgeDE9IjMiIHgyPSI5IiB5MT0iMTIiIHkyPSIxMiIgLz48bGluZSB4MT0iMTUiIHgyPSIyMSIgeTE9IjEyIiB5Mj0iMTIiIC8+PC9zdmc+"></a>
   <a href="#benchmark"><img alt="Benchmark" src="https://img.shields.io/badge/2–4×_faster-than_gitleaks_and_trufflehog-8250df?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxwYXRoIGQ9Ik0xNS45MTQgNGExLjUgMS41IDAgMCAwLTIuNDc0LTEuNTYxbC05IDlBMS41IDEuNSAwIDAgMCA1LjUgMTRoNC4wMDJhLjUuNSAwIDAgMSAuNDcxLjY2Nkw4LjA4NiAyMGExLjUgMS41IDAgMCAwIDIuNDc1IDEuNTZsOS05QTEuNSAxLjUgMCAwIDAgMTguNSAxMGgtMy45OTdhLjUuNSAwIDAgMS0uNDcyLS42Njd6IiAvPjwvc3ZnPg=="></a>
 </p>
 
 <p align="center">
-  <img src="docs/demo.gif" alt="leakhound finds a token in git history that a later commit removed, then blocks a commit that adds a .env file" width="100%">
+  <img src="docs/demo.gif" alt="hushhound finds a token in git history that a later commit removed, then blocks a commit that adds a .env file" width="100%">
 </p>
 
-## Why leakhound
+> **leakhound is now hushhound.** Same project, new name (0.8.0). Old links redirect, and
+> `.leakhound.json` files and `leakhound:allow` comments keep working. Run
+> `hushhound install-hook` once to replace an old pre-commit hook.
+
+## Why hushhound
 
 - <img src="docs/icons/rules.svg" width="18" height="18" alt=""> **222 rules.** GitHub, AWS, Google, OpenAI, Anthropic, Stripe, Slack and 200+ more formats, private keys, passwords in URLs and headers, risky files.
 - <img src="docs/icons/brain.svg" width="18" height="18" alt=""> **Finds what no pattern describes.** A small built-in classifier, trained on Samsung's labeled [CredData](#independent-samsung-creddata), judges values next to names like `password` or `apiKey`. On repositories it never saw it finds 1.8× as many credentials as the best of gitleaks, trufflehog, Nosey Parker and Kingfisher, at gitleaks' precision; 2.8× in audit mode.
@@ -40,15 +44,15 @@
 ## Quick start
 
 ```sh
-go install github.com/shizukaprotect/leakhound@latest
+go install github.com/shizukaprotect/hushhound@latest
 
-leakhound scan            # the files you have now
-leakhound history         # every commit, including deleted secrets
-leakhound install-hook    # block secrets in future commits
+hushhound scan            # the files you have now
+hushhound history         # every commit, including deleted secrets
+hushhound install-hook    # block secrets in future commits
 ```
 
 ```console
-$ leakhound history
+$ hushhound history
 HIGH settings.py:4:17  GitHub personal access token (classic)
     secret:      ghp_****** (40 chars)
     rule:        github-pat
@@ -64,25 +68,25 @@ Exit codes: `0` clean, `1` secrets found, `2` error.
 
 | System | 64-bit Intel / AMD | 64-bit ARM |
 | --- | --- | --- |
-| Linux | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.7.0/leakhound_0.7.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.7.0/leakhound_0.7.0_linux_arm64.tar.gz) |
-| macOS | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.7.0/leakhound_0.7.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.7.0/leakhound_0.7.0_darwin_arm64.tar.gz) |
-| Windows | [zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.7.0/leakhound_0.7.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.7.0/leakhound_0.7.0_windows_arm64.zip) |
+| Linux | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_linux_arm64.tar.gz) |
+| macOS | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_darwin_arm64.tar.gz) |
+| Windows | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_windows_arm64.zip) |
 
 **Homebrew** (macOS, Linux):
 
 ```sh
-brew tap shizukaprotect/leakhound https://github.com/shizukaprotect/leakhound
-brew install leakhound
+brew tap shizukaprotect/hushhound https://github.com/shizukaprotect/hushhound
+brew install hushhound
 ```
 
 **Scoop** (Windows):
 
 ```powershell
-scoop bucket add leakhound https://github.com/shizukaprotect/leakhound
-scoop install leakhound
+scoop bucket add hushhound https://github.com/shizukaprotect/hushhound
+scoop install hushhound
 ```
 
-**Go** 1.22+: `go install github.com/shizukaprotect/leakhound@latest`. The `history` and
+**Go** 1.22+: `go install github.com/shizukaprotect/hushhound@latest`. The `history` and
 `staged` commands also need `git`.
 
 <details>
@@ -91,42 +95,42 @@ scoop install leakhound
 **Linux**
 
 ```sh
-VERSION=0.7.0
-ARCHIVE=leakhound_${VERSION}_linux_amd64       # or linux_arm64
-curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
-curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/SHA256SUMS"
+VERSION=0.8.0
+ARCHIVE=hushhound_${VERSION}_linux_amd64       # or linux_arm64
+curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
+curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
 sha256sum --check --ignore-missing SHA256SUMS
 tar -xzf "${ARCHIVE}.tar.gz"
-sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
+sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
 ```
 
 **macOS**
 
 ```sh
-VERSION=0.7.0
-ARCHIVE=leakhound_${VERSION}_darwin_arm64      # or darwin_amd64 on Intel
-curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
-curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/SHA256SUMS"
+VERSION=0.8.0
+ARCHIVE=hushhound_${VERSION}_darwin_arm64      # or darwin_amd64 on Intel
+curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
+curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
 shasum -a 256 --check --ignore-missing SHA256SUMS
 tar -xzf "${ARCHIVE}.tar.gz"
-sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
+sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
 ```
 
 **Windows** (PowerShell)
 
 ```powershell
-$Version = "0.7.0"
-$Archive = "leakhound_${Version}_windows_amd64"   # or windows_arm64
-Invoke-WebRequest "https://github.com/shizukaprotect/leakhound/releases/download/v$Version/$Archive.zip" -OutFile "$Archive.zip"
+$Version = "0.8.0"
+$Archive = "hushhound_${Version}_windows_amd64"   # or windows_arm64
+Invoke-WebRequest "https://github.com/shizukaprotect/hushhound/releases/download/v$Version/$Archive.zip" -OutFile "$Archive.zip"
 (Get-FileHash "$Archive.zip" -Algorithm SHA256).Hash   # compare with the line in SHA256SUMS
 Expand-Archive "$Archive.zip" -DestinationPath .
-& ".\$Archive\leakhound.exe" version
+& ".\$Archive\hushhound.exe" version
 ```
 
 **Build provenance:** every release file is attested by this repository's release workflow.
 
 ```sh
-gh attestation verify leakhound_0.7.0_linux_amd64.tar.gz --repo shizukaprotect/leakhound
+gh attestation verify hushhound_0.8.0_linux_amd64.tar.gz --repo shizukaprotect/hushhound
 ```
 
 </details>
@@ -135,20 +139,20 @@ gh attestation verify leakhound_0.7.0_linux_amd64.tar.gz --repo shizukaprotect/l
 
 | Command | What it scans |
 | --- | --- |
-| `leakhound scan [path]` | Files in a directory; in a git repository, tracked files plus untracked ones that are not ignored |
-| `leakhound history [path] [revisions]` | Lines added by every commit, or only the given revisions |
-| `leakhound staged [path]` | What `git commit` is about to record (the pre-commit hook runs this) |
-| `leakhound install-hook [path]` | Installs a git pre-commit hook |
-| `leakhound rules` | Lists every rule with its severity |
+| `hushhound scan [path]` | Files in a directory; in a git repository, tracked files plus untracked ones that are not ignored |
+| `hushhound history [path] [revisions]` | Lines added by every commit, or only the given revisions |
+| `hushhound staged [path]` | What `git commit` is about to record (the pre-commit hook runs this) |
+| `hushhound install-hook [path]` | Installs a git pre-commit hook |
+| `hushhound rules` | Lists every rule with its severity |
 
 ```sh
-leakhound scan --no-git ~/projects                     # any folder, git or not
-leakhound history . main~50..main                      # only the last 50 commits of main
-leakhound scan --min-severity high --format json       # machine-readable, high only
-leakhound history --format sarif --output leaks.sarif  # for GitHub code scanning
-leakhound scan --ml all                                # audit: also likely passwords, as low
-leakhound scan --verify                                # ask providers which keys still work
-docker save myapp -o image.tar && leakhound scan image.tar   # every layer of an image
+hushhound scan --no-git ~/projects                     # any folder, git or not
+hushhound history . main~50..main                      # only the last 50 commits of main
+hushhound scan --min-severity high --format json       # machine-readable, high only
+hushhound history --format sarif --output leaks.sarif  # for GitHub code scanning
+hushhound scan --ml all                                # audit: also likely passwords, as low
+hushhound scan --verify                                # ask providers which keys still work
+docker save myapp -o image.tar && hushhound scan image.tar   # every layer of an image
 ```
 
 <details>
@@ -161,7 +165,7 @@ docker save myapp -o image.tar && leakhound scan image.tar   # every layer of an
 | `--min-severity` | Hide findings below `low`, `medium` or `high` |
 | `--baseline FILE` | Ignore findings recorded in a baseline |
 | `--write-baseline FILE` | Record all current findings in a baseline and exit `0` |
-| `--config FILE` | Use this config file (default: `.leakhound.json` in the scanned path) |
+| `--config FILE` | Use this config file (default: `.hushhound.json` in the scanned path) |
 | `--exit-zero` | Report findings but exit `0` |
 | `--no-redact` | Show secrets in full; only on your own machine, never in CI logs |
 | `--no-git` | `scan` only: walk the directory instead of asking git which files to scan |
@@ -193,7 +197,7 @@ value (an AWS secret key and its key ID, a Shopify token and its shop) are not c
 ## Pre-commit hook
 
 ```sh
-leakhound install-hook
+hushhound install-hook
 ```
 
 The hook scans only the lines being committed, in milliseconds, and never replaces a hook it
@@ -216,8 +220,8 @@ HIGH .env:1:30  Password in a connection URL
 
 2 finding(s): 1 high, 1 medium, 0 low
 
-leakhound: commit blocked. Remove the secret, or if it is not one, add "leakhound:allow" to the line
-or list it in .leakhound.json. To skip the check once: git commit --no-verify
+hushhound: commit blocked. Remove the secret, or if it is not one, add "hushhound:allow" to the line
+or list it in .hushhound.json. To skip the check once: git commit --no-verify
 ```
 
 </details>
@@ -229,17 +233,17 @@ Add to `.pre-commit-config.yaml`:
 
 ```yaml
 repos:
-  - repo: https://github.com/shizukaprotect/leakhound
-    rev: v0.7.0
+  - repo: https://github.com/shizukaprotect/hushhound
+    rev: v0.8.0
     hooks:
-      - id: leakhound
+      - id: hushhound
 ```
 
 </details>
 
 ## GitHub Action
 
-<a href="https://github.com/marketplace/actions/leakhound-git-secret-scanner"><img alt="GitHub Marketplace: Leakhound Git Secret Scanner" src="https://img.shields.io/badge/Marketplace-Leakhound_Git_Secret_Scanner-2088ff?style=flat-square&logo=github"></a>
+<a href="https://github.com/marketplace/actions/hushhound-git-secret-scanner"><img alt="GitHub Marketplace: Hushhound Git Secret Scanner" src="https://img.shields.io/badge/Marketplace-Hushhound_Git_Secret_Scanner-2088ff?style=flat-square&logo=github"></a>
 
 ```yaml
 name: secrets
@@ -253,21 +257,21 @@ permissions:
   security-events: write          # only needed for the SARIF upload
 
 jobs:
-  leakhound:
+  hushhound:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0          # full history, needed for mode: history
 
-      - uses: shizukaprotect/leakhound@v0
+      - uses: shizukaprotect/hushhound@v0
         with:
           mode: history
 
       - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
-          sarif_file: leakhound.sarif
+          sarif_file: hushhound.sarif
 ```
 
 Findings appear as **annotations** on the pull request, as a **summary table** on the job
@@ -280,14 +284,14 @@ page, and, with the SARIF upload, as alerts in the **Security** tab.
 | --- | --- | --- |
 | `mode` | `scan` | `scan` for the checked-out files, `history` for every commit |
 | `path` | `.` | Directory to scan |
-| `sarif-file` | `leakhound.sarif` | Where to write the SARIF report; empty to skip |
+| `sarif-file` | `hushhound.sarif` | Where to write the SARIF report; empty to skip |
 | `fail-on-findings` | `true` | Fail the step when secrets are found |
-| `args` | | Extra flags, e.g. `--min-severity high --baseline .leakhound-baseline.json` |
+| `args` | | Extra flags, e.g. `--min-severity high --baseline .hushhound-baseline.json` |
 
 Output: `findings`, the number of findings.
 
 At a release tag the action downloads that release's binary and checks it against
-`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.7.0` stays on
+`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.8.0` stays on
 one version, and a commit SHA (the strongest pin) builds from source with `actions/setup-go`.
 
 </details>
@@ -297,11 +301,11 @@ one version, and a commit SHA (the strongest pin) builds from source with `actio
 Silence one line with a comment:
 
 ```python
-TEST_KEY = "AKIAIOSFODNN7EXAMPLE"  # leakhound:allow
+TEST_KEY = "AKIAIOSFODNN7EXAMPLE"  # hushhound:allow
 ```
 
 <details>
-<summary><b><code>.leakhound.json</code> reference</b></summary>
+<summary><b><code>.hushhound.json</code> reference</b></summary>
 
 Put it in the repository root. Every field is optional; an unknown field is an error, so a
 typo cannot silently switch a setting off.
@@ -329,7 +333,7 @@ typo cannot silently switch a setting off.
 
 | Field | Meaning |
 | --- | --- |
-| `disable` | Rule IDs to switch off (see `leakhound rules`); `ml-secret` switches the classifier off |
+| `disable` | Rule IDs to switch off (see `hushhound rules`); `ml-secret` switches the classifier off |
 | `allow.paths` | Files to skip, as gitignore-style globs |
 | `allow.regexes` | Drop a finding when the secret matches one of these |
 | `rules` | Your own rules: `regex` is required, `group` picks the capture group holding the secret, lowercase `keywords` make it fast, `"entropy": true` also requires a random-looking value |
@@ -344,16 +348,16 @@ Record findings you have already dealt with (rotated keys, test fixtures) and fa
 new secrets. The baseline stores fingerprints, never the secrets.
 
 ```sh
-leakhound history --write-baseline .leakhound-baseline.json
-git add .leakhound-baseline.json
-leakhound history --baseline .leakhound-baseline.json
+hushhound history --write-baseline .hushhound-baseline.json
+git add .hushhound-baseline.json
+hushhound history --baseline .hushhound-baseline.json
 ```
 
 </details>
 
 ## Rules
 
-**219 content rules and 3 file-name rules.** Run `leakhound rules` for the full list.
+**219 content rules and 3 file-name rules.** Run `hushhound rules` for the full list.
 
 | Area | Covers |
 | --- | --- |
@@ -392,7 +396,7 @@ leakhound history --baseline .leakhound-baseline.json
 
 ## Benchmark
 
-Five scanners, default settings, one 2-core machine: leakhound 0.7.0, gitleaks 8.30.1,
+Five scanners, default settings, one 2-core machine: hushhound 0.8.0, gitleaks 8.30.1,
 trufflehog 3.100.2, Nosey Parker 0.24.0 and Kingfisher 2.23.0. Each ran without network
 access to providers (no key checks).
 
@@ -400,22 +404,22 @@ access to providers (no key checks).
 
 [CredData](https://github.com/Samsung/CredData) is a public benchmark of 15,758 credentials
 in 11,030 files from 337 open-source repositories, each line labeled by hand as a real
-credential or not. leakhound's classifier was trained on 60% of those repositories and its
+credential or not. hushhound's classifier was trained on 60% of those repositories and its
 threshold chosen on 10%; the table covers only the other **106 repositories (4,379
-credentials) that no part of leakhound was trained on**. A tool finds a credential if it
+credentials) that no part of hushhound was trained on**. A tool finds a credential if it
 reports any line of it.
 
 | Held-out repositories | Precision | Recall | F1 | Recall w/o UUID | Time, 1 GB |
 | --- | :---: | :---: | :---: | :---: | :---: |
-| **leakhound** | 0.840 | 0.381 | 0.524 | 0.482 | 17 s |
-| **leakhound `--ml all`** | 0.702 | **0.596** | **0.645** | **0.754** | 17 s |
+| **hushhound** | 0.840 | 0.381 | 0.524 | 0.482 | 17 s |
+| **hushhound `--ml all`** | 0.702 | **0.596** | **0.645** | **0.754** | 17 s |
 | gitleaks | 0.844 | 0.212 | 0.339 | 0.268 | 52 s |
 | Kingfisher `--confidence low` | 0.887 | 0.208 | 0.337 | 0.263 | 65 s |
 | Nosey Parker | 0.700 | 0.172 | 0.277 | 0.219 | 6 s |
 | Kingfisher | **0.902** | 0.101 | 0.182 | 0.127 | **4 s** |
 | trufflehog | 0.718 | 0.071 | 0.130 | 0.091 | 66 s |
 
-By default leakhound keeps gitleaks' precision and finds 1.8× as many credentials as the
+By default hushhound keeps gitleaks' precision and finds 1.8× as many credentials as the
 next tool; `--ml all` finds 2.8× as many at a precision of 0.70. Kingfisher is the most
 precise and Nosey Parker and Kingfisher are the fastest, but both report far fewer of
 CredData's credentials, most of which are passwords and keys without a known prefix.
@@ -429,7 +433,7 @@ CredData's credentials, most of which are passwords and keys without a known pre
   it is the more useful number.
 - Split: SHA-256 of the repository ID mod 10; 0–5 train, 6 validation, 7–9 test. No
   repository is in two parts. Earlier rule changes (0.5.0) were made after a run on the whole
-  dataset, so leakhound's rules are not fully independent of it; the classifier is.
+  dataset, so hushhound's rules are not fully independent of it; the classifier is.
 - Kingfisher ran with `--no-dedup`, so it reports every location as the others do; with its
   default deduplication its recall is 0.071. Its default reports high and medium confidence;
   `--confidence low` is shown too. Nosey Parker: `scan --git-history none`, then `report`.
@@ -442,10 +446,10 @@ CredData's credentials, most of which are passwords and keys without a known pre
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/benchmark-dark.svg">
-  <img src="docs/benchmark-light.svg" alt="Scan time in seconds on seven codebases, in total: Nosey Parker 6.5 s, leakhound 9.4 s, Kingfisher 9.7 s, gitleaks 20.6 s, trufflehog 41.8 s" width="100%">
+  <img src="docs/benchmark-light.svg" alt="Scan time in seconds on seven codebases, in total: Nosey Parker 6.5 s, hushhound 9.4 s, Kingfisher 9.7 s, gitleaks 20.6 s, trufflehog 41.8 s" width="100%">
 </picture>
 
-| | leakhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
+| | hushhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
 | --- | :---: | :---: | :---: | :---: | :---: |
 | Total scan time, 45,319 files | 9.4 s | 20.6 s | 41.8 s | **6.5 s** | 9.7 s |
 | Findings on code with no real secrets | 200 | 207 | 75 | 325 | **60** |
@@ -461,14 +465,14 @@ CredData's credentials, most of which are passwords and keys without a known pre
 <details>
 <summary><b>Per-codebase results and how to read them</b></summary>
 
-All five tools scanned the same directories (`leakhound scan --no-git`, `gitleaks dir`,
+All five tools scanned the same directories (`hushhound scan --no-git`, `gitleaks dir`,
 `trufflehog filesystem --no-verification`, `noseyparker scan --git-history none`,
 `kingfisher scan --no-validate --git-history none`), best of three runs. Findings count each
 distinct secret once per file.
 
 **Scan time**
 
-| Codebase | Files | leakhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
+| Codebase | Files | hushhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Go 1.24 stdlib | 10,703 | 2.89 s | 5.24 s | 11.28 s | 0.96 s | 2.45 s |
 | django | 7,109 | 0.99 s | 3.33 s | 5.46 s | 0.86 s | 1.06 s |
@@ -481,7 +485,7 @@ distinct secret once per file.
 
 **Findings**
 
-| Codebase | leakhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
+| Codebase | hushhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Go 1.24 stdlib | 76 | 81 | 20 | 48 | 23 |
 | django | 8 | 8 | 13 | 106 | 2 |
@@ -493,16 +497,16 @@ distinct secret once per file.
 | rails *(held out)* | 46 | 19 | 8 | 58 | 7 |
 
 - These repositories contain no real secrets, so nearly every finding from any tool is test
-  data or a false alarm. leakhound reports 160 of its 200 as `low` because they are in test
+  data or a false alarm. hushhound reports 160 of its 200 as `low` because they are in test
   files; `--min-severity medium` leaves 40. All 39 findings the classifier adds are in test
   files.
-- The 36 planted secrets cover formats every tool supports; leakhound's author wrote that
+- The 36 planted secrets cover formats every tool supports; hushhound's author wrote that
   test set. trufflehog's and Kingfisher's detectors check structure (a private key must
   parse), which its random values do not satisfy, so their counts understate them.
-- Nosey Parker uses Hyperscan and is the fastest here; leakhound is 2× faster than gitleaks
+- Nosey Parker uses Hyperscan and is the fastest here; hushhound is 2× faster than gitleaks
   and 4× faster than trufflehog, with the classifier, archive and base64 scanning on.
 
-**Choose leakhound** for finding the most credentials, including passwords and keys without
+**Choose hushhound** for finding the most credentials, including passwords and keys without
 a prefix, with redaction and test-file marking by default. **Choose Nosey Parker** for raw
 speed on large estates. **Choose Kingfisher or trufflehog** to check hundreds of key types
 against their providers. **Choose gitleaks** for a long track record. Running two is cheap.
@@ -517,9 +521,9 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
 - **Files:** in a git repository, `git ls-files` lists what to scan; elsewhere the directory is
   walked, skipping `node_modules`, `.venv` and similar folders. Binary files and files over
   5 MiB are skipped, symlinks are not followed, and files are scanned in parallel.
-- **History and staged changes:** leakhound reads `git log -p` and `git diff --cached` and
+- **History and staged changes:** hushhound reads `git log -p` and `git diff --cached` and
   scans only added lines. Git runs with external diff drivers and textconv switched off, so an
-  untrusted repository cannot make leakhound run anything.
+  untrusted repository cannot make hushhound run anything.
 - **Matching:** one Aho–Corasick pass over a line, case-insensitive and with a compact table,
   finds which rule keywords occur; only those rules' regular expressions run. Go's RE2 engine
   runs in linear time.
@@ -540,7 +544,7 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
   real-looking one. Fuzz tests for the diff parser, line scanner, glob compiler and candidate
   parser run in CI.
 
-leakhound is a safety net, not a guarantee: a secret in an unknown format, split across lines
+hushhound is a safety net, not a guarantee: a secret in an unknown format, split across lines
 or encoded can get through.
 
 </details>

@@ -20,7 +20,7 @@ Anything else:
    `TestIgnoresLookalikes` in `internal/rules/rules_test.go`.
 3. **Never write a secret-shaped string in the source**, not even a fake one: build test values
    at run time with the helpers in `internal/testdata` (`td.J("prefix", td.Rand(...))`).
-   leakhound scans itself in CI, and GitHub push protection blocks real-looking tokens.
+   hushhound scans itself in CI, and GitHub push protection blocks real-looking tokens.
 4. Add the rule to the table in the README and to the CHANGELOG.
 
 Prefer formats with a fixed prefix or a checksum. A rule that only matches "40 random

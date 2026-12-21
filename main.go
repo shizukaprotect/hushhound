@@ -1,4 +1,4 @@
-// Command leakhound finds secrets (API keys, tokens, private keys, .env files) in a directory,
+// Command hushhound finds secrets (API keys, tokens, private keys, .env files) in a directory,
 // in a git repository's history, or in the changes about to be committed.
 package main
 
@@ -17,12 +17,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shizukaprotect/leakhound/internal/config"
-	"github.com/shizukaprotect/leakhound/internal/ml"
-	"github.com/shizukaprotect/leakhound/internal/report"
-	"github.com/shizukaprotect/leakhound/internal/rules"
-	"github.com/shizukaprotect/leakhound/internal/scan"
-	"github.com/shizukaprotect/leakhound/internal/verify"
+	"github.com/shizukaprotect/hushhound/internal/config"
+	"github.com/shizukaprotect/hushhound/internal/ml"
+	"github.com/shizukaprotect/hushhound/internal/report"
+	"github.com/shizukaprotect/hushhound/internal/rules"
+	"github.com/shizukaprotect/hushhound/internal/scan"
+	"github.com/shizukaprotect/hushhound/internal/verify"
 )
 
 // version is set at build time (-ldflags "-X main.version=v1.0.0"); `go install` builds read
@@ -39,15 +39,15 @@ func getVersion() string {
 	return "dev"
 }
 
-const usage = `leakhound finds secrets before they leak.
+const usage = `hushhound finds secrets before they leak.
 
 Usage:
-  leakhound scan    [flags] [path]          scan files in a directory (default: .)
-  leakhound history [flags] [repo] [rev...] scan every commit in a git repository's history
-  leakhound staged  [flags] [repo]          scan staged changes (what the pre-commit hook runs)
-  leakhound install-hook [repo]             install a git pre-commit hook that runs "staged"
-  leakhound rules                           list the built-in rules
-  leakhound version
+  hushhound scan    [flags] [path]          scan files in a directory (default: .)
+  hushhound history [flags] [repo] [rev...] scan every commit in a git repository's history
+  hushhound staged  [flags] [repo]          scan staged changes (what the pre-commit hook runs)
+  hushhound install-hook [repo]             install a git pre-commit hook that runs "staged"
+  hushhound rules                           list the built-in rules
+  hushhound version
 
 Flags (scan, history, staged):
 `
@@ -105,7 +105,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	cmd, rest := args[0], args[1:]
 	switch cmd {
 	case "version", "--version", "-v":
-		fmt.Fprintln(stdout, "leakhound", getVersion())
+		fmt.Fprintln(stdout, "hushhound", getVersion())
 		return exitClean
 	case "rules":
 		return listRules(stdout)
@@ -122,7 +122,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		f.PrintDefaults()
 		return exitClean
 	default:
-		fmt.Fprintf(stderr, "leakhound: unknown command %q (try \"leakhound help\")\n", cmd)
+		fmt.Fprintf(stderr, "hushhound: unknown command %q (try \"hushhound help\")\n", cmd)
 		return exitError
 	}
 
@@ -140,16 +140,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		revs = fs.Args()[1:]
 	}
 	if cmd != "history" && len(revs) > 0 {
-		fmt.Fprintf(stderr, "leakhound %s: takes one path, got %d\n", cmd, fs.NArg())
+		fmt.Fprintf(stderr, "hushhound %s: takes one path, got %d\n", cmd, fs.NArg())
 		return exitError
 	}
 	if o.format != "text" && o.format != "json" && o.format != "sarif" && o.format != "github" && o.format != "markdown" {
-		fmt.Fprintf(stderr, "leakhound: unknown format %q\n", o.format)
+		fmt.Fprintf(stderr, "hushhound: unknown format %q\n", o.format)
 		return exitError
 	}
 	minRank, ok := map[string]int{"low": 0, "medium": 1, "high": 2}[o.minSeverity]
 	if !ok {
-		fmt.Fprintf(stderr, "leakhound: unknown severity %q\n", o.minSeverity)
+		fmt.Fprintf(stderr, "hushhound: unknown severity %q\n", o.minSeverity)
 		return exitError
 	}
 
@@ -160,15 +160,20 @@ func run(args []string, stdout, stderr io.Writer) int {
 			dir = filepath.Dir(target) // scanning one file: its folder holds the config
 		}
 		cfgPath = filepath.Join(dir, config.FileName)
+		if _, err := os.Stat(cfgPath); err != nil {
+			if legacy := filepath.Join(dir, config.LegacyFileName); fileExists(legacy) {
+				cfgPath = legacy
+			}
+		}
 	}
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
-		fmt.Fprintln(stderr, "leakhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", err)
 		return exitError
 	}
 	sc, err := scan.New(cfg)
 	if err != nil {
-		fmt.Fprintln(stderr, "leakhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", err)
 		return exitError
 	}
 	sc.KeepTestSeverity = o.keepTestSeverity
@@ -181,7 +186,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "all":
 		sc.MLAll = true
 	default:
-		fmt.Fprintf(stderr, "leakhound: -ml must be off, confident or all, not %q\n", o.ml)
+		fmt.Fprintf(stderr, "hushhound: -ml must be off, confident or all, not %q\n", o.ml)
 		return exitError
 	}
 
@@ -189,12 +194,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch cmd {
 	case "scan":
 		if info, err := os.Stat(target); err != nil {
-			fmt.Fprintln(stderr, "leakhound:", err)
+			fmt.Fprintln(stderr, "hushhound:", err)
 			return exitError
 		} else if !info.IsDir() {
 			findings, err = sc.ScanFile(target, filepath.ToSlash(target))
 			if err != nil {
-				fmt.Fprintln(stderr, "leakhound:", err)
+				fmt.Fprintln(stderr, "hushhound:", err)
 				return exitError
 			}
 			break
@@ -202,11 +207,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		var errs []error
 		findings, errs = sc.ScanDir(target, !o.noGit)
 		for _, e := range errs {
-			fmt.Fprintln(stderr, "leakhound: warning:", e)
+			fmt.Fprintln(stderr, "hushhound: warning:", e)
 		}
 	case "history":
 		if !scan.IsGitRepo(target) {
-			fmt.Fprintf(stderr, "leakhound: %s is not a git repository\n", target)
+			fmt.Fprintf(stderr, "hushhound: %s is not a git repository\n", target)
 			return exitError
 		}
 		findings, err = sc.ScanHistory(target, revs)
@@ -214,7 +219,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		findings, err = sc.ScanStaged(target)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "leakhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", err)
 		return exitError
 	}
 
@@ -233,16 +238,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	if o.writeBaseline != "" {
 		if err := scan.WriteBaseline(o.writeBaseline, findings); err != nil {
-			fmt.Fprintln(stderr, "leakhound:", err)
+			fmt.Fprintln(stderr, "hushhound:", err)
 			return exitError
 		}
-		fmt.Fprintf(stderr, "leakhound: wrote %d fingerprint(s) to %s\n", len(findings), o.writeBaseline)
+		fmt.Fprintf(stderr, "hushhound: wrote %d fingerprint(s) to %s\n", len(findings), o.writeBaseline)
 		return exitClean
 	}
 	if o.baseline != "" {
 		known, err := scan.LoadBaseline(o.baseline)
 		if err != nil {
-			fmt.Fprintln(stderr, "leakhound:", err)
+			fmt.Fprintln(stderr, "hushhound:", err)
 			return exitError
 		}
 		findings = scan.Filter(findings, known)
@@ -257,7 +262,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if o.output != "" {
 		f, err := os.Create(o.output)
 		if err != nil {
-			fmt.Fprintln(stderr, "leakhound:", err)
+			fmt.Fprintln(stderr, "hushhound:", err)
 			return exitError
 		}
 		defer f.Close()
@@ -278,11 +283,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = report.Text(out, findings, ropts)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "leakhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", err)
 		return exitError
 	}
 	if cmd == "staged" && len(findings) > 0 && !o.exitZero {
-		fmt.Fprintln(stderr, "\nleakhound: commit blocked. Remove the secret, or if it is not one, add \"leakhound:allow\" to the line\nor list it in .leakhound.json. To skip the check once: git commit --no-verify")
+		fmt.Fprintln(stderr, "\nhushhound: commit blocked. Remove the secret, or if it is not one, add \"hushhound:allow\" to the line\nor list it in .hushhound.json. To skip the check once: git commit --no-verify")
 	}
 	if len(findings) > 0 && !o.exitZero {
 		return exitFindings
@@ -309,7 +314,12 @@ func listRules(w io.Writer) int {
 	return exitClean
 }
 
-const hookMarker = "# installed by leakhound"
+const hookMarker = "# installed by hushhound"
+
+// legacyHookMarker is what leakhound (the old name) wrote; install-hook replaces such hooks.
+const legacyHookMarker = "# installed by leakhound"
+
+func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 func installHook(args []string, stdout, stderr io.Writer) int {
 	repo := "."
@@ -318,7 +328,7 @@ func installHook(args []string, stdout, stderr io.Writer) int {
 	}
 	out, err := exec.Command("git", "-C", repo, "rev-parse", "--git-path", "hooks").Output()
 	if err != nil {
-		fmt.Fprintf(stderr, "leakhound: %s is not a git repository\n", repo)
+		fmt.Fprintf(stderr, "hushhound: %s is not a git repository\n", repo)
 		return exitError
 	}
 	dir := strings.TrimSpace(string(out))
@@ -326,17 +336,17 @@ func installHook(args []string, stdout, stderr io.Writer) int {
 		dir = filepath.Join(repo, dir)
 	}
 	path := filepath.Join(dir, "pre-commit")
-	if old, err := os.ReadFile(path); err == nil && !strings.Contains(string(old), hookMarker) {
-		fmt.Fprintf(stderr, "leakhound: %s already exists and was not installed by leakhound; add \"leakhound staged\" to it yourself\n", path)
+	if old, err := os.ReadFile(path); err == nil && !strings.Contains(string(old), hookMarker) && !strings.Contains(string(old), legacyHookMarker) {
+		fmt.Fprintf(stderr, "hushhound: %s already exists and was not installed by hushhound; add \"hushhound staged\" to it yourself\n", path)
 		return exitError
 	}
-	script := "#!/bin/sh\n" + hookMarker + "\nexec leakhound staged\n"
+	script := "#!/bin/sh\n" + hookMarker + "\nexec hushhound staged\n"
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		fmt.Fprintln(stderr, "leakhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", err)
 		return exitError
 	}
 	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
-		fmt.Fprintln(stderr, "leakhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", err)
 		return exitError
 	}
 	fmt.Fprintf(stdout, "Installed %s\n", path)
@@ -347,12 +357,12 @@ func installHook(args []string, stdout, stderr io.Writer) int {
 // vector, never the value itself. ml/train.py joins these with CredData's labels.
 func mlFeatures(args []string, stdout, stderr io.Writer) int {
 	if len(args) != 1 {
-		fmt.Fprintln(stderr, "usage: leakhound ml-features DIR")
+		fmt.Fprintln(stderr, "usage: hushhound ml-features DIR")
 		return exitError
 	}
 	files, err := scan.ListFiles(args[0], false)
 	if err != nil {
-		fmt.Fprintln(stderr, "leakhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", err)
 		return exitError
 	}
 	enc := json.NewEncoder(stdout)
@@ -400,5 +410,5 @@ func verifyFindings(findings []scan.Finding, stderr io.Writer) {
 			live++
 		}
 	}
-	fmt.Fprintf(stderr, "leakhound: checked %d key(s) with their providers: %d live\n", len(results), live)
+	fmt.Fprintf(stderr, "hushhound: checked %d key(s) with their providers: %d live\n", len(results), live)
 }

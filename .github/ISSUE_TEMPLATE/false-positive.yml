@@ -1,5 +1,5 @@
 name: False positive
-description: leakhound reported something that is not a secret
+description: hushhound reported something that is not a secret
 labels: [false-positive]
 body:
   - type: markdown
@@ -30,5 +30,5 @@ body:
   - type: input
     id: version
     attributes:
-      label: leakhound version
-      placeholder: leakhound version
+      label: hushhound version
+      placeholder: hushhound version

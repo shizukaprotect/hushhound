@@ -16,5 +16,5 @@ body:
   - type: input
     id: version
     attributes:
-      label: leakhound version and OS
-      placeholder: leakhound v0.4.0, Ubuntu 24.04
+      label: hushhound version and OS
+      placeholder: hushhound v0.4.0, Ubuntu 24.04

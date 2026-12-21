@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/shizukaprotect/leakhound/internal/rules"
+	"github.com/shizukaprotect/hushhound/internal/rules"
 )
 
 // FeatureNames lists the features in the order Features returns them. The model file stores

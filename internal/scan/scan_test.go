@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shizukaprotect/leakhound/internal/config"
-	"github.com/shizukaprotect/leakhound/internal/scan"
-	td "github.com/shizukaprotect/leakhound/internal/testdata"
+	"github.com/shizukaprotect/hushhound/internal/config"
+	"github.com/shizukaprotect/hushhound/internal/scan"
+	td "github.com/shizukaprotect/hushhound/internal/testdata"
 )
 
 func write(t *testing.T, dir, name, content string) {
@@ -55,7 +55,7 @@ func TestScanDirWalk(t *testing.T) {
 	dir := t.TempDir()
 	tok := td.ChecksumToken("ghp_", 1)
 	write(t, dir, "app/config.py", "x = 1\nGITHUB = \""+tok+"\"\n")
-	write(t, dir, "app/ok.py", "GITHUB = \""+tok+"\"  # leakhound:allow\n")
+	write(t, dir, "app/ok.py", "GITHUB = \""+tok+"\"  # hushhound:allow\n")
 	write(t, dir, ".env", "NOTHING=1\n")
 	write(t, dir, ".env.example", "TOKEN=\n")
 	write(t, dir, "node_modules/x/index.js", "t='"+tok+"'\n")

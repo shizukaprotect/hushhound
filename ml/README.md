@@ -7,13 +7,13 @@ next to a secret-looking name is a real credential. This folder rebuilds it.
 
 [Samsung CredData](https://github.com/Samsung/CredData) (Apache-2.0): 11,030 files from 337
 repositories with hand-labeled lines. Its download script fetches the repositories; follow
-its README. Only the labels (`meta/*.csv`) and leakhound's feature vectors are used.
+its README. Only the labels (`meta/*.csv`) and hushhound's feature vectors are used.
 
 ## Rebuild
 
 ```sh
-go build -o leakhound .
-./leakhound ml-features /path/to/CredData/data > features.jsonl     # ~15 s, no secret values
+go build -o hushhound .
+./hushhound ml-features /path/to/CredData/data > features.jsonl     # ~15 s, no secret values
 python3 ml/train.py --meta /path/to/CredData/meta --features features.jsonl \
     --out internal/ml/model.json --threshold 0.28 --medium 0.6      # ~3 min, numpy + scikit-learn
 go test ./...                                                        # checks the model loads
@@ -33,10 +33,10 @@ measured end to end (rules plus classifier) with `ml/evaluate.py --split validat
 ## Evaluate
 
 ```sh
-./leakhound scan --no-git --exit-zero --format json --output lh.json /path/to/CredData/data
-./leakhound scan --no-git --exit-zero --ml all --format json --output lh-all.json /path/to/CredData/data
+./hushhound scan --no-git --exit-zero --format json --output lh.json /path/to/CredData/data
+./hushhound scan --no-git --exit-zero --ml all --format json --output lh-all.json /path/to/CredData/data
 python3 ml/evaluate.py --meta /path/to/CredData/meta --data /path/to/CredData/data \
-    --leakhound default=lh.json --leakhound "--ml all=lh-all.json" \
+    --hushhound default=lh.json --hushhound "--ml all=lh-all.json" \
     --gitleaks gl.json --trufflehog th.jsonl
 ```
 

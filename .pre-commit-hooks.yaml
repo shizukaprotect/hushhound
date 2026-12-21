@@ -1,7 +1,7 @@
-- id: leakhound
-  name: leakhound
+- id: hushhound
+  name: hushhound
   description: Block commits that add API keys, tokens, private keys or .env files.
-  entry: leakhound staged
+  entry: hushhound staged
   language: golang
   pass_filenames: false
   always_run: true

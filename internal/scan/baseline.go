@@ -8,7 +8,7 @@ import (
 )
 
 // Baseline lists fingerprints of findings that are known and accepted (or already rotated),
-// so an existing repository can adopt leakhound and fail only on new secrets. It stores
+// so an existing repository can adopt hushhound and fail only on new secrets. It stores
 // fingerprints, never the secrets.
 type Baseline struct {
 	Version      int      `json:"version"`

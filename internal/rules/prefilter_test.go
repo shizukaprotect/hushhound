@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shizukaprotect/leakhound/internal/rules"
+	"github.com/shizukaprotect/hushhound/internal/rules"
 )
 
 // The automaton must pick exactly the rules a substring search would.

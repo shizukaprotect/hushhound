@@ -1,3 +1,3 @@
-module github.com/shizukaprotect/leakhound
+module github.com/shizukaprotect/hushhound
 
 go 1.22

@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shizukaprotect/leakhound/internal/rules"
-	td "github.com/shizukaprotect/leakhound/internal/testdata"
+	"github.com/shizukaprotect/hushhound/internal/rules"
+	td "github.com/shizukaprotect/hushhound/internal/testdata"
 )
 
 func find(line string) []string {

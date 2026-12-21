@@ -1,4 +1,4 @@
-name: Leakhound Git Secret Scanner
+name: Hushhound Git Secret Scanner
 description: Fast secret scanner. Finds API keys, tokens, private keys and .env files in your code and git history.
 author: shizukaprotect
 branding:
@@ -14,12 +14,12 @@ inputs:
     default: .
   sarif-file:
     description: Also write a SARIF report here (for github/codeql-action/upload-sarif). Empty to skip.
-    default: leakhound.sarif
+    default: hushhound.sarif
   fail-on-findings:
     description: Fail the step when secrets are found
     default: "true"
   args:
-    description: Extra flags, for example "--min-severity high --baseline .leakhound-baseline.json"
+    description: Extra flags, for example "--min-severity high --baseline .hushhound-baseline.json"
     default: ""
 
 outputs:
@@ -33,7 +33,7 @@ runs:
     # Used at a release tag (v0.2.0, or the moving major tag v0): download that release's binary
     # and check it against the release's SHA256SUMS. Used at a branch or commit SHA: build from
     # this action's own source instead.
-    - name: Get leakhound
+    - name: Get hushhound
       id: get
       shell: bash
       env:
@@ -45,10 +45,10 @@ runs:
         case "$RUNNER_OS" in Linux) os=linux ;; macOS) os=darwin ;; Windows) os=windows ;; *) os="" ;; esac
         case "$RUNNER_ARCH" in X64) arch=amd64 ;; ARM64) arch=arm64 ;; *) arch="" ;; esac
         if [[ "$REF" =~ ^v[0-9]+(\.[0-9]+\.[0-9]+)?$ && -n "$os" && -n "$arch" ]]; then
-          name="leakhound_${version}_${os}_${arch}"
+          name="hushhound_${version}_${os}_${arch}"
           ext=tar.gz; [ "$os" = windows ] && ext=zip
-          base="https://github.com/${REPO:-shizukaprotect/leakhound}/releases/download/v${version}"
-          dir="$RUNNER_TEMP/leakhound-dl"; mkdir -p "$dir"; cd "$dir"
+          base="https://github.com/${REPO:-shizukaprotect/hushhound}/releases/download/v${version}"
+          dir="$RUNNER_TEMP/hushhound-dl"; mkdir -p "$dir"; cd "$dir"
           if curl -fsSL --retry 3 -o "$name.$ext" "$base/$name.$ext" && curl -fsSL --retry 3 -o SHA256SUMS "$base/SHA256SUMS"; then
             expected="$(grep " $name.$ext\$" SHA256SUMS | cut -d' ' -f1)"
             actual="$( (sha256sum "$name.$ext" 2>/dev/null || shasum -a 256 "$name.$ext") | cut -d' ' -f1)"
@@ -58,15 +58,15 @@ runs:
             if [ "$ext" = zip ]; then
               # Git Bash on Windows runners has no unzip; PowerShell does
               pwsh -NoProfile -NonInteractive -Command "Expand-Archive -LiteralPath '$name.zip' -DestinationPath . -Force"
-              exe=leakhound.exe
+              exe=hushhound.exe
             else
-              tar -xzf "$name.tar.gz"; exe=leakhound
+              tar -xzf "$name.tar.gz"; exe=hushhound
             fi
             echo "bin=$dir/$name/$exe" >> "$GITHUB_OUTPUT"
-            echo "leakhound v$version (release binary, checksum verified)"
+            echo "hushhound v$version (release binary, checksum verified)"
             exit 0
           fi
-          echo "::warning::could not download leakhound v$version; building from source"
+          echo "::warning::could not download hushhound v$version; building from source"
         fi
         echo "build=true" >> "$GITHUB_OUTPUT"
     - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -74,13 +74,13 @@ runs:
       with:
         go-version-file: ${{ github.action_path }}/go.mod
         cache: false
-    - name: Build leakhound
+    - name: Build hushhound
       id: build
       if: steps.get.outputs.build == 'true'
       shell: bash
       working-directory: ${{ github.action_path }}
       run: |
-        exe="$RUNNER_TEMP/leakhound"; [ "$RUNNER_OS" = Windows ] && exe="$exe.exe"
+        exe="$RUNNER_TEMP/hushhound"; [ "$RUNNER_OS" = Windows ] && exe="$exe.exe"
         go build -trimpath -o "$exe" .
         echo "bin=$exe" >> "$GITHUB_OUTPUT"
     - name: Scan
@@ -99,7 +99,7 @@ runs:
         read -r -a extra <<< "$LH_ARGS"
         set +e
         # GitHub annotations: each finding shows on its file and line in the pull request
-        "$LH" "$LH_MODE" --format github "${extra[@]}" "$LH_PATH" | tee "$RUNNER_TEMP/leakhound.txt"
+        "$LH" "$LH_MODE" --format github "${extra[@]}" "$LH_PATH" | tee "$RUNNER_TEMP/hushhound.txt"
         code=${PIPESTATUS[0]}
         set -e
         if [ "$code" -ge 2 ]; then exit "$code"; fi
@@ -107,10 +107,10 @@ runs:
         if [ -n "$LH_SARIF" ]; then
           "$LH" "$LH_MODE" --format sarif --output "$LH_SARIF" --exit-zero "${extra[@]}" "$LH_PATH"
         fi
-        n=$(grep -c '^::' "$RUNNER_TEMP/leakhound.txt" || true)
+        n=$(grep -c '^::' "$RUNNER_TEMP/hushhound.txt" || true)
         echo "findings=$n" >> "$GITHUB_OUTPUT"
         if [ "$code" -eq 1 ] && [ "$LH_FAIL" = "true" ]; then
-          echo "::error::leakhound found $n secret(s). Rotate them first: deleting a secret from the code does not remove it from git history."
+          echo "::error::hushhound found $n secret(s). Rotate them first: deleting a secret from the code does not remove it from git history."
           exit 1
         fi
-        echo "leakhound: $n finding(s)"
+        echo "hushhound: $n finding(s)"

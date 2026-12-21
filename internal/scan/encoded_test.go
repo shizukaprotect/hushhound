@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shizukaprotect/leakhound/internal/scan"
-	td "github.com/shizukaprotect/leakhound/internal/testdata"
+	"github.com/shizukaprotect/hushhound/internal/scan"
+	td "github.com/shizukaprotect/hushhound/internal/testdata"
 )
 
 func onlyRule(fs []scan.Finding, id string) []scan.Finding {

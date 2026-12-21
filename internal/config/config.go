@@ -1,4 +1,4 @@
-// Package config reads .leakhound.json: rules to turn off, paths and values to allow, and
+// Package config reads .hushhound.json: rules to turn off, paths and values to allow, and
 // custom rules.
 package config
 
@@ -11,11 +11,18 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/shizukaprotect/leakhound/internal/rules"
+	"github.com/shizukaprotect/hushhound/internal/rules"
 )
 
-// FileName is the config file leakhound looks for in the scanned directory.
-const FileName = ".leakhound.json"
+// FileName is the config file hushhound looks for in the scanned directory.
+const FileName = ".hushhound.json"
+
+// LegacyFileName is the name from before the project was renamed (leakhound, up to 0.7.0).
+// It is read when FileName does not exist.
+const LegacyFileName = ".leakhound.json"
+
+// IsConfigFile reports whether a base name is a config file, under either name.
+func IsConfigFile(base string) bool { return base == FileName || base == LegacyFileName }
 
 // CustomRule is a rule written in the config file.
 type CustomRule struct {
@@ -28,7 +35,7 @@ type CustomRule struct {
 	Entropy     bool     `json:"entropy"`
 }
 
-// Config is the parsed .leakhound.json.
+// Config is the parsed .hushhound.json.
 type Config struct {
 	// Disable lists rule IDs to turn off.
 	Disable []string `json:"disable"`

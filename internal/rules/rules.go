@@ -1,4 +1,4 @@
-// Package rules holds leakhound's detectors: token formats with a known shape, private keys,
+// Package rules holds hushhound's detectors: token formats with a known shape, private keys,
 // credentials in URLs, and a generic "secret = value" rule gated by entropy.
 package rules
 

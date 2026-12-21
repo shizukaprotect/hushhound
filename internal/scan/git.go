@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
+	"github.com/shizukaprotect/hushhound/internal/config"
 	"io"
 	"os/exec"
 	"strconv"
@@ -41,18 +42,18 @@ func gitFiles(root string) ([]string, error) {
 	return files, nil
 }
 
-// commitInfo is filled from the header line leakhound asks git log to print.
+// commitInfo is filled from the header line hushhound asks git log to print.
 type commitInfo struct{ hash, author, date string }
 
 // header marks a commit in `git log` output; the NUL bytes cannot occur in diff lines.
-const header = "\x00leakhound-commit\x00"
+const header = "\x00hushhound-commit\x00"
 
 // ScanHistory scans the lines added by every commit reachable from the given revisions
 // (default: all branches and tags). Each secret is reported once, at the oldest commit that
 // added it, since that is where it leaked.
 func (s *Scanner) ScanHistory(repo string, revs []string) ([]Finding, error) {
 	args := []string{"log", "-p", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
-		"--format=%x00leakhound-commit%x00%H%x00%an%x00%aI"}
+		"--format=%x00hushhound-commit%x00%H%x00%an%x00%aI"}
 	if len(revs) == 0 {
 		args = append(args, "--all")
 	} else {
@@ -164,7 +165,7 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 				}
 			}
 			file = strings.TrimPrefix(p, "b/")
-			skip = s.Config.AllowedPath(file) || pathBase(file) == ".leakhound.json"
+			skip = s.Config.AllowedPath(file) || config.IsConfigFile(pathBase(file))
 			inTest = !s.KeepTestSeverity && IsTestPath(file)
 			if !skip && withCommits {
 				for _, f := range s.ScanPath(file) {

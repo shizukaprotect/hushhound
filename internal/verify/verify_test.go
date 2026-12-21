@@ -81,9 +81,9 @@ func TestStatuses(t *testing.T) {
 			t.Errorf("%s %s: %+v, want %s from %s", tc.rule, tc.key, got, tc.want, tc.host)
 		}
 	}
-	// requests carry the key only in the header, and identify leakhound
+	// requests carry the key only in the header, and identify hushhound
 	for _, r := range f.seen {
-		if strings.Contains(r.URL.String(), "good") || !strings.HasPrefix(r.UserAgent(), "leakhound/") {
+		if strings.Contains(r.URL.String(), "good") || !strings.HasPrefix(r.UserAgent(), "hushhound/") {
 			t.Errorf("request %s %s", r.URL, r.UserAgent())
 		}
 	}
