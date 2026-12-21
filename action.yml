@@ -1,4 +1,4 @@
-name: leakhound secret scanner
+name: Leakhound Git Secret Scanner
 description: Fast secret scanner. Finds API keys, tokens, private keys and .env files in your code and git history.
 author: shizukaprotect
 branding:

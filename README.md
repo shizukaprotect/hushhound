@@ -76,7 +76,7 @@ Download the archive for your system from the
 **Linux**
 
 ```sh
-VERSION=0.2.1
+VERSION=0.2.2
 ARCHIVE=leakhound_${VERSION}_linux_amd64       # or linux_arm64
 curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -88,7 +88,7 @@ sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
 **macOS**
 
 ```sh
-VERSION=0.2.1
+VERSION=0.2.2
 ARCHIVE=leakhound_${VERSION}_darwin_arm64      # or darwin_amd64 on Intel
 curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -100,7 +100,7 @@ sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
 **Windows** (PowerShell)
 
 ```powershell
-$Version = "0.2.1"
+$Version = "0.2.2"
 $Archive = "leakhound_${Version}_windows_amd64"   # or windows_arm64
 Invoke-WebRequest "https://github.com/shizukaprotect/leakhound/releases/download/v$Version/$Archive.zip" -OutFile "$Archive.zip"
 (Get-FileHash "$Archive.zip" -Algorithm SHA256).Hash   # compare with the line in SHA256SUMS
@@ -113,7 +113,7 @@ Every release file also has a
 which proves it was built by this repository's release workflow from the tagged commit:
 
 ```sh
-gh attestation verify leakhound_0.2.1_linux_amd64.tar.gz --repo shizukaprotect/leakhound
+gh attestation verify leakhound_0.2.2_linux_amd64.tar.gz --repo shizukaprotect/leakhound
 ```
 
 ### With Go
@@ -196,7 +196,7 @@ Or, with the [pre-commit](https://pre-commit.com) framework, add to `.pre-commit
 ```yaml
 repos:
   - repo: https://github.com/shizukaprotect/leakhound
-    rev: v0.2.1
+    rev: v0.2.2
     hooks:
       - id: leakhound
 ```
@@ -248,7 +248,7 @@ job's summary table, and, with the SARIF upload, an alert in the repository's **
 The output `findings` holds the number of findings.
 
 At a release tag the action downloads that release's binary and checks it against
-`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release; `@v0.2.1` stays
+`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release; `@v0.2.2` stays
 on one version. Pinned to a commit SHA, the strongest option, it builds from source with
 `actions/setup-go`.
 
