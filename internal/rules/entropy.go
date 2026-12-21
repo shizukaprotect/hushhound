@@ -58,7 +58,7 @@ func IsPlaceholder(v string) bool {
 	if len(v) > 0 && strings.Count(v, v[:1]) == len(v) {
 		return true
 	}
-	for size := 2; size <= 4 && size*3 <= len(v); size++ {
+	for size := 2; size <= 12 && size*3 <= len(v); size++ {
 		if strings.Repeat(v[:size], len(v)/size) == v[:len(v)/size*size] {
 			return true
 		}

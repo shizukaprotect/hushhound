@@ -38,6 +38,9 @@ func Text(w io.Writer, findings []scan.Finding, o Options) error {
 			fmt.Fprintf(w, "    secret:      %s\n", f.Secret)
 		}
 		fmt.Fprintf(w, "    rule:        %s\n", f.RuleID)
+		if f.Occurrences > 1 {
+			fmt.Fprintf(w, "    occurrences: %d in this file\n", f.Occurrences)
+		}
 		if f.Commit != "" {
 			fmt.Fprintf(w, "    commit:      %s (%s, %s)\n", f.Commit, f.Author, f.Date)
 		}

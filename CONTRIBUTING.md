@@ -7,6 +7,13 @@ gofmt -l .            # must print nothing
 
 ## Adding a rule
 
+A token with a fixed prefix (most modern providers): add one line to `TokenFormats()` in
+`internal/rules/tokens.go`, e.g. `{"acme-token", "ACME API token", h, []Part{Lit("acme_"), N("alnum", 40)}}`.
+The regex and a test sample are generated from it, so `TestTokenFormats` covers it with no
+further work.
+
+Anything else:
+
 1. Add it to `Builtin()` in `internal/rules/rules.go` with lowercase `Keywords` that every
    match contains, so the regex only runs on candidate lines.
 2. Add a positive case to `TestDetects` and, if the format has look-alikes, a negative case to

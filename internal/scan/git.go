@@ -206,6 +206,9 @@ func hunkStart(h string) int {
 	if end < 0 {
 		end = len(rest)
 	}
-	n, _ := strconv.Atoi(rest[:end])
+	n, err := strconv.Atoi(rest[:end])
+	if err != nil || n < 0 {
+		return 0
+	}
 	return n
 }

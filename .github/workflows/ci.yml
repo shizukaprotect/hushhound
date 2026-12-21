@@ -33,6 +33,27 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Linux ]; then go test -race ./...; else go test ./...; fi
 
+  fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+      - name: Fuzz each target for 30 seconds
+        run: |
+          for target in FuzzScanDiff FuzzScanLine FuzzHunkStart FuzzGlob; do
+            go test ./internal/scan -run '^$' -fuzz "^${target}\$" -fuzztime 30s
+          done
+      - name: Keep any crashing input
+        if: failure()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: fuzz-crashers
+          path: internal/scan/testdata/fuzz
+
   # leakhound scans itself, through its own action, history included
   self-scan:
     runs-on: ubuntu-latest

@@ -6,11 +6,18 @@ First release.
 
 - `scan` (files), `history` (every commit, each secret reported at the commit that added it)
   and `staged` (pre-commit) modes.
-- 23 content rules and 3 file-name rules. GitHub classic and npm tokens are reported only when
-  their CRC32 checksum is valid.
-- Entropy-gated generic rule with placeholder filtering.
+- 97 content rules and 3 file-name rules. GitHub classic and npm tokens are reported only when
+  their CRC32 checksum is valid. Provider token formats are declared as data, and each one's
+  regex and test sample are generated from the same description.
+- Entropy-gated generic rule that skips placeholders, paths, URLs, constant names, UUIDs and
+  password hashes. File-name rules ignore test fixture folders. A secret repeated in one file
+  is reported once with a count.
+- Aho–Corasick keyword prefilter: one pass per line decides which regexes run.
 - Text, JSON, SARIF 2.1.0 and GitHub Actions annotation output; secrets always redacted unless
   `--no-redact`.
 - `.leakhound.json` config (disable rules, allow paths and values, custom rules), inline
   `leakhound:allow`, and fingerprint baselines.
 - `install-hook`, a pre-commit framework hook and a GitHub Action.
+- Prebuilt binaries for Linux, macOS and Windows (amd64, arm64) with SHA256SUMS and build
+  provenance attestations.
+- Fuzz tests for the diff parser, line scanner and glob compiler, run in CI.

@@ -109,18 +109,48 @@ func checksumTail(prefix string) func(string) bool {
 	}
 }
 
-// notPathOrURL drops values that are file paths or URLs, which score high on entropy.
-func notPathOrURL(v string) bool {
-	return !(strings.HasPrefix(v, "/") || strings.HasPrefix(v, "./") || strings.HasPrefix(v, "../") ||
-		strings.Contains(v, "://") || strings.HasPrefix(v, "~/"))
+var (
+	// words joined by separators: identifiers, header names, routes, file names
+	wordsOnly = regexp.MustCompile(`^[A-Za-z]+(?:[\-_./|:][A-Za-z]*)*$`)
+	// CONSTANT_NAMES
+	constName = regexp.MustCompile(`^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$`)
+	// UUIDs and other dash-grouped hex are identifiers far more often than secrets
+	hexGroups = regexp.MustCompile(`^[0-9a-fA-F]+(?:-[0-9a-fA-F]+)+$`)
+	// password hashes (Django, bcrypt, crypt(3), Argon2): stored hashes, not credentials
+	passwordHash = regexp.MustCompile(`^(?:pbkdf2_sha\d+\$|bcrypt(?:_sha256)?\$|argon2|scrypt\$|md5\$|sha1\$|crypt\$|\$2[abxy]?\$|\$argon2|\$[156]\$|\$y\$|\{SSHA\}|\{SHA\})`)
+)
+
+// plausibleGenericSecret filters the values the generic rule finds: entropy alone flags too
+// many file paths, URLs, identifiers and hashes.
+func plausibleGenericSecret(v string) bool {
+	if strings.HasPrefix(v, "/") || strings.HasPrefix(v, "./") || strings.HasPrefix(v, "../") ||
+		strings.HasPrefix(v, "~/") || strings.Contains(v, "://") {
+		return false
+	}
+	if wordsOnly.MatchString(v) || constName.MatchString(v) || hexGroups.MatchString(v) || passwordHash.MatchString(v) {
+		return false
+	}
+	// generated secrets almost always mix letters and digits
+	return strings.ContainsAny(v, "0123456789") && strings.IndexFunc(v, func(r rune) bool {
+		return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z'
+	}) >= 0
 }
 
 // re compiles with a word boundary that also works next to quotes, '=' and ':'.
 func re(expr string) *regexp.Regexp { return regexp.MustCompile(expr) }
 
-// Builtin returns the built-in content rules. Each call returns fresh values, so callers may
+// Builtin returns the built-in content rules: the hand-written ones below, then the
+// prefix-based provider tokens from tokens.go. Each call returns fresh values, so callers may
 // filter or extend the list.
 func Builtin() []*Rule {
+	out := core()
+	for _, t := range TokenFormats() {
+		out = append(out, t.Rule())
+	}
+	return out
+}
+
+func core() []*Rule {
 	return []*Rule{
 		{ID: "github-pat", Description: "GitHub personal access token (classic)", Severity: High,
 			Keywords: []string{"ghp_"}, Regex: re(`\b(ghp_[A-Za-z0-9]{36})\b`), Group: 1, Check: checksumTail("ghp_")},
@@ -172,24 +202,48 @@ func Builtin() []*Rule {
 			Check: func(s string) bool { return !IsPlaceholder(s) && !strings.HasPrefix(s, "$") }},
 		{ID: "azure-storage-key", Description: "Azure storage account key", Severity: High,
 			Keywords: []string{"accountkey="}, Regex: re(`AccountKey=([A-Za-z0-9+/]{86}==)`), Group: 1},
+		{ID: "anthropic-admin-key", Description: "Anthropic admin API key", Severity: High,
+			Keywords: []string{"sk-ant-admin"}, Regex: re(`\b(sk-ant-admin01-[A-Za-z0-9_\-]{93}AA)`), Group: 1},
+		{ID: "azure-ad-client-secret", Description: "Microsoft Entra ID (Azure AD) client secret", Severity: High,
+			Keywords: []string{"q~"}, Regex: re(`(?:^|[\\'"\x60\s>=:(,])([A-Za-z0-9_~.]{3}[0-9]Q~[A-Za-z0-9_~.\-]{31,34})(?:$|[\\'"\x60\s<),])`), Group: 1},
+		{ID: "mailchimp-api-key", Description: "Mailchimp API key", Severity: High,
+			Keywords: []string{"-us"}, Regex: re(`\b([0-9a-f]{32}-us[0-9]{1,2})\b`), Group: 1},
+		{ID: "teams-webhook", Description: "Microsoft Teams incoming webhook URL", Severity: Medium,
+			Keywords: []string{"webhook.office.com"}, Regex: re(`(https://[a-z0-9\-]+\.webhook\.office\.com/webhookb2/[0-9a-f\-]{36}@[0-9a-f\-]{36}/IncomingWebhook/[0-9a-f]{32}/[0-9a-f\-]{36})`), Group: 1},
+		{ID: "twitter-bearer-token", Description: "Twitter / X bearer token", Severity: High,
+			Keywords: []string{"aaaaaaaaaaaaaaaaaaaa"}, Regex: re(`\b(A{20,}[A-Za-z0-9%]{60,140})`), Group: 1},
+		{ID: "mapbox-secret-token", Description: "Mapbox secret access token", Severity: High,
+			Keywords: []string{"sk.eyj"}, Regex: re(`\b(sk\.eyJ[A-Za-z0-9_\-]{50,}\.[A-Za-z0-9_\-]{20,})`), Group: 1},
+		{ID: "facebook-access-token", Description: "Facebook / Meta access token", Severity: High,
+			Keywords: []string{"eaa"}, Regex: re(`\b(EAA[A-Za-z0-9]{90,})`), Group: 1, Entropy: true},
+		{ID: "onepassword-service-token", Description: "1Password service account token", Severity: High,
+			Keywords: []string{"ops_eyj"}, Regex: re(`\b(ops_eyJ[A-Za-z0-9+/]{250,}={0,3})`), Group: 1},
+		{ID: "sentry-org-token", Description: "Sentry organization auth token", Severity: High,
+			Keywords: []string{"sntrys_"}, Regex: re(`\b(sntrys_eyJ[A-Za-z0-9+/=]{40,}_[A-Za-z0-9+/]{43})`), Group: 1},
+		{ID: "putty-private-key", Description: "PuTTY private key file", Severity: High,
+			Keywords: []string{"putty-user-key-file-"}, Regex: re(`^(PuTTY-User-Key-File-[0-9]: \S+)`), Group: 1},
 		{ID: "generic-secret", Description: "High-entropy value assigned to a secret-looking name", Severity: Medium,
 			Keywords: []string{"secret", "token", "passw", "pwd", "api_key", "apikey", "api-key", "access_key", "private_key", "auth", "credential"},
 			Regex: re(`(?i)(?:secret|token|passw(?:or)?d|pwd|api[_\-]?key|access[_\-]?key|private[_\-]?key|auth[_\-]?key|credentials?)` +
 				`[A-Za-z0-9_\-]{0,20}["']?\s*(?::=|=>|=|:)\s*["'\x60]([^"'\x60\s]{16,})["'\x60]`), Group: 1, Entropy: true,
-			Check: notPathOrURL},
+			Check: plausibleGenericSecret},
 	}
 }
+
+// fixtureDirs are test-data folders: files there are deliberately committed samples.
+const fixtureDirs = `(^|/)(tests?|testdata|test-data|test-fixtures|testfixtures|fixtures|__fixtures__|__mocks__)/`
 
 // BuiltinPaths returns rules that flag files by name.
 func BuiltinPaths() []*PathRule {
 	return []*PathRule{
 		{ID: "dotenv-file", Description: ".env file (usually holds secrets)", Severity: Medium,
 			Pattern: re(`(^|/)\.env(\.[A-Za-z0-9_\-]+)?$`),
-			Except:  re(`(?i)\.(example|sample|template|dist|defaults?|schema)$`)},
+			Except:  re(`(?i)(\.(example|sample|template|dist|defaults?|schema)$|` + fixtureDirs + `)`)},
 		{ID: "private-key-file", Description: "Private key file", Severity: High,
 			Pattern: re(`(^|/)(id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(pem|key|p12|pfx|jks|keystore|ppk))$`),
-			Except:  re(`(?i)(\.pub$|public|cert|\.crt$|example|sample|test.?data|fixtures?/)`)},
+			Except:  re(`(?i)(\.pub$|public|cert|\.crt$|example|sample|` + fixtureDirs + `)`)},
 		{ID: "credentials-file", Description: "Credentials file", Severity: Medium,
-			Pattern: re(`(^|/)(\.pypirc|\.netrc|\.git-credentials|\.htpasswd|terraform\.tfstate(\.backup)?|service[-_]?account[^/]*\.json)$`)},
+			Pattern: re(`(^|/)(\.pypirc|\.netrc|\.git-credentials|\.htpasswd|terraform\.tfstate(\.backup)?|service[-_]?account[^/]*\.json)$`),
+			Except:  re(`(?i)` + fixtureDirs)},
 	}
 }

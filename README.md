@@ -10,24 +10,10 @@ in every commit of your git history, and in the changes you are about to commit.
 One static binary, no dependencies beyond the Go standard library, no network access, no
 telemetry. Secrets are redacted in every report.
 
-```console
-$ leakhound scan
-MEDIUM .env  .env file (usually holds secrets)
-    rule:        dotenv-file
-    fingerprint: b706a7117ce22f4b45fab6a7
+![leakhound finding a token in git history and blocking a commit](docs/demo.gif)
 
-HIGH .env:1:23  Password in a connection URL
-    secret:      8x2Q****** (16 chars)
-    rule:        url-credentials
-    fingerprint: e86680e889aec7cf42797687
-
-MEDIUM settings.py:2:18  High-entropy value assigned to a secret-looking name
-    secret:      sG1q****** (32 chars)
-    rule:        generic-secret
-    fingerprint: e32964584fcb334d7a42e224
-
-3 finding(s): 1 high, 2 medium, 0 low
-```
+*The working tree is clean, but `history` finds the token a cleanup commit "removed", and the
+pre-commit hook stops a `.env` file from going in.*
 
 ## Contents
 
@@ -36,6 +22,7 @@ MEDIUM settings.py:2:18  High-entropy value assigned to a secret-looking name
 - [Pre-commit hook](#pre-commit-hook)
 - [GitHub Action](#github-action)
 - [What it detects](#what-it-detects)
+- [Compared with gitleaks](#compared-with-gitleaks)
 - [Configuration](#configuration)
 - [Adopting it in an existing repository](#adopting-it-in-an-existing-repository)
 - [Found a secret? Rotate it first](#found-a-secret-rotate-it-first)
@@ -43,11 +30,29 @@ MEDIUM settings.py:2:18  High-entropy value assigned to a secret-looking name
 
 ## Install
 
+**Prebuilt binary** (Linux, macOS, Windows; amd64 and arm64) from the
+[latest release](https://github.com/shizukaprotect/leakhound/releases/latest):
+
+```sh
+# Linux / macOS: pick your OS and architecture
+V=0.1.0; OS=linux; ARCH=amd64
+curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v$V/leakhound_${V}_${OS}_${ARCH}.tar.gz"
+curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v$V/SHA256SUMS"
+sha256sum --check --ignore-missing SHA256SUMS
+tar xzf "leakhound_${V}_${OS}_${ARCH}.tar.gz" && sudo mv "leakhound_${V}_${OS}_${ARCH}/leakhound" /usr/local/bin/
+```
+
+Every release file has a [build provenance attestation](https://docs.github.com/actions/security-guides/using-artifact-attestations-to-establish-provenance-for-builds):
+`gh attestation verify <file> --repo shizukaprotect/leakhound` proves it was built by this
+repository's release workflow from the tagged commit.
+
+**With Go** (1.22 or newer):
+
 ```sh
 go install github.com/shizukaprotect/leakhound@latest
 ```
 
-Needs Go 1.22 or newer. `git` must be on the `PATH` for the history and staged modes.
+`git` must be on the `PATH` for the history and staged modes.
 
 ## Use
 
@@ -130,6 +135,8 @@ leakhound from its own source with `actions/setup-go`.
 
 ## What it detects
 
+97 content rules and 3 file-name rules (`leakhound rules` lists them all). The main groups:
+
 | Rule | Severity | What |
 | --- | --- | --- |
 | `github-pat` | high | GitHub classic tokens (`ghp_`), **CRC32 checksum verified** |
@@ -143,6 +150,8 @@ leakhound from its own source with `actions/setup-go`.
 | `stripe-secret-key` | high | Stripe live secret and restricted keys (test keys are ignored) |
 | `slack-token`, `slack-webhook`, `discord-webhook` | high / medium | Chat tokens and webhook URLs |
 | `sendgrid-api-key`, `twilio-api-key`, `telegram-bot-token`, `pypi-token`, `azure-storage-key` | high | Service keys |
+| 64 provider token formats | high | GitLab (deploy, runner, trigger, feed, OAuth, agent, SCIM), DigitalOcean, Heroku, Fly.io, Vault, Terraform Cloud, Pulumi, Doppler, PlanetScale, Supabase, Databricks, Cloudflare, Alibaba, Docker Hub, RubyGems, Clojars, Artifactory, Grafana, Sentry, New Relic, Dynatrace, Postman, Linear, Notion, Airtable, Figma, Hugging Face, Perplexity, Groq, Replicate, xAI, Shopify, Square, Stripe webhooks, Brevo, Slack app tokens, age and 1Password keys, and more |
+| `azure-ad-client-secret`, `mailchimp-api-key`, `teams-webhook`, `twitter-bearer-token`, `mapbox-secret-token`, `facebook-access-token`, `sentry-org-token`, `putty-private-key` | high / medium | Formats without a plain prefix |
 | `private-key` | high | PEM private keys (RSA, EC, DSA, OpenSSH, PGP) |
 | `jwt` | medium | JSON Web Tokens |
 | `url-credentials` | high | Passwords in connection URLs (`postgres://user:pass@host`) |
@@ -155,8 +164,46 @@ leakhound from its own source with `actions/setup-go`.
 their tokens, so leakhound reports only tokens whose checksum is valid: example tokens in
 documentation are skipped. The generic rule needs a secret-looking name *and* a value that
 passes an entropy test, and skips placeholders (`${API_KEY}`, `{{ .Values.x }}`, `changeme`,
-`os.environ[...]`, paths and URLs). Scanning the Go 1.24 standard library source (10,703 files)
-gives 15 findings, 13 of them deliberate test data in `_test.go` files and `testdata/`.
+`os.environ[...]`), paths, URLs, `CONSTANT_NAMES`, UUIDs and password hashes. File-name rules
+ignore test fixture folders. The same secret repeated in one file is reported once, with a count.
+
+## Compared with gitleaks
+
+[gitleaks](https://github.com/gitleaks/gitleaks) is the established tool here, and a good one.
+Measured on the same machine (2 cores, Intel Xeon 2.1 GHz) with gitleaks 8.30.1, both scanning
+the directory (`leakhound scan --no-git`, `gitleaks dir`), best of five runs. Findings count
+each distinct secret once per file, for both tools:
+
+| Codebase | Files | leakhound | gitleaks | leakhound findings | gitleaks findings |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Go 1.24 stdlib | 10,703 | 1.42 s | 3.82 s | 14 | 81 |
+| django | 7,109 | 0.67 s | 2.81 s | 4 | 8 |
+| react | 7,353 | 0.61 s | 2.17 s | 2 | 3 |
+| terraform | 5,677 | 0.45 s | 1.93 s | 9 | 65 |
+| express | 216 | 0.02 s | 0.51 s | 0 | 0 |
+| fastapi (held out) | 3,305 | 1.20 s | 1.45 s | 23 | 21 |
+| ansible (held out) | 5,885 | 0.41 s | 1.69 s | 13 | 10 |
+| rails (held out) | 5,071 | 0.96 s | 2.42 s | 28 | 19 |
+| **Total** | 45,319 | **5.8 s** | **16.8 s** | **93** | **207** |
+
+How to read this honestly:
+
+- These repositories hold no real secrets, so nearly every finding from either tool is test
+  data or a false positive. Fewer is better, but neither tool is "right".
+- leakhound's filters were tuned after looking at its findings on the first five codebases.
+  The three marked *held out* were not used for tuning: there leakhound reports somewhat
+  **more** than gitleaks, mostly passwords in URLs and random values in tests, which gitleaks
+  has no rule for or does not flag.
+- On 36 secrets planted in realistic files (one per format, covering formats both tools
+  support), leakhound found 36 and gitleaks 34: gitleaks missed a Telegram bot token and a
+  password in a `postgres://` URL. That corpus was written by leakhound's author.
+- gitleaks has about 220 rules, many of them keyword-based ("`asana` near 32 characters"), so it
+  covers services leakhound does not. It is also mature: years of real-world use, `.gitleaksignore`,
+  report templates, and a large community.
+
+**Choose leakhound** for speed, checksum-verified tokens, redaction by default, file-name rules
+(`.env`, `id_rsa`, `tfstate`), and one dependency-free binary. **Choose gitleaks** for the
+broadest rule set and a long track record. Running both costs little.
 
 ## Configuration
 
@@ -223,9 +270,13 @@ code, then decide whether rewriting history is worth it.
 - **History and staged:** leakhound reads `git log -p` / `git diff --cached` and scans only
   added lines. Git runs with external diff drivers and textconv turned off, so scanning an
   untrusted repository runs nothing configured in it.
-- **Rules:** each rule has lowercase keywords checked with a substring search before its
-  regular expression runs, so most lines cost one pass of `strings.Contains`. Go's `regexp`
-  is RE2: linear time, no catastrophic backtracking on hostile input.
+- **Rules:** every rule has lowercase keywords. One Aho–Corasick pass over each line finds
+  which keywords occur, and only those rules' regular expressions run, so most lines cost one
+  table lookup per byte. Go's `regexp` is RE2: linear time, no catastrophic backtracking on
+  hostile input. Provider token formats are written as data (prefix + alphabet + length); the
+  regex and a test sample are generated from the same description.
+- **Tested against hostile input:** fuzz tests cover the git diff parser, the line scanner and
+  glob compilation, and run in CI on every push.
 - **Reports:** secrets are redacted to their first four characters before any output is
   written. Fingerprints let baselines and SARIF track a finding without storing the value.
 

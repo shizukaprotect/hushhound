@@ -38,9 +38,12 @@ type Finding struct {
 	Column      int            `json:"column,omitempty"`
 	Secret      string         `json:"secret"`
 	Fingerprint string         `json:"fingerprint"`
-	Commit      string         `json:"commit,omitempty"`
-	Author      string         `json:"author,omitempty"`
-	Date        string         `json:"date,omitempty"`
+	// Occurrences counts how often the same secret appears in this file (reported once, at
+	// its first line); 0 or 1 means once.
+	Occurrences int    `json:"occurrences,omitempty"`
+	Commit      string `json:"commit,omitempty"`
+	Author      string `json:"author,omitempty"`
+	Date        string `json:"date,omitempty"`
 }
 
 // Fingerprint identifies a secret for baselines without storing it: SHA-256 over the rule
@@ -76,6 +79,9 @@ type Scanner struct {
 	Paths       []*rules.PathRule
 	Config      *config.Config
 	MaxFileSize int64
+
+	filter  *rules.Prefilter
+	scratch sync.Pool // []bool of len(Content), for the prefilter
 }
 
 // New builds a scanner from a config (nil = defaults).
@@ -91,7 +97,9 @@ func New(cfg *config.Config) (*Scanner, error) {
 	if max <= 0 {
 		max = DefaultMaxFileSize
 	}
-	return &Scanner{Content: content, Paths: paths, Config: cfg, MaxFileSize: max}, nil
+	s := &Scanner{Content: content, Paths: paths, Config: cfg, MaxFileSize: max, filter: rules.NewPrefilter(content)}
+	s.scratch.New = func() any { b := make([]bool, len(content)); return &b }
+	return s, nil
 }
 
 // skipDirs are never descended into when walking a directory without git.
@@ -106,8 +114,11 @@ func (s *Scanner) ScanLine(file string, lineNo int, line string) []Finding {
 		return nil
 	}
 	lower := strings.ToLower(line)
+	buf := s.scratch.Get().(*[]bool)
+	candidates := s.filter.Candidates(lower, *buf)
+	s.scratch.Put(buf)
 	var out []Finding
-	for _, r := range s.Content {
+	for _, r := range candidates {
 		for _, m := range r.FindAll(line, lower) {
 			if s.Config.AllowedSecret(m.Secret) {
 				continue
@@ -175,10 +186,21 @@ func (s *Scanner) ScanReader(file string, r io.Reader) ([]Finding, error) {
 		return nil, nil
 	}
 	var out []Finding
+	first := map[string]int{} // fingerprint -> index in out
 	for n := 1; ; n++ {
 		line, err := br.ReadString('\n')
 		if len(line) > 0 {
-			out = append(out, s.ScanLine(file, n, strings.TrimRight(line, "\r\n"))...)
+			for _, f := range s.ScanLine(file, n, strings.TrimRight(line, "\r\n")) {
+				if i, ok := first[f.Fingerprint]; ok {
+					if out[i].Occurrences == 0 {
+						out[i].Occurrences = 1
+					}
+					out[i].Occurrences++
+					continue
+				}
+				first[f.Fingerprint] = len(out)
+				out = append(out, f)
+			}
 		}
 		if errors.Is(err, io.EOF) {
 			return out, nil

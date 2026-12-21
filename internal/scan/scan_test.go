@@ -73,6 +73,14 @@ func TestScanDirWalk(t *testing.T) {
 	}
 }
 
+func TestSameSecretInAFileIsReportedOnce(t *testing.T) {
+	tok := td.ChecksumToken("ghp_", 9)
+	fs, err := scanner(t, nil).ScanReader("f", strings.NewReader("a "+tok+"\nb\nc "+tok+"\nd "+tok+"\n"))
+	if err != nil || len(fs) != 1 || fs[0].Line != 1 || fs[0].Occurrences != 3 {
+		t.Fatalf("got %+v %v", fs, err)
+	}
+}
+
 func TestConfigAllowAndDisable(t *testing.T) {
 	dir := t.TempDir()
 	tok := td.ChecksumToken("ghp_", 2)

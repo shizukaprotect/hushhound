@@ -69,6 +69,12 @@ func TestIgnoresLookalikes(t *testing.T) {
 		"https://user:${DB_PASS}@host/db",
 		`description = "This token is used to authenticate the request"`,
 		`token_path = "/var/run/secrets/kubernetes.io/serviceaccount/token"`,
+		`CSRF_HEADER_NAME = "HTTP_X_CSRFTOKEN_CUSTOM"`,
+		`password_field = "FORBIDDEN_VALUE2_X"`,
+		`password_reset_url = "set-password-confirm"`,
+		`secret_template = "custom_admin/password_change_form.html"`,
+		`password = "pbkdf2_sha256$600000$` + td.Rand(32, 22, td.Alnum) + `$` + td.Rand(33, 43, td.Alnum) + `"`,
+		`session_token = "c4d77c62-6196-4f17-a06b-c462cffae87a"`,
 		`"integrity": "sha512-` + td.Rand(31, 86, td.Alnum) + `=="`,
 	}
 	for _, l := range lines {
@@ -105,4 +111,74 @@ func TestEntropy(t *testing.T) {
 	if !rules.LooksRandom(td.Rand(51, 40, "0123456789abcdef")) {
 		t.Error("40 hex chars should look random")
 	}
+}
+
+// Every provider token format is tested from its own description: a generated sample must be
+// found in common surroundings, with exactly the token as the secret.
+func TestTokenFormats(t *testing.T) {
+	seen := map[string]bool{}
+	for i, f := range rules.TokenFormats() {
+		if seen[f.ID] {
+			t.Errorf("duplicate rule id %s", f.ID)
+		}
+		seen[f.ID] = true
+		tok := f.Sample(int64(1000 + i))
+		r := f.Rule()
+		for _, line := range []string{tok, `KEY="` + tok + `"`, "key: " + tok + " # prod", "export X=" + tok + ";"} {
+			m := r.FindAll(line, strings.ToLower(line))
+			if len(m) != 1 || m[0].Secret != tok {
+				t.Errorf("%s: %q in %q gave %v", f.ID, tok, line, m)
+			}
+		}
+		// glued inside a longer word it is not a token of this format
+		if m := r.FindAll("x"+tok, strings.ToLower("x"+tok)); len(m) != 0 && !strings.HasPrefix(tok, "x") {
+			t.Errorf("%s: matched inside a longer word", f.ID)
+		}
+	}
+}
+
+func TestRuleIDsUnique(t *testing.T) {
+	seen := map[string]bool{}
+	for _, r := range rules.Builtin() {
+		if seen[r.ID] {
+			t.Errorf("duplicate rule id %s", r.ID)
+		}
+		seen[r.ID] = true
+		if len(r.Keywords) == 0 && r.ID != "" {
+			t.Errorf("%s has no keywords: its regex would run on every line", r.ID)
+		}
+	}
+	if len(seen) < 90 {
+		t.Errorf("only %d rules", len(seen))
+	}
+}
+
+func TestMoreCoreRules(t *testing.T) {
+	A := td.Alnum
+	cases := map[string]string{
+		"anthropic-admin-key":       td.J("sk-ant-", "admin01-", td.Rand(60, 93, A), "AA"),
+		"azure-ad-client-secret":    td.J(`secret="abc1Q`, "~", td.Rand(61, 32, A), `"`),
+		"mailchimp-api-key":         td.Rand(62, 32, "0123456789abcdef") + "-us21",
+		"teams-webhook":             td.J("https://acme.webhook.office.com/webhookb2/", uuid(63), "@", uuid(64), "/IncomingWebhook/", td.Rand(65, 32, "0123456789abcdef"), "/", uuid(66)),
+		"twitter-bearer-token":      strings.Repeat("A", 22) + td.Rand(67, 90, A),
+		"mapbox-secret-token":       td.J("sk.", "eyJ", td.Rand(68, 60, A), ".", td.Rand(69, 22, A)),
+		"facebook-access-token":     td.J("EA", "A", td.Rand(70, 120, A)),
+		"onepassword-service-token": td.J("ops_", "eyJ", td.Rand(71, 260, A)),
+		"putty-private-key":         td.J("PuTTY-User-", "Key-File-3: ssh-ed25519"),
+	}
+	for id, line := range cases {
+		got := find(line)
+		ok := false
+		for _, g := range got {
+			ok = ok || g == id
+		}
+		if !ok {
+			t.Errorf("%s: not found in %q (got %v)", id, line, got)
+		}
+	}
+}
+
+func uuid(seed int64) string {
+	h := td.Rand(seed, 32, "0123456789abcdef")
+	return h[:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:]
 }
