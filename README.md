@@ -1,56 +1,76 @@
-<h1 align="center">leakhound</h1>
+<div align="center">
 
-<p align="center">
-  <strong>Find API keys, tokens, private keys and <code>.env</code> files before they leak.</strong><br>
-  In your files, in every commit of your git history, and in the commit you are about to make.
-</p>
+# 🐾 leakhound
 
-<p align="center">
-  <a href="https://github.com/shizukaprotect/leakhound/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/shizukaprotect/leakhound/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/shizukaprotect/leakhound/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/shizukaprotect/leakhound"></a>
-  <a href="https://pkg.go.dev/github.com/shizukaprotect/leakhound"><img alt="Go Reference" src="https://pkg.go.dev/badge/github.com/shizukaprotect/leakhound.svg"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
-</p>
+**Find API keys, tokens, private keys and `.env` files before they leak.**<br>
+In your files, in every commit of your git history, and in the commit you are about to make.
 
-<p align="center">
-  <img src="docs/demo.gif" alt="leakhound finds a token in git history that a later commit removed, then blocks a commit that adds a .env file" width="820">
-</p>
+[![CI](https://github.com/shizukaprotect/leakhound/actions/workflows/ci.yml/badge.svg)](https://github.com/shizukaprotect/leakhound/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/shizukaprotect/leakhound?color=cf222e)](https://github.com/shizukaprotect/leakhound/releases/latest)
+[![Go Reference](https://pkg.go.dev/badge/github.com/shizukaprotect/leakhound.svg)](https://pkg.go.dev/github.com/shizukaprotect/leakhound)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-- **97 rules** for GitHub, AWS, OpenAI, Anthropic, Stripe, Slack and 60 more providers, plus
-  private keys, passwords in URLs, high-entropy values and risky files (`.env`, `id_rsa`, `tfstate`).
-- **Few false alarms:** GitHub and npm tokens are checked against their built-in CRC32 checksum,
-  and placeholders, paths, UUIDs and password hashes are filtered out.
-- **Fast:** one pass per line picks which rules can match; about 3× faster than gitleaks
-  ([benchmark](#compared-with-gitleaks)).
-- **Safe by default:** secrets are redacted in every report, nothing is sent anywhere, and
-  scanning an untrusted repository runs nothing from its git configuration.
-- **One binary, no dependencies:** works as a CLI, a pre-commit hook and a GitHub Action.
+[![Download](https://img.shields.io/badge/⬇_Download-binaries-cf222e?style=for-the-badge)](https://github.com/shizukaprotect/leakhound/releases/latest)
+[![GitHub Action](https://img.shields.io/badge/▶_Use_in-GitHub_Actions-2088ff?style=for-the-badge&logo=githubactions&logoColor=white)](#-github-action)
+[![Pre-commit](https://img.shields.io/badge/🛡_Add-pre--commit_hook-2ea44f?style=for-the-badge)](#-pre-commit-hook)
+[![Benchmark](https://img.shields.io/badge/⚡_3×_faster-than_gitleaks-6e40c9?style=for-the-badge)](#-compared-with-gitleaks)
 
-## Contents
+<img src="docs/demo.gif" alt="leakhound finds a token in git history that a later commit removed, then blocks a commit that adds a .env file" width="820">
 
-1. [Quick start](#quick-start)
-2. [Install](#install)
-3. [Commands](#commands)
-4. [Pre-commit hook](#pre-commit-hook)
-5. [GitHub Action](#github-action)
-6. [Configuration](#configuration)
-7. [Rules](#rules)
-8. [Compared with gitleaks](#compared-with-gitleaks)
-9. [How it works](#how-it-works)
-10. [Found a secret?](#found-a-secret)
+</div>
 
-## Quick start
+<table>
+<tr>
+<td width="33%" valign="top">
+
+### 🔍 97 rules
+GitHub, AWS, OpenAI, Anthropic, Stripe, Slack and 60 more providers, private keys, passwords in URLs, risky files.
+
+</td>
+<td width="33%" valign="top">
+
+### 🎯 Few false alarms
+GitHub and npm tokens are checked against their CRC32 checksum. Placeholders, UUIDs and hashes are skipped.
+
+</td>
+<td width="33%" valign="top">
+
+### ⚡ Fast
+One pass per line picks the rules that can match. About 3× faster than gitleaks on the same code.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### 🕰 Whole history
+Finds secrets that a later commit "deleted", and names the commit, author and date that added them.
+
+</td>
+<td valign="top">
+
+### 🔒 Safe by default
+Secrets are redacted in every report. Nothing leaves your machine. Untrusted repos cannot run code.
+
+</td>
+<td valign="top">
+
+### 📦 One binary
+No dependencies. CLI, pre-commit hook and GitHub Action. Linux, macOS and Windows.
+
+</td>
+</tr>
+</table>
+
+## 🚀 Quick start
 
 ```sh
 go install github.com/shizukaprotect/leakhound@latest
 
-cd your-project
 leakhound scan            # the files you have now
 leakhound history         # every commit, including deleted secrets
 leakhound install-hook    # block secrets in future commits
 ```
-
-A finding names the file, line and rule, and shows only the start of the secret:
 
 ```console
 $ leakhound history
@@ -63,15 +83,20 @@ HIGH settings.py:4:17  GitHub personal access token (classic)
 1 finding(s): 1 high, 0 medium, 0 low
 ```
 
-Exit codes: `0` nothing found, `1` secrets found, `2` error.
+Exit codes: `0` clean · `1` secrets found · `2` error.
 
-## Install
+## 📥 Install
 
-### Prebuilt binary
+| | Linux | macOS | Windows |
+| --- | :---: | :---: | :---: |
+| **amd64** | [⬇ tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.2.2/leakhound_0.2.2_linux_amd64.tar.gz) | [⬇ tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.2.2/leakhound_0.2.2_darwin_amd64.tar.gz) | [⬇ zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.2.2/leakhound_0.2.2_windows_amd64.zip) |
+| **arm64** | [⬇ tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.2.2/leakhound_0.2.2_linux_arm64.tar.gz) | [⬇ tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.2.2/leakhound_0.2.2_darwin_arm64.tar.gz) | [⬇ zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.2.2/leakhound_0.2.2_windows_arm64.zip) |
 
-Download the archive for your system from the
-[latest release](https://github.com/shizukaprotect/leakhound/releases/latest)
-(Linux, macOS and Windows, each for amd64 and arm64), check it, and put `leakhound` on your `PATH`.
+Or with Go 1.22+: `go install github.com/shizukaprotect/leakhound@latest`. The `history` and
+`staged` commands also need `git`.
+
+<details>
+<summary><b>Install from the terminal, with checksum verification</b></summary>
 
 **Linux**
 
@@ -108,52 +133,23 @@ Expand-Archive "$Archive.zip" -DestinationPath .
 & ".\$Archive\leakhound.exe" version
 ```
 
-Every release file also has a
-[build provenance attestation](https://docs.github.com/actions/security-guides/using-artifact-attestations-to-establish-provenance-for-builds),
-which proves it was built by this repository's release workflow from the tagged commit:
+**Build provenance:** every release file is attested by this repository's release workflow.
 
 ```sh
 gh attestation verify leakhound_0.2.2_linux_amd64.tar.gz --repo shizukaprotect/leakhound
 ```
 
-### With Go
+</details>
 
-```sh
-go install github.com/shizukaprotect/leakhound@latest    # Go 1.22 or newer
-```
+## 🧰 Commands
 
-The `history` and `staged` commands also need `git` on your `PATH`.
-
-## Commands
-
-| Command | Scans |
+| Command | What it scans |
 | --- | --- |
-| `leakhound scan [path]` | Files in a directory (default `.`). In a git repository: tracked files plus untracked ones that are not ignored |
-| `leakhound history [path] [revisions]` | Lines added by every commit on every branch and tag, or only the given revisions |
-| `leakhound staged [path]` | What `git commit` is about to record. The pre-commit hook runs this |
-| `leakhound install-hook [path]` | Installs a git pre-commit hook that runs `leakhound staged` |
+| `leakhound scan [path]` | Files in a directory. In a git repo: tracked files plus untracked ones that are not ignored |
+| `leakhound history [path] [revisions]` | Lines added by every commit, or only the given revisions |
+| `leakhound staged [path]` | What `git commit` is about to record (the pre-commit hook runs this) |
+| `leakhound install-hook [path]` | Installs a git pre-commit hook |
 | `leakhound rules` | Lists every rule with its severity |
-| `leakhound version` | Prints the version |
-
-`history` reports each secret once, at the oldest commit that added it, with its author and
-date: that is the commit to look at, even if a later commit deleted the secret.
-
-Flags go **before** the path:
-
-| Flag | Effect |
-| --- | --- |
-| `--format text\|json\|sarif\|github\|markdown` | Report format. `sarif` feeds GitHub code scanning, `github` prints Actions annotations, `markdown` a summary table |
-| `--output FILE` | Write the report to a file instead of the terminal |
-| `--min-severity low\|medium\|high` | Hide findings below this severity |
-| `--baseline FILE` | Ignore findings recorded in a baseline ([see below](#baseline-for-an-existing-repository)) |
-| `--write-baseline FILE` | Record all current findings in a baseline and exit `0` |
-| `--config FILE` | Use this config file (default: `.leakhound.json` in the scanned path) |
-| `--exit-zero` | Report findings but exit `0` |
-| `--no-redact` | Show secrets in full. Only on your own machine, never in CI logs |
-| `--no-git` | `scan` only: walk the directory instead of asking git which files to scan |
-| `--no-color` | Plain text output (also when the `NO_COLOR` variable is set) |
-
-Examples:
 
 ```sh
 leakhound scan --no-git ~/projects                     # any folder, git or not
@@ -162,16 +158,35 @@ leakhound scan --min-severity high --format json       # machine-readable, high 
 leakhound history --format sarif --output leaks.sarif  # for GitHub code scanning
 ```
 
-## Pre-commit hook
+<details>
+<summary><b>All flags</b> (flags go before the path)</summary>
 
-Install leakhound's own hook in a repository:
+| Flag | Effect |
+| --- | --- |
+| `--format text\|json\|sarif\|github\|markdown` | Report format. `sarif` feeds GitHub code scanning, `github` prints Actions annotations, `markdown` a summary table |
+| `--output FILE` | Write the report to a file instead of the terminal |
+| `--min-severity low\|medium\|high` | Hide findings below this severity |
+| `--baseline FILE` | Ignore findings recorded in a baseline |
+| `--write-baseline FILE` | Record all current findings in a baseline and exit `0` |
+| `--config FILE` | Use this config file (default: `.leakhound.json` in the scanned path) |
+| `--exit-zero` | Report findings but exit `0` |
+| `--no-redact` | Show secrets in full. Only on your own machine, never in CI logs |
+| `--no-git` | `scan` only: walk the directory instead of asking git which files to scan |
+| `--no-color` | Plain text output (also when `NO_COLOR` is set) |
+
+</details>
+
+## 🛡 Pre-commit hook
 
 ```sh
 leakhound install-hook
 ```
 
-It writes `.git/hooks/pre-commit` and refuses to replace a hook it did not install. The hook
-scans only the lines being committed, so it takes milliseconds:
+The hook scans only the lines being committed, in milliseconds, and never replaces a hook it
+did not install.
+
+<details>
+<summary><b>What a blocked commit looks like</b></summary>
 
 ```console
 $ git add .env
@@ -191,7 +206,12 @@ leakhound: commit blocked. Remove the secret, or if it is not one, add "leakhoun
 or list it in .leakhound.json. To skip the check once: git commit --no-verify
 ```
 
-Or, with the [pre-commit](https://pre-commit.com) framework, add to `.pre-commit-config.yaml`:
+</details>
+
+<details>
+<summary><b>Using the pre-commit framework instead</b></summary>
+
+Add to `.pre-commit-config.yaml`:
 
 ```yaml
 repos:
@@ -201,9 +221,11 @@ repos:
       - id: leakhound
 ```
 
-## GitHub Action
+</details>
 
-Add `.github/workflows/secrets.yml`:
+## ▶ GitHub Action
+
+[![Marketplace](https://img.shields.io/badge/GitHub_Marketplace-Leakhound_Git_Secret_Scanner-2088ff?style=flat-square&logo=github)](https://github.com/marketplace/actions/leakhound-git-secret-scanner)
 
 ```yaml
 name: secrets
@@ -234,8 +256,11 @@ jobs:
           sarif_file: leakhound.sarif
 ```
 
-Each finding becomes an annotation on its file and line in the pull request, a row in the
-job's summary table, and, with the SARIF upload, an alert in the repository's **Security** tab.
+Findings appear as **annotations** on the pull request, as a **summary table** on the job page,
+and, with the SARIF upload, as alerts in the **Security** tab.
+
+<details>
+<summary><b>Inputs, outputs and pinning</b></summary>
 
 | Input | Default | Meaning |
 | --- | --- | --- |
@@ -245,27 +270,27 @@ job's summary table, and, with the SARIF upload, an alert in the repository's **
 | `fail-on-findings` | `true` | Fail the step when secrets are found |
 | `args` | | Extra flags, e.g. `--min-severity high --baseline .leakhound-baseline.json` |
 
-The output `findings` holds the number of findings.
+Output: `findings`, the number of findings.
 
 At a release tag the action downloads that release's binary and checks it against
-`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release; `@v0.2.2` stays
-on one version. Pinned to a commit SHA, the strongest option, it builds from source with
-`actions/setup-go`.
+`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.2.2` stays on
+one version, and a commit SHA (the strongest pin) builds from source with `actions/setup-go`.
 
-## Configuration
+</details>
 
-### Allow one line
+## ⚙️ Configuration
 
-Add `leakhound:allow` anywhere on the line, usually in a comment:
+Silence one line with a comment:
 
 ```python
 TEST_KEY = "AKIAIOSFODNN7EXAMPLE"  # leakhound:allow
 ```
 
-### `.leakhound.json`
+<details>
+<summary><b><code>.leakhound.json</code> reference</b></summary>
 
-Put a `.leakhound.json` in the root of the repository. Every field is optional, and an unknown
-field is an error, so a typo cannot silently switch a setting off.
+Put it in the repository root. Every field is optional; an unknown field is an error, so a
+typo cannot silently switch a setting off.
 
 ```json
 {
@@ -293,13 +318,16 @@ field is an error, so a typo cannot silently switch a setting off.
 | `disable` | Rule IDs to switch off (see `leakhound rules`) |
 | `allow.paths` | Files to skip, as gitignore-style globs |
 | `allow.regexes` | Drop a finding when the secret matches one of these |
-| `rules` | Your own rules. `regex` is required; `group` picks the capture group holding the secret; `keywords` (lowercase) make the rule fast, because its regex only runs on lines containing one of them; `"entropy": true` also requires a random-looking value |
+| `rules` | Your own rules. `regex` is required; `group` picks the capture group holding the secret; lowercase `keywords` make the rule fast; `"entropy": true` also requires a random-looking value |
 | `max_file_size` | Skip larger files, in bytes (default 5 MiB) |
 
-### Baseline for an existing repository
+</details>
 
-An older repository may have findings you have already dealt with: rotated keys, test
-fixtures. Record them once, commit the baseline, and fail only on new secrets:
+<details>
+<summary><b>Baseline for an existing repository</b></summary>
+
+Record findings you have already dealt with (rotated keys, test fixtures) and fail only on
+new secrets. The baseline stores fingerprints, never the secrets.
 
 ```sh
 leakhound history --write-baseline .leakhound-baseline.json
@@ -307,46 +335,63 @@ git add .leakhound-baseline.json
 leakhound history --baseline .leakhound-baseline.json
 ```
 
-The baseline stores a fingerprint per finding (a truncated SHA-256 of the rule and the value),
-never the secret itself.
+</details>
 
-## Rules
+## 🔍 Rules
 
-97 content rules and 3 file-name rules. `leakhound rules` prints the full list.
+**97 content rules and 3 file-name rules.** Run `leakhound rules` for the full list.
 
-| Group | Rules |
-| --- | --- |
-| Source hosting | GitHub classic (`ghp_`, **checksum verified**), fine-grained, OAuth, app and refresh tokens; GitLab personal, deploy, runner, trigger, feed, OAuth, agent and SCIM tokens |
-| Package registries | npm (**checksum verified**), PyPI, RubyGems, Clojars, Docker Hub, JFrog Artifactory |
-| Cloud | AWS key pairs, Google API keys, Azure storage keys, Entra ID client secrets, Alibaba, DigitalOcean, Heroku, Fly.io, Cloudflare, Databricks, Supabase, PlanetScale |
-| Infrastructure | HashiCorp Vault, Terraform Cloud, Pulumi, Doppler, 1Password, age keys |
-| AI | OpenAI, Anthropic, Hugging Face, Perplexity, Groq, Replicate, xAI |
-| Payments and commerce | Stripe live keys and webhook secrets, Shopify, Square, Shippo, Duffel, EasyPost |
-| Messaging | Slack tokens and webhooks, Discord and Teams webhooks, Telegram, Twilio, SendGrid, Brevo, Mailchimp |
-| Developer tools | Grafana, Sentry, New Relic, Dynatrace, Postman, Linear, Notion, Airtable, Figma, Typeform, Sourcegraph, and more |
-| Keys and credentials | PEM and PuTTY private keys, JWTs, passwords in connection URLs (`postgres://user:pass@host`) |
-| Generic | A random-looking value assigned to a name like `secret`, `token`, `password` or `api_key` |
-| Files | `.env` (not `.env.example`), `id_rsa`, `*.pem`, `*.key`, `*.p12`, keystores, `.netrc`, `.git-credentials`, `terraform.tfstate`, service account JSON |
+| | Covers |
+| :---: | --- |
+| 🐙 | GitHub (classic tokens **checksum verified**), GitLab (personal, deploy, runner, trigger, feed, OAuth, agent, SCIM) |
+| 📦 | npm (**checksum verified**), PyPI, RubyGems, Clojars, Docker Hub, JFrog Artifactory |
+| ☁️ | AWS, Google, Azure, Entra ID, Alibaba, DigitalOcean, Heroku, Fly.io, Cloudflare, Databricks, Supabase, PlanetScale |
+| 🏗 | HashiCorp Vault, Terraform Cloud, Pulumi, Doppler, 1Password, age |
+| 🤖 | OpenAI, Anthropic, Hugging Face, Perplexity, Groq, Replicate, xAI |
+| 💳 | Stripe, Shopify, Square, Shippo, Duffel, EasyPost |
+| 💬 | Slack, Discord, Teams, Telegram, Twilio, SendGrid, Brevo, Mailchimp |
+| 🛠 | Grafana, Sentry, New Relic, Dynatrace, Postman, Linear, Notion, Airtable, Figma, Typeform, Sourcegraph |
+| 🔑 | PEM and PuTTY private keys, JWTs, passwords in URLs, high-entropy `secret = "..."` values |
+| 📄 | `.env`, `id_rsa`, `*.pem`, `*.p12`, keystores, `.netrc`, `.git-credentials`, `terraform.tfstate` |
 
-How leakhound keeps false alarms down:
+<details>
+<summary><b>How false alarms are kept down</b></summary>
 
-- GitHub and npm end their tokens with a CRC32 checksum. A token whose checksum is wrong is
-  made up, for example in documentation, and is not reported.
-- The generic rule needs a secret-looking name **and** a value that passes an entropy test.
-  It skips placeholders (`${API_KEY}`, `{{ .Values.key }}`, `changeme`), paths, URLs,
-  `CONSTANT_NAMES`, UUIDs and password hashes.
+- GitHub and npm tokens end with a CRC32 checksum; a token with a wrong checksum is made up and
+  is not reported.
+- The generic rule needs a secret-looking name **and** a random-looking value, and skips
+  placeholders (`${API_KEY}`, `{{ .Values.key }}`, `changeme`), paths, URLs, `CONSTANT_NAMES`,
+  UUIDs and password hashes.
 - AWS's documented example key and Stripe test keys are ignored; file-name rules skip test
   fixture folders.
 - A secret repeated in one file is reported once, with a count.
 
-## Compared with gitleaks
+</details>
 
-[gitleaks](https://github.com/gitleaks/gitleaks) is the established tool in this space, and a
-good one. Both tools scanned the same directories (`leakhound scan --no-git` and `gitleaks dir`)
-on one machine (2 cores, Intel Xeon 2.1 GHz), with gitleaks 8.30.1, best of five runs.
-Findings count each distinct secret once per file, for both tools.
+## ⚡ Compared with gitleaks
 
-| Codebase | Files | leakhound time | gitleaks time | leakhound findings | gitleaks findings |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/benchmark-dark.svg">
+  <img src="docs/benchmark-light.svg" alt="Scan time in seconds: leakhound is faster than gitleaks 8.30.1 on all seven codebases, 5.8 s against 16.8 s in total" width="820">
+</picture>
+
+| | leakhound | gitleaks |
+| --- | :---: | :---: |
+| Total scan time, 8 codebases (45,319 files) | **5.8 s** | 16.8 s |
+| Findings on code with no real secrets | **93** | 207 |
+| Planted secrets found (of 36) | **36** | 34 |
+| Rules | 100 | **~220** |
+| Checksum-verified tokens · redaction by default · file-name rules | ✅ | ❌ |
+| Years of real-world use | ❌ | ✅ |
+
+<details>
+<summary><b>Per-codebase results and how to read them</b></summary>
+
+Both tools scanned the same directories (`leakhound scan --no-git`, `gitleaks dir`) on one
+machine (2 cores, Intel Xeon 2.1 GHz), gitleaks 8.30.1, best of five runs. Findings count each
+distinct secret once per file.
+
+| Codebase | Files | leakhound | gitleaks | leakhound findings | gitleaks findings |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Go 1.24 stdlib | 10,703 | 1.42 s | 3.82 s | 14 | 81 |
 | django | 7,109 | 0.67 s | 2.81 s | 4 | 8 |
@@ -356,24 +401,23 @@ Findings count each distinct secret once per file, for both tools.
 | fastapi *(held out)* | 3,305 | 1.20 s | 1.45 s | 23 | 21 |
 | ansible *(held out)* | 5,885 | 0.41 s | 1.69 s | 13 | 10 |
 | rails *(held out)* | 5,071 | 0.96 s | 2.42 s | 28 | 19 |
-| **Total** | **45,319** | **5.8 s** | **16.8 s** | **93** | **207** |
-
-How to read it:
 
 - These repositories contain no real secrets, so nearly every finding from either tool is test
   data or a false alarm.
-- leakhound's filters were tuned on the first five codebases. On the three **held out** ones,
-  not used for tuning, leakhound reports somewhat more than gitleaks, mostly passwords in test
-  URLs, which gitleaks has no rule for.
-- On 36 secrets planted in realistic files, one per format both tools support, leakhound found
-  36 and gitleaks 34 (it missed a Telegram bot token and a password in a `postgres://` URL).
-  leakhound's author wrote that test set.
-- gitleaks has about 220 rules, many of them keyword-based, and years of real-world use.
+- leakhound's filters were tuned on the first five codebases. On the three **held out** ones
+  it reports somewhat more than gitleaks, mostly passwords in test URLs.
+- The 36 planted secrets cover formats both tools support; gitleaks missed a Telegram bot token
+  and a password in a `postgres://` URL. leakhound's author wrote that test set.
 
-**Choose leakhound** for speed, checksum-verified tokens, redaction by default and file-name
-rules. **Choose gitleaks** for the widest rule set and a long track record. Running both is cheap.
+**Choose leakhound** for speed, verified tokens and redaction by default. **Choose gitleaks**
+for the widest rule set and a long track record. Running both is cheap.
 
-## How it works
+</details>
+
+## 🔧 How it works
+
+<details>
+<summary><b>Files, history, matching and testing</b></summary>
 
 - **Files:** in a git repository, `git ls-files` lists what to scan; elsewhere the directory is
   walked, skipping `node_modules`, `.venv` and similar folders. Binary files and files over
@@ -381,30 +425,31 @@ rules. **Choose gitleaks** for the widest rule set and a long track record. Runn
 - **History and staged changes:** leakhound reads `git log -p` and `git diff --cached` and
   scans only added lines. Git runs with external diff drivers and textconv switched off, so an
   untrusted repository cannot make leakhound run anything.
-- **Matching:** each rule has keywords. One Aho–Corasick pass over a line finds which keywords
-  occur, and only those rules' regular expressions run. Go's RE2 engine runs in linear time,
-  so hostile input cannot cause catastrophic backtracking.
+- **Matching:** one Aho–Corasick pass over a line finds which rule keywords occur, and only
+  those rules' regular expressions run. Go's RE2 engine runs in linear time.
 - **Rules as data:** a provider token format is declared once (prefix, alphabet, length); its
   regex and its test sample are both generated from that declaration.
-- **Testing:** unit tests build fake secrets at run time, so the repository never contains a
+- **Testing:** fake secrets are built at run time, so the repository never contains a
   real-looking one. Fuzz tests for the diff parser, line scanner and glob compiler run in CI.
 
 leakhound is a safety net, not a guarantee: a secret in an unknown format, split across lines
 or encoded can get through.
 
-## Found a secret?
+</details>
 
-**Revoke or rotate it at the provider first.** Deleting the line, or even rewriting git
-history, does not make it safe: it may already be in forks, clones, CI logs and caches, and
-bots scan public repositories within minutes. Then remove it from the code, and only then
-decide whether rewriting history is worth it.
+## 🚨 Found a secret?
 
-## Contributing and security
+> [!IMPORTANT]
+> **Revoke or rotate it at the provider first.** Deleting the line, or even rewriting git
+> history, does not make it safe: it may already be in forks, clones, CI logs and caches, and
+> bots scan public repositories within minutes.
 
-- [CONTRIBUTING.md](CONTRIBUTING.md): building, testing and adding a rule.
-- [SECURITY.md](SECURITY.md): reporting a vulnerability in leakhound privately.
-- [CHANGELOG.md](CHANGELOG.md): what changed in each release.
+---
 
-## License
+<div align="center">
 
-[MIT](LICENSE)
+[📖 Contributing](CONTRIBUTING.md) · [🔐 Security policy](SECURITY.md) · [📝 Changelog](CHANGELOG.md) · [⚖️ MIT License](LICENSE)
+
+If leakhound caught something for you, a ⭐ helps others find it.
+
+</div>

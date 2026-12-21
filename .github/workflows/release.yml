@@ -34,6 +34,7 @@ jobs:
             echo "v$v is already released"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           grep -q "^## \[$v\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $v"; exit 1; }
+          grep -q "leakhound_${v}_linux_amd64" README.md || { echo "::error::README.md still links to an older release; update its version numbers to $v"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         if: steps.v.outputs.skip != 'true'
