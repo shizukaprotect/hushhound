@@ -61,11 +61,25 @@ Exit codes: `0` clean, `1` secrets found, `2` error.
 
 | System | 64-bit Intel / AMD | 64-bit ARM |
 | --- | --- | --- |
-| Linux | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.3.0/leakhound_0.3.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.3.0/leakhound_0.3.0_linux_arm64.tar.gz) |
-| macOS | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.3.0/leakhound_0.3.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.3.0/leakhound_0.3.0_darwin_arm64.tar.gz) |
-| Windows | [zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.3.0/leakhound_0.3.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.3.0/leakhound_0.3.0_windows_arm64.zip) |
+| Linux | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.4.0/leakhound_0.4.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.4.0/leakhound_0.4.0_linux_arm64.tar.gz) |
+| macOS | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.4.0/leakhound_0.4.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.4.0/leakhound_0.4.0_darwin_arm64.tar.gz) |
+| Windows | [zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.4.0/leakhound_0.4.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.4.0/leakhound_0.4.0_windows_arm64.zip) |
 
-Or with Go 1.22+: `go install github.com/shizukaprotect/leakhound@latest`. The `history` and
+**Homebrew** (macOS, Linux):
+
+```sh
+brew tap shizukaprotect/leakhound https://github.com/shizukaprotect/leakhound
+brew install leakhound
+```
+
+**Scoop** (Windows):
+
+```powershell
+scoop bucket add leakhound https://github.com/shizukaprotect/leakhound
+scoop install leakhound
+```
+
+**Go** 1.22+: `go install github.com/shizukaprotect/leakhound@latest`. The `history` and
 `staged` commands also need `git`.
 
 <details>
@@ -74,10 +88,10 @@ Or with Go 1.22+: `go install github.com/shizukaprotect/leakhound@latest`. The `
 **Linux**
 
 ```sh
-0.3.0SION=0.3.0
-ARCHIVE=leakhound_${0.3.0SION}_linux_amd64       # or linux_arm64
-curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${0.3.0SION}/${ARCHIVE}.tar.gz"
-curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${0.3.0SION}/SHA256SUMS"
+0.4.0SION=0.4.0
+ARCHIVE=leakhound_${0.4.0SION}_linux_amd64       # or linux_arm64
+curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${0.4.0SION}/${ARCHIVE}.tar.gz"
+curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${0.4.0SION}/SHA256SUMS"
 sha256sum --check --ignore-missing SHA256SUMS
 tar -xzf "${ARCHIVE}.tar.gz"
 sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
@@ -86,10 +100,10 @@ sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
 **macOS**
 
 ```sh
-0.3.0SION=0.3.0
-ARCHIVE=leakhound_${0.3.0SION}_darwin_arm64      # or darwin_amd64 on Intel
-curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${0.3.0SION}/${ARCHIVE}.tar.gz"
-curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${0.3.0SION}/SHA256SUMS"
+0.4.0SION=0.4.0
+ARCHIVE=leakhound_${0.4.0SION}_darwin_arm64      # or darwin_amd64 on Intel
+curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${0.4.0SION}/${ARCHIVE}.tar.gz"
+curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${0.4.0SION}/SHA256SUMS"
 shasum -a 256 --check --ignore-missing SHA256SUMS
 tar -xzf "${ARCHIVE}.tar.gz"
 sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
@@ -98,7 +112,7 @@ sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
 **Windows** (PowerShell)
 
 ```powershell
-$Version = "0.3.0"
+$Version = "0.4.0"
 $Archive = "leakhound_${Version}_windows_amd64"   # or windows_arm64
 Invoke-WebRequest "https://github.com/shizukaprotect/leakhound/releases/download/v$Version/$Archive.zip" -OutFile "$Archive.zip"
 (Get-FileHash "$Archive.zip" -Algorithm SHA256).Hash   # compare with the line in SHA256SUMS
@@ -109,7 +123,7 @@ Expand-Archive "$Archive.zip" -DestinationPath .
 **Build provenance:** every release file is attested by this repository's release workflow.
 
 ```sh
-gh attestation verify leakhound_0.3.0_linux_amd64.tar.gz --repo shizukaprotect/leakhound
+gh attestation verify leakhound_0.4.0_linux_amd64.tar.gz --repo shizukaprotect/leakhound
 ```
 
 </details>
@@ -146,6 +160,7 @@ leakhound history --format sarif --output leaks.sarif  # for GitHub code scannin
 | `--no-redact` | Show secrets in full; only on your own machine, never in CI logs |
 | `--no-git` | `scan` only: walk the directory instead of asking git which files to scan |
 | `--no-color` | Plain text output (also when `NO_COLOR` is set) |
+| `--keep-test-severity` | Do not lower findings in test files to `low` |
 
 </details>
 
@@ -189,7 +204,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/shizukaprotect/leakhound
-    rev: v0.3.0
+    rev: v0.4.0
     hooks:
       - id: leakhound
 ```
@@ -246,7 +261,7 @@ page, and, with the SARIF upload, as alerts in the **Security** tab.
 Output: `findings`, the number of findings.
 
 At a release tag the action downloads that release's binary and checks it against
-`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.3.0` stays on
+`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.4.0` stays on
 one version, and a commit SHA (the strongest pin) builds from source with `actions/setup-go`.
 
 </details>
@@ -337,6 +352,11 @@ leakhound history --baseline .leakhound-baseline.json
 - The generic rule needs a secret-looking name **and** a random-looking value, and skips
   placeholders (`${API_KEY}`, `{{ .Values.key }}`, `changeme`), paths, URLs, `CONSTANT_NAMES`,
   UUIDs and password hashes.
+- Findings in test code and test data (`tests/`, `testdata/`, `fixtures/`, `*_test.go`,
+  `*.spec.ts`, `test_*.py`, …) are reported as `low`, so `--min-severity medium` shows only the
+  rest. A checksum-verified GitHub or npm token keeps its severity: it is real wherever it is.
+- Passwords in URLs that point at `localhost`, `127.0.0.1` or reserved example and test domains
+  (`example.com`, `*.test`, `*.local`) are skipped.
 - AWS's documented example key and Stripe test keys are ignored; file-name rules skip test
   fixture folders.
 - A secret repeated in one file is reported once, with a count.
@@ -406,7 +426,7 @@ best of three runs. Findings count each distinct secret once per file, for every
   detectors also check structure (a private key must parse, a JWT must decode), which the
   random values in the 36-secret test set do not satisfy, so its 23 understates it.
   leakhound's author wrote that test set.
-- Adding 122 rules in 0.3.0 left leakhound's findings on these codebases unchanged.
+- Adding 122 rules in 0.4.0 left leakhound's findings on these codebases unchanged.
 
 **Choose leakhound** for speed, low noise without network access and redaction by default.
 **Choose gitleaks** for a long track record. **Choose trufflehog** when you want each finding

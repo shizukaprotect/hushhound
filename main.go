@@ -59,7 +59,7 @@ func main() {
 
 type options struct {
 	format, output, configPath, baseline, writeBaseline, minSeverity string
-	noRedact, exitZero, noGit, noColor                               bool
+	noRedact, exitZero, noGit, noColor, keepTestSeverity             bool
 }
 
 func flags(name string, stderr io.Writer) (*flag.FlagSet, *options) {
@@ -75,6 +75,7 @@ func flags(name string, stderr io.Writer) (*flag.FlagSet, *options) {
 	fs.BoolVar(&o.noRedact, "no-redact", false, "print secrets in full (never use this in CI logs)")
 	fs.BoolVar(&o.exitZero, "exit-zero", false, "exit 0 even when secrets are found")
 	fs.BoolVar(&o.noColor, "no-color", false, "plain text output (also when NO_COLOR is set)")
+	fs.BoolVar(&o.keepTestSeverity, "keep-test-severity", false, "do not lower the severity of findings in test files to low")
 	if name == "scan" {
 		fs.BoolVar(&o.noGit, "no-git", false, "walk the directory instead of asking git which files are tracked")
 	}
@@ -154,6 +155,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "leakhound:", err)
 		return exitError
 	}
+	sc.KeepTestSeverity = o.keepTestSeverity
 
 	var findings []scan.Finding
 	switch cmd {

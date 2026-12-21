@@ -102,3 +102,34 @@ jobs:
         env:
           N: ${{ steps.lh.outputs.findings }}
         run: test "$N" = 0
+
+  # install the published release the way users do: Homebrew on Linux, Scoop on Windows
+  packages:
+    if: github.event_name == 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Homebrew
+        if: runner.os == 'Linux'
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew tap shizukaprotect/leakhound "$GITHUB_WORKSPACE"
+          brew install shizukaprotect/leakhound/leakhound
+          leakhound version
+          brew test shizukaprotect/leakhound/leakhound
+      - name: Scoop
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Invoke-RestMethod -Uri https://get.scoop.sh -OutFile install-scoop.ps1
+          .\install-scoop.ps1 -RunAsAdmin
+          $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
+          scoop bucket add leakhound "$env:GITHUB_WORKSPACE"
+          scoop install leakhound/leakhound
+          leakhound version

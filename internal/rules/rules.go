@@ -34,6 +34,12 @@ type Rule struct {
 	Entropy bool
 	// Check, if set, must return true for the match to count (checksums, structure).
 	Check func(secret string) bool
+	// Reject, if set, drops a match when the whole matched text matches it (a password in a
+	// URL that points at localhost, say).
+	Reject *regexp.Regexp
+	// Verified marks rules whose matches pass a checksum: such a token is real wherever it
+	// appears, so a test file does not lower its severity.
+	Verified bool
 }
 
 // PathRule flags a file by its name alone: files that should never be committed.
@@ -81,6 +87,9 @@ func (r *Rule) Match(line string) []Match {
 			continue
 		}
 		secret := line[s:e]
+		if r.Reject != nil && r.Reject.MatchString(line[idx[0]:idx[1]]) {
+			continue
+		}
 		if r.Entropy && !LooksRandom(secret) {
 			continue
 		}
@@ -132,6 +141,10 @@ func basicCredentials(v string) bool {
 	return ok && user != "" && len(pass) >= 4 && !IsPlaceholder(pass)
 }
 
+// localHosts matches a URL whose host is this machine or a name reserved for examples and
+// tests (RFC 2606, RFC 6761): credentials for those reach nothing outside a developer's laptop.
+var localHosts = regexp.MustCompile(`(?i)@(?:localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|[a-z0-9.\-]*\.?example(?:\.(?:com|org|net))?|[a-z0-9.\-]+\.(?:test|local|invalid|localhost))$`)
+
 var (
 	// words joined by separators: identifiers, header names, routes, file names
 	wordsOnly = regexp.MustCompile(`^[A-Za-z]+(?:[\-_./|:][A-Za-z]*)*$`)
@@ -179,7 +192,7 @@ func Builtin() []*Rule {
 func core() []*Rule {
 	return []*Rule{
 		{ID: "github-pat", Description: "GitHub personal access token (classic)", Severity: High,
-			Keywords: []string{"ghp_"}, Regex: re(`\b(ghp_[A-Za-z0-9]{36})\b`), Group: 1, Check: checksumTail("ghp_")},
+			Keywords: []string{"ghp_"}, Regex: re(`\b(ghp_[A-Za-z0-9]{36})\b`), Group: 1, Check: checksumTail("ghp_"), Verified: true},
 		{ID: "github-fine-grained-pat", Description: "GitHub fine-grained personal access token", Severity: High,
 			Keywords: []string{"github_pat_"}, Regex: re(`\b(github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59})\b`), Group: 1},
 		{ID: "github-token", Description: "GitHub OAuth, app or refresh token", Severity: High,
@@ -208,7 +221,7 @@ func core() []*Rule {
 		{ID: "anthropic-api-key", Description: "Anthropic API key", Severity: High,
 			Keywords: []string{"sk-ant-"}, Regex: re(`\b(sk-ant-(?:api|admin)\d{2}-[A-Za-z0-9_\-]{80,})`), Group: 1},
 		{ID: "npm-token", Description: "npm access token", Severity: High,
-			Keywords: []string{"npm_"}, Regex: re(`\b(npm_[A-Za-z0-9]{36})\b`), Group: 1, Check: checksumTail("npm_")},
+			Keywords: []string{"npm_"}, Regex: re(`\b(npm_[A-Za-z0-9]{36})\b`), Group: 1, Check: checksumTail("npm_"), Verified: true},
 		{ID: "pypi-token", Description: "PyPI upload token", Severity: High,
 			Keywords: []string{"pypi-ageichlwas5vcmc"}, Regex: re(`\b(pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,})`), Group: 1},
 		{ID: "sendgrid-api-key", Description: "SendGrid API key", Severity: High,
@@ -225,7 +238,8 @@ func core() []*Rule {
 		{ID: "url-credentials", Description: "Password in a connection URL", Severity: High,
 			Keywords: []string{"://"},
 			Regex:    re(`\b(?:[a-z][a-z0-9+.\-]*)://[^\s:/@'"]+:([^\s/@'"]{6,})@[A-Za-z0-9.\-]+`), Group: 1,
-			Check: func(s string) bool { return !IsPlaceholder(s) && !strings.HasPrefix(s, "$") }},
+			Check:  func(s string) bool { return !IsPlaceholder(s) && !strings.HasPrefix(s, "$") },
+			Reject: localHosts},
 		{ID: "azure-storage-key", Description: "Azure storage account key", Severity: High,
 			Keywords: []string{"accountkey="}, Regex: re(`AccountKey=([A-Za-z0-9+/]{86}==)`), Group: 1},
 		{ID: "anthropic-admin-key", Description: "Anthropic admin API key", Severity: High,

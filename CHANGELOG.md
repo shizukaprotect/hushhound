@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.4.0] — 2026-12-21
+
+### Added
+- Install with Homebrew (`brew tap shizukaprotect/leakhound https://github.com/shizukaprotect/leakhound`)
+  or Scoop (`scoop bucket add leakhound https://github.com/shizukaprotect/leakhound`). The
+  release workflow updates the formula and the manifest; CI installs both from the release.
+- Issue templates for false positives, missed formats and bugs.
+- `--keep-test-severity`.
+
+### Changed
+- Findings in test code and test data are reported as `low` and marked "in a test file"
+  (`in_test` in JSON). Checksum-verified GitHub and npm tokens keep their severity. On the
+  eight benchmark codebases this moves 60 of 81 findings out of `--min-severity medium`.
+- Passwords in URLs pointing at localhost, 127.0.0.1 or reserved example/test domains are no
+  longer reported.
+
 ## [0.3.0] — 2026-12-21
 
 ### Added

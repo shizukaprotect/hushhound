@@ -33,7 +33,11 @@ func Text(w io.Writer, findings []scan.Finding, o Options) error {
 		if f.Line > 0 {
 			loc = fmt.Sprintf("%s:%d:%d", f.File, f.Line, f.Column)
 		}
-		fmt.Fprintf(w, "%s %s  %s\n", paint(sevColor[f.Severity], strings.ToUpper(string(f.Severity))), paint("1", loc), f.Description)
+		desc := f.Description
+		if f.InTest {
+			desc += " (in a test file)"
+		}
+		fmt.Fprintf(w, "%s %s  %s\n", paint(sevColor[f.Severity], strings.ToUpper(string(f.Severity))), paint("1", loc), desc)
 		if f.Secret != "" {
 			fmt.Fprintf(w, "    secret:      %s\n", f.Secret)
 		}

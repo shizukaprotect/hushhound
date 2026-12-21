@@ -1,0 +1,34 @@
+name: False positive
+description: leakhound reported something that is not a secret
+labels: [false-positive]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks: false-positive reports are how the rules get better. **Never paste a real secret.**
+        Replace characters with `x` while keeping the shape (length, prefix, separators).
+  - type: input
+    id: rule
+    attributes:
+      label: Rule ID
+      description: The `rule:` line of the finding, e.g. `generic-secret`
+    validations:
+      required: true
+  - type: textarea
+    id: line
+    attributes:
+      label: The line, with the value masked
+      render: text
+      placeholder: 'api_key = "xxxxxxxxxxxxxxxxxxxxxxxx"'
+    validations:
+      required: true
+  - type: input
+    id: path
+    attributes:
+      label: File path (or just its name and folder)
+      placeholder: src/config/defaults.py
+  - type: input
+    id: version
+    attributes:
+      label: leakhound version
+      placeholder: leakhound version

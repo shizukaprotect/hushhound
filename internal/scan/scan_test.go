@@ -226,3 +226,39 @@ func TestRedact(t *testing.T) {
 		t.Fatal("short values are fully masked")
 	}
 }
+
+func TestIsTestPath(t *testing.T) {
+	yes := []string{"pkg/a_test.go", "src/app.test.ts", "web/x.spec.jsx", "tests/conf.py", "test_auth.py",
+		"spec/models/user_spec.rb", "src/test/java/AppTest.java", "a/__mocks__/b.js", "internal/testdata/x.txt",
+		"fixtures/creds.yml", "e2e/login.cy.js"}
+	no := []string{"main.go", "src/latest.py", "contest/x.go", "attestation.go", "docs/guide.md", "testimony.txt", "config/prod.yml"}
+	for _, p := range yes {
+		if !scan.IsTestPath(p) {
+			t.Errorf("%s should be a test path", p)
+		}
+	}
+	for _, p := range no {
+		if scan.IsTestPath(p) {
+			t.Errorf("%s should not be a test path", p)
+		}
+	}
+}
+
+func TestTestFilesAreLowExceptVerifiedTokens(t *testing.T) {
+	s := scanner(t, nil)
+	pw := "postgres://app:" + td.Rand(90, 20, td.Alnum) + "@db.internal/app"
+	if fs := s.ScanLine("tests/settings.py", 1, pw); len(fs) != 1 || fs[0].Severity != "low" || !fs[0].InTest {
+		t.Fatalf("test file: %+v", fs)
+	}
+	if fs := s.ScanLine("app/settings.py", 1, pw); len(fs) != 1 || fs[0].Severity != "high" || fs[0].InTest {
+		t.Fatalf("app file: %+v", fs)
+	}
+	// a checksum-valid GitHub token is real wherever it is committed
+	if fs := s.ScanLine("tests/conftest.py", 1, "T = '"+td.ChecksumToken("ghp_", 91)+"'"); len(fs) != 1 || fs[0].Severity != "high" {
+		t.Fatalf("verified token in a test: %+v", fs)
+	}
+	s.KeepTestSeverity = true
+	if fs := s.ScanLine("tests/settings.py", 1, pw); fs[0].Severity != "high" {
+		t.Fatal("--keep-test-severity keeps the rule's severity")
+	}
+}

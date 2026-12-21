@@ -102,3 +102,16 @@ jobs:
             gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$major" -f sha="$GITHUB_SHA" >/dev/null
           fi
           echo "$major -> $GITHUB_SHA"
+      - name: Update the Homebrew formula and the Scoop manifest
+        if: steps.v.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          python3 scripts/update-packages.py "$V" dist/SHA256SUMS
+          git add Formula/leakhound.rb bucket/leakhound.json
+          if git diff --cached --quiet; then echo "packages up to date"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "packages: Homebrew and Scoop for v$V"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main

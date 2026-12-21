@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strings"
@@ -40,10 +41,13 @@ type Finding struct {
 	Fingerprint string         `json:"fingerprint"`
 	// Occurrences counts how often the same secret appears in this file (reported once, at
 	// its first line); 0 or 1 means once.
-	Occurrences int    `json:"occurrences,omitempty"`
-	Commit      string `json:"commit,omitempty"`
-	Author      string `json:"author,omitempty"`
-	Date        string `json:"date,omitempty"`
+	Occurrences int `json:"occurrences,omitempty"`
+	// InTest is set when the file looks like test code or test data; the severity was then
+	// lowered to low (except for checksum-verified tokens, which are real wherever they are).
+	InTest bool   `json:"in_test,omitempty"`
+	Commit string `json:"commit,omitempty"`
+	Author string `json:"author,omitempty"`
+	Date   string `json:"date,omitempty"`
 }
 
 // Fingerprint identifies a secret for baselines without storing it: SHA-256 over the rule
@@ -79,6 +83,8 @@ type Scanner struct {
 	Paths       []*rules.PathRule
 	Config      *config.Config
 	MaxFileSize int64
+	// KeepTestSeverity turns off lowering the severity of findings in test files.
+	KeepTestSeverity bool
 
 	filter  *rules.Prefilter
 	scratch sync.Pool // []bool of len(Content), for the prefilter
@@ -117,16 +123,21 @@ func (s *Scanner) ScanLine(file string, lineNo int, line string) []Finding {
 	candidates := s.filter.Candidates(line, *buf)
 	s.scratch.Put(buf)
 	var out []Finding
+	inTest := !s.KeepTestSeverity && IsTestPath(file)
 	for _, r := range candidates {
 		for _, m := range r.Match(line) {
 			if s.Config.AllowedSecret(m.Secret) {
 				continue
 			}
-			out = append(out, Finding{
+			f := Finding{
 				RuleID: r.ID, Description: r.Description, Severity: r.Severity,
 				File: file, Line: lineNo, Column: utf8.RuneCountInString(line[:m.Start]) + 1,
 				Secret: m.Secret, Fingerprint: Fingerprint(r.ID, m.Secret),
-			})
+			}
+			if inTest && !r.Verified {
+				f.Severity, f.InTest = rules.Low, true
+			}
+			out = append(out, f)
 		}
 	}
 	return dedupeOverlaps(out)
@@ -161,6 +172,15 @@ func containsAny(s string, set map[string]bool) bool {
 	}
 	return false
 }
+
+// testPath matches test code and test data: folders such as test/, tests/, spec/, testdata/,
+// fixtures/, __mocks__/, and file names such as x_test.go, x.test.ts, x.spec.js, test_x.py,
+// x_spec.rb, XTest.java. Secrets there are usually samples, so they are reported as low.
+var testPath = regexp.MustCompile(`(?i)(^|/)(tests?|__tests__|specs?|testdata|test-data|testing|fixtures?|__fixtures__|test-fixtures|__mocks__|mocks?|e2e)/|` +
+	`(_test\.go|\.(test|spec)\.[cm]?[jt]sx?|_test\.py|_spec\.rb|Tests?\.(java|kt|cs|swift|scala)|_test\.(rs|exs?|dart|cc|cpp|c))$|(^|/)test_[^/]+\.py$`)
+
+// IsTestPath reports whether a slash-separated path looks like test code or test data.
+func IsTestPath(p string) bool { return testPath.MatchString(p) }
 
 // ScanPath checks a file name against the path rules.
 func (s *Scanner) ScanPath(file string) []Finding {
