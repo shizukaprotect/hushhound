@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.7.0] — 2026-12-21
+
+### Added
+- `--verify` asks the provider whether a found key still works: one read-only HTTPS request
+  per distinct key, to the provider's own API only, redirects refused. 20 providers (GitHub,
+  GitLab, Slack, Discord webhooks, Stripe, OpenAI, Anthropic, npm, SendGrid, Telegram,
+  DigitalOcean, Hugging Face, Groq, xAI, OpenRouter, Replicate, Notion, Postman, Mailgun,
+  Linear). A live key becomes `high`; results appear as `verification` in JSON and in every
+  report. Off by default.
+- Base64: runs of 20+ characters that decode to text are scanned again, so a token in a
+  Kubernetes secret or a CI variable is found. A generic finding on the encoded value gives
+  way to the decoded, specific one; fingerprints match the plain secret.
+- Split strings: `"ghp_abc" + "def"` and `'a' . 'b'` are scanned joined, on one line or
+  continued on the next.
+- Archives: zip, jar, war, tar, gzip and `docker save` images, recognized by content, up to
+  three levels deep, with limits on size, entries and total bytes read. Entries are reported
+  as `image.tar!layer!etc/app.conf`. `--no-archives` turns this off.
+
+### Changed
+- The classifier's name words share the rules' keyword automaton: one pass per line instead
+  of two. The classifier skips names of protocol constants and examples (`MagicCookieValue`,
+  `example_password`, `fakeToken`); on eight large codebases every finding it adds is now in
+  a test file.
+
 ## [0.6.0] — 2026-12-21
 
 ### Added

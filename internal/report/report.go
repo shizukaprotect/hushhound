@@ -42,6 +42,9 @@ func Text(w io.Writer, findings []scan.Finding, o Options) error {
 			fmt.Fprintf(w, "    secret:      %s\n", f.Secret)
 		}
 		fmt.Fprintf(w, "    rule:        %s\n", f.RuleID)
+		if f.Verification != "" {
+			fmt.Fprintf(w, "    verified:    %s\n", verification(f))
+		}
 		if f.Occurrences > 1 {
 			fmt.Fprintf(w, "    occurrences: %d in this file, lines %s\n", f.Occurrences, lineList(f.Lines))
 		}
@@ -206,6 +209,9 @@ func GitHub(w io.Writer, findings []scan.Finding) error {
 		if f.Commit != "" {
 			msg += " added in " + f.Commit
 		}
+		if f.Verification != "" {
+			msg += "; " + verification(f)
+		}
 		if _, err := fmt.Fprintf(w, "::%s %s::%s\n", cmd, props, escMsg(msg)); err != nil {
 			return err
 		}
@@ -241,8 +247,12 @@ func Markdown(w io.Writer, findings []scan.Finding) error {
 		if f.Secret != "" {
 			secret = "`" + cell(f.Secret) + "`"
 		}
+		desc := f.Description
+		if f.Verification != "" {
+			desc += ", " + verification(f)
+		}
 		if _, err := fmt.Fprintf(w, "| %s | `%s` | %s (`%s`) | %s | %s |\n",
-			strings.ToUpper(string(f.Severity)), cell(loc), cell(f.Description), f.RuleID, secret, commit); err != nil {
+			strings.ToUpper(string(f.Severity)), cell(loc), cell(desc), f.RuleID, secret, commit); err != nil {
 			return err
 		}
 	}
@@ -263,4 +273,15 @@ func lineList(lines []int) string {
 		fmt.Fprint(&b, n)
 	}
 	return b.String()
+}
+
+// verification describes a --verify result for people.
+func verification(f scan.Finding) string {
+	switch f.Verification {
+	case "live":
+		return "LIVE: " + f.VerifiedBy + " accepted this key; revoke it now"
+	case "rejected":
+		return "rejected by " + f.VerifiedBy + " (revoked, expired, or valid only on another server)"
+	}
+	return "could not check (" + f.VerifiedBy + ")"
 }

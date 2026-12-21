@@ -4,6 +4,7 @@
 package ml
 
 import (
+	"bytes"
 	"regexp"
 	"strings"
 )
@@ -33,46 +34,78 @@ var (
 		"session", "sid", "cookie", "otp", "totp", "bearer", "jwt", "nonce", "seed", "pin", "sig", "hmac"}
 )
 
+// notSecretParts mark names of protocol constants and examples: plugin handshake cookies
+// (MagicCookieValue) are public by design, and example_password is meant to be read.
+var notSecretParts = map[string]bool{"magic": true, "handshake": true, "example": true, "sample": true,
+	"dummy": true, "fake": true, "placeholder": true, "mock": true}
+
 func secretName(name string) bool {
-	l := strings.ToLower(name)
-	for _, w := range longStems {
-		if strings.Contains(l, w) {
-			return true
+	secret, excluded := false, false
+	eachPart(name, func(part []byte) {
+		if notSecretParts[string(part)] {
+			excluded = true
+		} else if shortWords[string(part)] {
+			secret = true
+		}
+	})
+	if excluded {
+		return false
+	}
+	if secret {
+		return true
+	}
+	var buf [128]byte
+	if len(name) > len(buf) {
+		return false
+	}
+	l := buf[:len(name)]
+	for i := 0; i < len(name); i++ {
+		l[i] = name[i]
+		if l[i] >= 'A' && l[i] <= 'Z' {
+			l[i] += 'a' - 'A'
 		}
 	}
-	for _, part := range nameParts(name) {
-		if shortWords[part] {
+	for _, w := range longStems {
+		if bytes.Contains(l, []byte(w)) {
 			return true
 		}
 	}
 	return false
 }
 
-// nameParts splits an identifier at separators and camelCase humps, lowercased:
-// "X-Auth-Token" → x auth token, "apiKey" → api key, "SESSION_ID" → session id.
-func nameParts(name string) []string {
-	var parts []string
-	cur := []byte{}
+// eachPart calls f with each part of an identifier, split at separators and camelCase humps
+// and lowercased: "X-Auth-Token" → x auth token, "apiKey" → api key, "SESSION_ID" → session id.
+// It does not allocate: the scanner calls it for every candidate name.
+func eachPart(name string, f func([]byte)) {
+	var buf [64]byte
+	n := 0
+	lastLower := false
 	flush := func() {
-		if len(cur) > 0 {
-			parts = append(parts, strings.ToLower(string(cur)))
-			cur = cur[:0]
+		if n > 0 && n <= len(buf) {
+			f(buf[:n])
 		}
+		n, lastLower = 0, false
 	}
 	for i := 0; i < len(name); i++ {
 		c := name[i]
-		isUpper, isAlnum := c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
-		if !isAlnum {
+		upper, lower, digit := c >= 'A' && c <= 'Z', c >= 'a' && c <= 'z', c >= '0' && c <= '9'
+		if !upper && !lower && !digit {
 			flush()
 			continue
 		}
-		if isUpper && len(cur) > 0 && cur[len(cur)-1] >= 'a' && cur[len(cur)-1] <= 'z' {
+		if upper && lastLower {
 			flush()
 		}
-		cur = append(cur, c)
+		if upper {
+			c += 'a' - 'A'
+		}
+		if n < len(buf) {
+			buf[n] = c
+		}
+		n++
+		lastLower = lower
 	}
 	flush()
-	return parts
 }
 
 // hashPrefix marks package checksums and password hashes (pbkdf2, bcrypt, argon2, crypt, LDAP),
@@ -275,3 +308,7 @@ outer:
 	}
 	return 0
 }
+
+// Keywords are the lowercase words a line must contain for Candidates to find anything; the
+// scanner feeds them to its keyword automaton.
+func Keywords() []string { return nameWords }

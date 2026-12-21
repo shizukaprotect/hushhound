@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -14,12 +15,14 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"strings"
+	"time"
 
 	"github.com/shizukaprotect/leakhound/internal/config"
 	"github.com/shizukaprotect/leakhound/internal/ml"
 	"github.com/shizukaprotect/leakhound/internal/report"
 	"github.com/shizukaprotect/leakhound/internal/rules"
 	"github.com/shizukaprotect/leakhound/internal/scan"
+	"github.com/shizukaprotect/leakhound/internal/verify"
 )
 
 // version is set at build time (-ldflags "-X main.version=v1.0.0"); `go install` builds read
@@ -61,8 +64,8 @@ func main() {
 }
 
 type options struct {
-	format, output, configPath, baseline, writeBaseline, minSeverity, ml string
-	noRedact, exitZero, noGit, noColor, keepTestSeverity                 bool
+	format, output, configPath, baseline, writeBaseline, minSeverity, ml     string
+	noRedact, exitZero, noGit, noColor, keepTestSeverity, noArchives, verify bool
 }
 
 func flags(name string, stderr io.Writer) (*flag.FlagSet, *options) {
@@ -79,8 +82,10 @@ func flags(name string, stderr io.Writer) (*flag.FlagSet, *options) {
 	fs.BoolVar(&o.exitZero, "exit-zero", false, "exit 0 even when secrets are found")
 	fs.BoolVar(&o.noColor, "no-color", false, "plain text output (also when NO_COLOR is set)")
 	fs.StringVar(&o.ml, "ml", "confident", "machine-learning classifier for secrets no rule describes: off, confident (only values that look machine-generated, reported as medium) or all (also likely passwords, reported as low)")
+	fs.BoolVar(&o.verify, "verify", false, "ask each key's provider whether it still works (one read-only HTTPS request per key, sent only to that provider)")
 	fs.BoolVar(&o.keepTestSeverity, "keep-test-severity", false, "do not lower the severity of findings in test files to low")
 	if name == "scan" {
+		fs.BoolVar(&o.noArchives, "no-archives", false, "do not look inside zip, jar, tar and gzip files (docker save output included)")
 		fs.BoolVar(&o.noGit, "no-git", false, "walk the directory instead of asking git which files are tracked")
 	}
 	fs.Usage = func() {
@@ -167,6 +172,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	sc.KeepTestSeverity = o.keepTestSeverity
+	sc.NoArchives = o.noArchives
 	switch o.ml {
 	case "off":
 		sc.ML = nil
@@ -210,6 +216,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, "leakhound:", err)
 		return exitError
+	}
+
+	if o.verify {
+		verifyFindings(findings, stderr)
 	}
 
 	rank := map[rules.Severity]int{rules.Low: 0, rules.Medium: 1, rules.High: 2}
@@ -361,4 +371,34 @@ func mlFeatures(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	return exitClean
+}
+
+// verifyFindings checks the keys whose provider has a read-only check, and marks the
+// findings. A live key becomes high severity wherever it is, test files included.
+func verifyFindings(findings []scan.Finding, stderr io.Writer) {
+	var jobs []verify.Job
+	for _, f := range findings {
+		if f.Secret != "" && verify.Supported(f.RuleID) {
+			jobs = append(jobs, verify.Job{RuleID: f.RuleID, Key: f.Secret})
+		}
+	}
+	if len(jobs) == 0 {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	results := verify.New(getVersion()).CheckAll(ctx, jobs)
+	live := 0
+	for i, f := range findings {
+		r, ok := results[verify.Job{RuleID: f.RuleID, Key: f.Secret}]
+		if !ok || r.Status == "" {
+			continue
+		}
+		findings[i].Verification, findings[i].VerifiedBy = string(r.Status), r.Host
+		if r.Status == verify.Live {
+			findings[i].Severity, findings[i].InTest = rules.High, false
+			live++
+		}
+	}
+	fmt.Fprintf(stderr, "leakhound: checked %d key(s) with their providers: %d live\n", len(results), live)
 }

@@ -54,9 +54,15 @@ type Finding struct {
 	InTest bool `json:"in_test,omitempty"`
 	// Confidence is the classifier's probability for ml-secret findings.
 	Confidence float64 `json:"confidence,omitempty"`
-	Commit     string  `json:"commit,omitempty"`
-	Author     string  `json:"author,omitempty"`
-	Date       string  `json:"date,omitempty"`
+	// Encoding says how the secret was hidden: base64, or split for "abc" + "def".
+	Encoding string `json:"encoding,omitempty"`
+	// Verification is the provider's answer with --verify: live, rejected or unknown.
+	Verification string `json:"verification,omitempty"`
+	VerifiedBy   string `json:"verified_by,omitempty"`
+	encoded      string // the text as it appears on the line, when Encoding is set
+	Commit       string `json:"commit,omitempty"`
+	Author       string `json:"author,omitempty"`
+	Date         string `json:"date,omitempty"`
 }
 
 // Fingerprint identifies a secret for baselines without storing it: SHA-256 over the rule
@@ -96,11 +102,14 @@ type Scanner struct {
 	KeepTestSeverity bool
 	// ML is the classifier for secrets no rule describes; nil turns it off.
 	ML *ml.Model
+	// NoArchives skips zip, jar, tar and gzip files instead of scanning what they contain.
+	NoArchives bool
 	// MLAll also reports the classifier's less certain findings, at low severity.
 	MLAll bool
 
-	filter  *rules.Prefilter
-	scratch sync.Pool // []bool of len(Content), for the prefilter
+	filter   *rules.Prefilter
+	mlMarker *rules.Rule
+	scratch  sync.Pool // []bool of len(Content), for the prefilter
 }
 
 // New builds a scanner from a config (nil = defaults).
@@ -116,8 +125,12 @@ func New(cfg *config.Config) (*Scanner, error) {
 	if max <= 0 {
 		max = DefaultMaxFileSize
 	}
-	s := &Scanner{Content: content, Paths: paths, Config: cfg, MaxFileSize: max, filter: rules.NewPrefilter(content)}
-	s.scratch.New = func() any { b := make([]bool, len(content)); return &b }
+	s := &Scanner{Content: content, Paths: paths, Config: cfg, MaxFileSize: max}
+	// The classifier's name words ride along in the rules' keyword automaton as a marker rule,
+	// so one pass over the line tells both which rules can match and whether to classify.
+	s.mlMarker = &rules.Rule{ID: MLRuleID, Keywords: ml.Keywords()}
+	s.filter = rules.NewPrefilter(append(content[:len(content):len(content)], s.mlMarker))
+	s.scratch.New = func() any { b := make([]bool, len(content)+1); return &b }
 	if !slices.Contains(cfg.Disable, MLRuleID) {
 		if s.ML, err = ml.Builtin(); err != nil {
 			return nil, err
@@ -142,18 +155,36 @@ func (s *Scanner) scanLine(file string, lineNo int, line string, inTest bool) []
 	if len(line) < 8 || strings.Contains(line, AllowMarker) {
 		return nil
 	}
+	out, mlHit := s.ruleFindings(file, lineNo, line, inTest)
+	out = dedupeOverlaps(out)
+	out = s.encodedFindings(file, lineNo, line, inTest, out)
+	out = append(out, s.joinedFindings(file, lineNo, line, "", inTest, out)...)
+	if s.ML != nil && mlHit {
+		out = s.classify(file, lineNo, line, inTest, out)
+	}
+	return out
+}
+
+// ruleFindings runs the content rules whose keywords occur in text, and reports whether the
+// classifier's name words occur too.
+func (s *Scanner) ruleFindings(file string, lineNo int, text string, inTest bool) ([]Finding, bool) {
 	buf := s.scratch.Get().(*[]bool)
-	candidates := s.filter.Candidates(line, *buf)
+	candidates := s.filter.Candidates(text, *buf)
 	s.scratch.Put(buf)
 	var out []Finding
+	mlHit := false
 	for _, r := range candidates {
-		for _, m := range r.Match(line) {
+		if r == s.mlMarker {
+			mlHit = true
+			continue
+		}
+		for _, m := range r.Match(text) {
 			if s.Config.AllowedSecret(m.Secret) {
 				continue
 			}
 			f := Finding{
 				RuleID: r.ID, Description: r.Description, Severity: r.Severity,
-				File: file, Line: lineNo, Column: utf8.RuneCountInString(line[:m.Start]) + 1,
+				File: file, Line: lineNo, Column: utf8.RuneCountInString(text[:m.Start]) + 1,
 				Secret: m.Secret, Fingerprint: Fingerprint(r.ID, m.Secret),
 			}
 			if inTest && !r.Verified {
@@ -162,11 +193,7 @@ func (s *Scanner) scanLine(file string, lineNo int, line string, inTest bool) []
 			out = append(out, f)
 		}
 	}
-	out = dedupeOverlaps(out)
-	if s.ML != nil {
-		out = s.classify(file, lineNo, line, inTest, out)
-	}
-	return out
+	return out, mlHit
 }
 
 // MLRuleID names the classifier's findings; config `disable` turns the classifier off with it.
@@ -175,12 +202,15 @@ const MLRuleID = "ml-secret"
 // classify adds the values next to secret-looking names that the model judges real and that
 // no rule on this line already reported.
 func (s *Scanner) classify(file string, lineNo int, line string, inTest bool, out []Finding) []Finding {
-	if !ml.HasKeyword(line) || ml.SkipFile(file) {
+	if ml.SkipFile(file) {
 		return out
 	}
 	found := map[string]bool{}
 	for _, f := range out {
 		found[f.Secret] = true
+		if f.encoded != "" {
+			found[f.encoded] = true
+		}
 	}
 	for _, c := range ml.Candidates(line) {
 		if containsAny(c.Value, found) || s.Config.AllowedSecret(c.Value) || overlapsFound(c.Value, found) {
@@ -299,8 +329,9 @@ func (s *Scanner) ScanReader(file string, r io.Reader) ([]Finding, error) {
 	if bytes.IndexByte(head, 0) >= 0 {
 		return nil, nil
 	}
-	var raw []Finding
+	var raw, prevFound []Finding
 	var pem pemTracker
+	var prev string
 	inTest := !s.KeepTestSeverity && IsTestPath(file)
 	for n := 1; ; n++ {
 		line, err := br.ReadString('\n')
@@ -308,8 +339,14 @@ func (s *Scanner) ScanReader(file string, r io.Reader) ([]Finding, error) {
 			text := strings.TrimRight(line, "\r\n")
 			pem.next(raw, text)
 			found := s.scanLine(file, n, text, inTest)
+			// "abc" +
+			//     "def": a string literal split across two lines
+			if continued(prev) && startsQuoted(text) && !strings.Contains(text, AllowMarker) {
+				found = append(found, s.joinedFindings(file, n-1, prev, text, inTest, append(prevFound, found...))...)
+			}
 			pem.watch(len(raw), found)
 			raw = append(raw, found...)
+			prev, prevFound = text, found
 		}
 		if errors.Is(err, io.EOF) {
 			return dedupeInFile(raw), nil
@@ -374,7 +411,7 @@ func (s *Scanner) ScanFile(path, display string) ([]Finding, error) {
 	if err != nil {
 		return out, err
 	}
-	if !info.Mode().IsRegular() || info.Size() > s.MaxFileSize {
+	if !info.Mode().IsRegular() || info.Size() > MaxArchiveSize {
 		return out, nil
 	}
 	f, err := os.Open(path)
@@ -382,6 +419,18 @@ func (s *Scanner) ScanFile(path, display string) ([]Finding, error) {
 		return out, err
 	}
 	defer f.Close()
+	head := make([]byte, 512)
+	n, _ := io.ReadFull(f, head)
+	if kind := sniff(head[:n]); kind != notArchive && !s.NoArchives {
+		more, err := s.scanArchiveFile(path, filepath.ToSlash(display), kind)
+		return append(out, more...), err
+	}
+	if info.Size() > s.MaxFileSize {
+		return out, nil
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return out, err
+	}
 	more, err := s.ScanReader(filepath.ToSlash(display), f)
 	return append(out, more...), err
 }

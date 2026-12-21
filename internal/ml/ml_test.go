@@ -8,6 +8,7 @@ func TestSecretName(t *testing.T) {
 		"pass": true, "AWS_SECRET_ACCESS_KEY": true, "privateKey": true, "SIG": true,
 		"compass": false, "passive": false, "passenger_ship": false, "monkey": false, "author": false,
 		"passes": false, "keyboard": false, "pinned": false, "hash": false, "client_id": false,
+		"MagicCookieValue": false, "example_password": false, "fakeToken": false,
 	} {
 		if got := secretName(name); got != want {
 			t.Errorf("secretName(%q) = %v, want %v", name, got, want)
