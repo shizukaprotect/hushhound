@@ -314,19 +314,19 @@ leakhound history --baseline .leakhound-baseline.json
 
 **219 content rules and 3 file-name rules.** Run `leakhound rules` for the full list.
 
-| | Covers |
-| :---: | --- |
-| <img src="docs/icons/branch.svg" width="20" alt="Source hosting"> | GitHub (classic tokens checksum verified), GitLab (personal, deploy, runner, trigger, feed, OAuth, agent, SCIM), Bitbucket, Atlassian |
-| <img src="docs/icons/package.svg" width="20" alt="Registries"> | npm (checksum verified), PyPI, RubyGems, Clojars, Docker Hub, JFrog Artifactory |
-| <img src="docs/icons/cloud.svg" width="20" alt="Cloud"> | AWS, Amazon Bedrock, Google, Google OAuth, Azure, Entra ID, Alibaba, DigitalOcean, Heroku, Fly.io, Cloudflare, Databricks, Supabase, PlanetScale, Neon, Render, Netlify |
-| <img src="docs/icons/blocks.svg" width="20" alt="Infrastructure"> | HashiCorp Vault, Terraform Cloud, Pulumi, Doppler, Tailscale, 1Password, age |
-| <img src="docs/icons/brain.svg" width="20" alt="AI"> | OpenAI, Anthropic, Hugging Face, Perplexity, Groq, Replicate, xAI, OpenRouter, LangSmith, Langfuse, Pinecone |
-| <img src="docs/icons/card.svg" width="20" alt="Payments"> | Stripe, Shopify, Square, Braintree, Flutterwave, Shippo, Duffel, EasyPost |
-| <img src="docs/icons/message.svg" width="20" alt="Messaging"> | Slack, Discord, Teams, Telegram, Twilio, SendGrid, Brevo, Mailchimp, Mailgun, Zapier |
-| <img src="docs/icons/wrench.svg" width="20" alt="Developer tools"> | Grafana, Sentry, New Relic, Dynatrace, Postman, Linear, Notion, Airtable, Figma, Typeform, Sourcegraph, Buildkite, CircleCI, PostHog, HubSpot |
-| <img src="docs/icons/tag.svg" width="20" alt="Keyword context"> | 75 services whose keys have no prefix, matched next to the service's name: Asana, Algolia, Datadog, Dropbox, Twitch, Twitter, Zendesk, Plaid and more |
-| <img src="docs/icons/key.svg" width="20" alt="Keys and credentials"> | PEM, PuTTY and WireGuard private keys, JWTs, passwords in URLs, `Authorization` headers, `curl -u`, Docker and npm config credentials, high-entropy `secret = "..."` values |
-| <img src="docs/icons/file.svg" width="20" alt="Files"> | `.env`, `id_rsa`, `*.pem`, `*.p12`, keystores, `.netrc`, `.git-credentials`, `terraform.tfstate` |
+| Area | Covers |
+| --- | --- |
+| <img src="docs/icons/branch.svg" width="18" height="18" alt=""> **Source hosting** | GitHub (classic tokens checksum verified), GitLab (personal, deploy, runner, trigger, feed, OAuth, agent, SCIM), Bitbucket, Atlassian |
+| <img src="docs/icons/package.svg" width="18" height="18" alt=""> **Registries** | npm (checksum verified), PyPI, RubyGems, Clojars, Docker Hub, JFrog Artifactory |
+| <img src="docs/icons/cloud.svg" width="18" height="18" alt=""> **Cloud** | AWS, Amazon Bedrock, Google, Google OAuth, Azure, Entra ID, Alibaba, DigitalOcean, Heroku, Fly.io, Cloudflare, Databricks, Supabase, PlanetScale, Neon, Render, Netlify |
+| <img src="docs/icons/blocks.svg" width="18" height="18" alt=""> **Infrastructure** | HashiCorp Vault, Terraform Cloud, Pulumi, Doppler, Tailscale, 1Password, age |
+| <img src="docs/icons/brain.svg" width="18" height="18" alt=""> **AI** | OpenAI, Anthropic, Hugging Face, Perplexity, Groq, Replicate, xAI, OpenRouter, LangSmith, Langfuse, Pinecone |
+| <img src="docs/icons/card.svg" width="18" height="18" alt=""> **Payments** | Stripe, Shopify, Square, Braintree, Flutterwave, Shippo, Duffel, EasyPost |
+| <img src="docs/icons/message.svg" width="18" height="18" alt=""> **Messaging** | Slack, Discord, Teams, Telegram, Twilio, SendGrid, Brevo, Mailchimp, Mailgun, Zapier |
+| <img src="docs/icons/wrench.svg" width="18" height="18" alt=""> **Developer tools** | Grafana, Sentry, New Relic, Dynatrace, Postman, Linear, Notion, Airtable, Figma, Typeform, Sourcegraph, Buildkite, CircleCI, PostHog, HubSpot |
+| <img src="docs/icons/tag.svg" width="18" height="18" alt=""> **Keyword context** | 75 services whose keys have no prefix, matched next to the service's name: Asana, Algolia, Datadog, Dropbox, Twitch, Twitter, Zendesk, Plaid and more |
+| <img src="docs/icons/key.svg" width="18" height="18" alt=""> **Keys and credentials** | PEM, PuTTY and WireGuard private keys, JWTs, passwords in URLs, `Authorization` headers, `curl -u`, Docker and npm config credentials, high-entropy `secret = "..."` values |
+| <img src="docs/icons/file.svg" width="18" height="18" alt=""> **Files** | `.env`, `id_rsa`, `*.pem`, `*.p12`, keystores, `.netrc`, `.git-credentials`, `terraform.tfstate` |
 
 <details>
 <summary><b>How false alarms are kept down</b></summary>
@@ -360,10 +360,10 @@ codebases (45,319 files).
 | Findings on code with no real secrets | 95 | 207 | **75** |
 | Planted secrets found (of 36) | **36** | 34 | 23 |
 | Rules or detectors | 222 | ~220 | **~900** |
-| Checks if a key is live (network) | <img src="docs/icons/cross.svg" width="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" alt="no"> | <img src="docs/icons/check.svg" width="16" alt="yes"> |
-| Redaction by default | <img src="docs/icons/check.svg" width="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" alt="no"> |
-| File-name rules (`.env`, `id_rsa`) | <img src="docs/icons/check.svg" width="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" alt="no"> |
-| Years of real-world use | <img src="docs/icons/cross.svg" width="16" alt="no"> | <img src="docs/icons/check.svg" width="16" alt="yes"> | <img src="docs/icons/check.svg" width="16" alt="yes"> |
+| Checks if a key is live (network) | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> |
+| Redaction by default | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
+| File-name rules (`.env`, `id_rsa`) | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
+| Years of real-world use | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> |
 
 <details>
 <summary><b>Per-codebase results and how to read them</b></summary>
