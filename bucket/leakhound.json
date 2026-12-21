@@ -1,18 +1,18 @@
 {
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Fast secret scanner for code and git history",
   "homepage": "https://github.com/shizukaprotect/leakhound",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/shizukaprotect/leakhound/releases/download/v0.5.0/leakhound_0.5.0_windows_amd64.zip",
-      "hash": "dd603ec3809a8da376dd301a928bce1dc4d66a943f9f89a0af20380d8b97083b",
-      "extract_dir": "leakhound_0.5.0_windows_amd64"
+      "url": "https://github.com/shizukaprotect/leakhound/releases/download/v0.6.0/leakhound_0.6.0_windows_amd64.zip",
+      "hash": "e66779f5bbf9c8aa0772bdecf8792d761042da5abb15e61937dda32f4cc3d2ea",
+      "extract_dir": "leakhound_0.6.0_windows_amd64"
     },
     "arm64": {
-      "url": "https://github.com/shizukaprotect/leakhound/releases/download/v0.5.0/leakhound_0.5.0_windows_arm64.zip",
-      "hash": "f97b4bbe8d11fba6790824336d1c9d4b1c1ed2d514ce019c600d2f3fe74e6bc5",
-      "extract_dir": "leakhound_0.5.0_windows_arm64"
+      "url": "https://github.com/shizukaprotect/leakhound/releases/download/v0.6.0/leakhound_0.6.0_windows_arm64.zip",
+      "hash": "46bb7f36d89a77fa5c9544c1ff246b34e403e6097838663c4676d9046e03e8b0",
+      "extract_dir": "leakhound_0.6.0_windows_arm64"
     }
   },
   "bin": "leakhound.exe",
