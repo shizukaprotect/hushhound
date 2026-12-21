@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="leakhound: secret scanner for code and git history. 222 rules plus a machine-learning classifier, 2.4 times faster than gitleaks, no dependencies." width="100%">
+  <img src="docs/banner.svg" alt="leakhound: secret scanner for code and git history. 222 rules plus a machine-learning classifier, finds 1.8 times as many secrets as gitleaks, no dependencies." width="100%">
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
   <a href="https://github.com/shizukaprotect/leakhound/releases/latest"><img alt="Download binaries" src="https://img.shields.io/badge/Download-binaries-e5534b?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxwYXRoIGQ9Ik0xMiAxNVYzIiAvPjxwYXRoIGQ9Ik0yMSAxNXY0YTIgMiAwIDAgMS0yIDJINWEyIDIgMCAwIDEtMi0ydi00IiAvPjxwYXRoIGQ9Im03IDEwIDUgNSA1LTUiIC8+PC9zdmc+"></a>
   <a href="#github-action"><img alt="Use in GitHub Actions" src="https://img.shields.io/badge/Use_in-GitHub_Actions-2088ff?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxyZWN0IHdpZHRoPSI4IiBoZWlnaHQ9IjgiIHg9IjMiIHk9IjMiIHJ4PSIyIiAvPjxwYXRoIGQ9Ik03IDExdjRhMiAyIDAgMCAwIDIgMmg0IiAvPjxyZWN0IHdpZHRoPSI4IiBoZWlnaHQ9IjgiIHg9IjEzIiB5PSIxMyIgcng9IjIiIC8+PC9zdmc+"></a>
   <a href="#pre-commit-hook"><img alt="Add a pre-commit hook" src="https://img.shields.io/badge/Add-pre--commit_hook-2da44e?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjMiIC8+PGxpbmUgeDE9IjMiIHgyPSI5IiB5MT0iMTIiIHkyPSIxMiIgLz48bGluZSB4MT0iMTUiIHgyPSIyMSIgeTE9IjEyIiB5Mj0iMTIiIC8+PC9zdmc+"></a>
-  <a href="#benchmark"><img alt="Benchmark" src="https://img.shields.io/badge/2.4–5×_faster-than_gitleaks_and_trufflehog-8250df?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxwYXRoIGQ9Ik0xNS45MTQgNGExLjUgMS41IDAgMCAwLTIuNDc0LTEuNTYxbC05IDlBMS41IDEuNSAwIDAgMCA1LjUgMTRoNC4wMDJhLjUuNSAwIDAgMSAuNDcxLjY2Nkw4LjA4NiAyMGExLjUgMS41IDAgMCAwIDIuNDc1IDEuNTZsOS05QTEuNSAxLjUgMCAwIDAgMTguNSAxMGgtMy45OTdhLjUuNSAwIDAgMS0uNDcyLS42Njd6IiAvPjwvc3ZnPg=="></a>
+  <a href="#benchmark"><img alt="Benchmark" src="https://img.shields.io/badge/2–4×_faster-than_gitleaks_and_trufflehog-8250df?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxwYXRoIGQ9Ik0xNS45MTQgNGExLjUgMS41IDAgMCAwLTIuNDc0LTEuNTYxbC05IDlBMS41IDEuNSAwIDAgMCA1LjUgMTRoNC4wMDJhLjUuNSAwIDAgMSAuNDcxLjY2Nkw4LjA4NiAyMGExLjUgMS41IDAgMCAwIDIuNDc1IDEuNTZsOS05QTEuNSAxLjUgMCAwIDAgMTguNSAxMGgtMy45OTdhLjUuNSAwIDAgMS0uNDcyLS42Njd6IiAvPjwvc3ZnPg=="></a>
 </p>
 
 <p align="center">
@@ -28,9 +28,9 @@
 ## Why leakhound
 
 - <img src="docs/icons/rules.svg" width="18" height="18" alt=""> **222 rules.** GitHub, AWS, Google, OpenAI, Anthropic, Stripe, Slack and 200+ more formats, private keys, passwords in URLs and headers, risky files.
-- <img src="docs/icons/brain.svg" width="18" height="18" alt=""> **Finds what no pattern describes.** A small built-in classifier, trained on Samsung's labeled [CredData](#independent-samsung-creddata), judges values next to names like `password` or `apiKey`. On repositories it never saw it finds 1.8× as many credentials as gitleaks at the same precision, or 2.8× in audit mode.
+- <img src="docs/icons/brain.svg" width="18" height="18" alt=""> **Finds what no pattern describes.** A small built-in classifier, trained on Samsung's labeled [CredData](#independent-samsung-creddata), judges values next to names like `password` or `apiKey`. On repositories it never saw it finds 1.8× as many credentials as the best of gitleaks, trufflehog, Nosey Parker and Kingfisher, at gitleaks' precision; 2.8× in audit mode.
 - <img src="docs/icons/target.svg" width="18" height="18" alt=""> **Few false alarms.** Checksum-verified tokens, placeholder and hash filters, and findings in test files marked `low`.
-- <img src="docs/icons/zap.svg" width="18" height="18" alt=""> **Fast.** One pass per line picks the rules that can match: 2.4× faster than gitleaks and 5× faster than trufflehog, classifier included.
+- <img src="docs/icons/zap.svg" width="18" height="18" alt=""> **Fast.** One pass per line picks the rules that can match: 2× faster than gitleaks and 4× faster than trufflehog, classifier included.
 - <img src="docs/icons/key.svg" width="18" height="18" alt=""> **Sees through hiding.** Decodes base64 (Kubernetes secrets, CI variables), joins `"ghp_abc" + "def"` across lines, and opens zip, jar, tar, gzip and `docker save` images.
 - <img src="docs/icons/check.svg" width="18" height="18" alt=""> **Knows what is live.** `--verify` asks 20 providers (GitHub, Slack, Stripe, OpenAI, Anthropic, npm, …) whether a key still works, with one read-only request each. Off by default.
 - <img src="docs/icons/history.svg" width="18" height="18" alt=""> **Whole history.** Finds secrets that a later commit "deleted", with the commit, author and date that added them.
@@ -392,6 +392,10 @@ leakhound history --baseline .leakhound-baseline.json
 
 ## Benchmark
 
+Five scanners, default settings, one 2-core machine: leakhound 0.7.0, gitleaks 8.30.1,
+trufflehog 3.100.2, Nosey Parker 0.24.0 and Kingfisher 2.23.0. Each ran without network
+access to providers (no key checks).
+
 ### Independent: Samsung CredData
 
 [CredData](https://github.com/Samsung/CredData) is a public benchmark of 15,758 credentials
@@ -401,33 +405,36 @@ threshold chosen on 10%; the table covers only the other **106 repositories (4,3
 credentials) that no part of leakhound was trained on**. A tool finds a credential if it
 reports any line of it.
 
-| Held-out repositories | leakhound | leakhound `--ml all` | gitleaks | trufflehog |
-| --- | :---: | :---: | :---: | :---: |
-| **F1** | 0.524 | **0.645** | 0.339 | 0.130 |
-| Precision (findings that are real) | 0.841 | 0.702 | **0.844** | 0.718 |
-| Recall (real credentials found) | 0.381 | **0.596** | 0.212 | 0.071 |
-| Recall without CredData's UUID category | 0.482 | **0.755** | 0.268 | 0.091 |
-| Scan time, whole dataset (1 GB) | 16 s | 15 s | 52 s | 66 s |
+| Held-out repositories | Precision | Recall | F1 | Recall w/o UUID | Time, 1 GB |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| **leakhound** | 0.840 | 0.381 | 0.524 | 0.482 | 17 s |
+| **leakhound `--ml all`** | 0.702 | **0.596** | **0.645** | **0.754** | 17 s |
+| gitleaks | 0.844 | 0.212 | 0.339 | 0.268 | 52 s |
+| Kingfisher `--confidence low` | 0.887 | 0.208 | 0.337 | 0.263 | 65 s |
+| Nosey Parker | 0.700 | 0.172 | 0.277 | 0.219 | 6 s |
+| Kingfisher | **0.902** | 0.101 | 0.182 | 0.127 | **4 s** |
+| trufflehog | 0.718 | 0.071 | 0.130 | 0.091 | 66 s |
 
-By default leakhound matches gitleaks' precision and finds 1.8× as many credentials; rules
-alone find 0.245, so the classifier adds 56%. `--ml all` also reports likely passwords as
-`low` and finds 2.8× as many, at a precision of 0.70. CredData's UUID category is mostly
-plain record IDs (`"id": "…"`), which nothing should report, so the recall without it is
-the more useful number. trufflehog ran without verification, which calls each provider's
-API; it targets known provider formats rather than passwords and generic keys.
+By default leakhound keeps gitleaks' precision and finds 1.8× as many credentials as the
+next tool; `--ml all` finds 2.8× as many at a precision of 0.70. Kingfisher is the most
+precise and Nosey Parker and Kingfisher are the fastest, but both report far fewer of
+CredData's credentials, most of which are passwords and keys without a known prefix.
 
 <details>
 <summary><b>How this was measured</b></summary>
 
-- Versions: leakhound 0.7.0, gitleaks 8.30.1, trufflehog 3.100.2, default settings, one
-  2-core machine. CredData's labels: `T` lines are credentials, `F` lines are not, `X`
-  (ambiguous) count for nobody. A finding on an unlabeled line counts as a false alarm.
+- CredData's labels: `T` lines are credentials, `F` lines are not, `X` (ambiguous) count for
+  nobody. A finding on an unlabeled line counts as a false alarm. CredData's UUID category is
+  mostly plain record IDs (`"id": "…"`), which nothing should report, so the recall without
+  it is the more useful number.
 - Split: SHA-256 of the repository ID mod 10; 0–5 train, 6 validation, 7–9 test. No
-  repository is in two parts. The test repositories were scored once per model; earlier
-  rule changes (0.5.0) were made after a run on the whole dataset, so the rules-only number
-  is not fully independent, but the classifier's is.
-- Reproduce: [`ml/README.md`](ml/README.md) has the commands. Training reads only feature
-  vectors (lengths, character mix, entropy, the name's words, file type), never the values.
+  repository is in two parts. Earlier rule changes (0.5.0) were made after a run on the whole
+  dataset, so leakhound's rules are not fully independent of it; the classifier is.
+- Kingfisher ran with `--no-dedup`, so it reports every location as the others do; with its
+  default deduplication its recall is 0.071. Its default reports high and medium confidence;
+  `--confidence low` is shown too. Nosey Parker: `scan --git-history none`, then `report`.
+- Reproduce: [`ml/README.md`](ml/README.md) has the commands; `ml/evaluate.py` scores all
+  five tools.
 
 </details>
 
@@ -435,66 +442,70 @@ API; it targets known provider formats rather than passwords and generic keys.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/benchmark-dark.svg">
-  <img src="docs/benchmark-light.svg" alt="Scan time in seconds on seven codebases: leakhound 8.9 s, gitleaks 21.2 s, trufflehog 45.9 s in total" width="100%">
+  <img src="docs/benchmark-light.svg" alt="Scan time in seconds on seven codebases, in total: Nosey Parker 6.5 s, leakhound 9.4 s, Kingfisher 9.7 s, gitleaks 20.6 s, trufflehog 41.8 s" width="100%">
 </picture>
 
-| | leakhound | gitleaks | trufflehog |
-| --- | :---: | :---: | :---: |
-| Total scan time, 45,319 files | **8.9 s** | 21.2 s | 45.9 s |
-| Findings on code with no real secrets | 200 | 207 | **75** |
-| …of which outside test files | **40** | n/a | n/a |
-| Planted secrets found (of 36) | **36** | 34 | 23 |
-| Rules or detectors | 222 + classifier | ~220 | **~900** |
-| Checks if a key is live (network) | opt-in, 20 providers | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | **~800 detectors** |
-| Redaction by default | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
-| File-name rules (`.env`, `id_rsa`) | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
-| Marks test files | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
-| Years of real-world use | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> |
+| | leakhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| Total scan time, 45,319 files | 9.4 s | 20.6 s | 41.8 s | **6.5 s** | 9.7 s |
+| Findings on code with no real secrets | 200 | 207 | 75 | 325 | **60** |
+| …of which outside test files | 40 | n/a | n/a | n/a | n/a |
+| Planted secrets found (of 36) | **36** | 34 | 23 | 29 | 30 |
+| Rules or detectors | 222 + classifier | ~220 | **~900** | 183 | ~610 |
+| Checks if a key is live (network) | opt-in, 20 providers | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> |
+| Redaction by default | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
+| File-name rules (`.env`, `id_rsa`) | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
+| Marks test files | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
+| Years of real-world use | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> |
 
 <details>
 <summary><b>Per-codebase results and how to read them</b></summary>
 
-All three tools scanned the same directories (`leakhound scan --no-git`, `gitleaks dir`,
-`trufflehog filesystem --no-verification`), best of three runs. Findings count each distinct
-secret once per file, for every tool.
+All five tools scanned the same directories (`leakhound scan --no-git`, `gitleaks dir`,
+`trufflehog filesystem --no-verification`, `noseyparker scan --git-history none`,
+`kingfisher scan --no-validate --git-history none`), best of three runs. Findings count each
+distinct secret once per file.
 
 **Scan time**
 
-| Codebase | Files | leakhound | gitleaks | trufflehog |
-| --- | ---: | ---: | ---: | ---: |
-| Go 1.24 stdlib | 10,703 | 2.51 s | 5.25 s | 12.96 s |
-| django | 7,109 | 0.92 s | 3.24 s | 5.91 s |
-| react | 7,353 | 1.03 s | 2.74 s | 6.26 s |
-| terraform | 5,677 | 0.75 s | 2.47 s | 4.34 s |
-| express | 216 | 0.05 s | 0.69 s | 2.66 s |
-| fastapi *(held out)* | 3,305 | 1.24 s | 1.77 s | 4.45 s |
-| ansible *(held out)* | 5,885 | 0.65 s | 1.98 s | 4.01 s |
-| rails *(held out)* | 5,071 | 1.78 s | 3.05 s | 5.32 s |
+| Codebase | Files | leakhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Go 1.24 stdlib | 10,703 | 2.89 s | 5.24 s | 11.28 s | 0.96 s | 2.45 s |
+| django | 7,109 | 0.99 s | 3.33 s | 5.46 s | 0.86 s | 1.06 s |
+| react | 7,353 | 1.03 s | 2.68 s | 5.96 s | 0.88 s | 1.11 s |
+| terraform | 5,677 | 0.84 s | 2.13 s | 3.86 s | 0.77 s | 1.14 s |
+| express | 216 | 0.06 s | 0.65 s | 2.55 s | 0.67 s | 0.76 s |
+| fastapi *(held out)* | 3,305 | 1.38 s | 1.63 s | 4.40 s | 0.80 s | 1.02 s |
+| ansible *(held out)* | 5,885 | 0.58 s | 2.23 s | 3.68 s | 0.79 s | 0.97 s |
+| rails *(held out)* | 5,071 | 1.62 s | 2.70 s | 4.64 s | 0.80 s | 1.17 s |
 
 **Findings**
 
-| Codebase | leakhound | gitleaks | trufflehog |
-| --- | ---: | ---: | ---: |
-| Go 1.24 stdlib | 76 | 81 | 20 |
-| django | 8 | 8 | 13 |
-| react | 3 | 3 | 3 |
-| terraform | 20 | 65 | 10 |
-| express | 0 | 0 | 0 |
-| fastapi *(held out)* | 23 | 21 | 2 |
-| ansible *(held out)* | 24 | 10 | 19 |
-| rails *(held out)* | 46 | 19 | 8 |
+| Codebase | leakhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Go 1.24 stdlib | 76 | 81 | 20 | 48 | 23 |
+| django | 8 | 8 | 13 | 106 | 2 |
+| react | 3 | 3 | 3 | 3 | 0 |
+| terraform | 20 | 65 | 10 | 28 | 12 |
+| express | 0 | 0 | 0 | 2 | 0 |
+| fastapi *(held out)* | 23 | 21 | 2 | 35 | 3 |
+| ansible *(held out)* | 24 | 10 | 19 | 45 | 13 |
+| rails *(held out)* | 46 | 19 | 8 | 58 | 7 |
 
 - These repositories contain no real secrets, so nearly every finding from any tool is test
   data or a false alarm. leakhound reports 160 of its 200 as `low` because they are in test
   files; `--min-severity medium` leaves 40. All 39 findings the classifier adds are in test
   files.
-- The 36 planted secrets cover formats all three tools support; leakhound's author wrote that
-  test set. trufflehog's detectors check structure (a private key must parse), which its
-  random values do not satisfy, so its 23 understates it.
+- The 36 planted secrets cover formats every tool supports; leakhound's author wrote that
+  test set. trufflehog's and Kingfisher's detectors check structure (a private key must
+  parse), which its random values do not satisfy, so their counts understate them.
+- Nosey Parker uses Hyperscan and is the fastest here; leakhound is 2× faster than gitleaks
+  and 4× faster than trufflehog, with the classifier, archive and base64 scanning on.
 
-**Choose leakhound** for speed, few false alarms without network access and redaction by
-default. **Choose gitleaks** for a long track record. **Choose trufflehog** when you want
-each finding checked against the provider's API. Running two of them is cheap.
+**Choose leakhound** for finding the most credentials, including passwords and keys without
+a prefix, with redaction and test-file marking by default. **Choose Nosey Parker** for raw
+speed on large estates. **Choose Kingfisher or trufflehog** to check hundreds of key types
+against their providers. **Choose gitleaks** for a long track record. Running two is cheap.
 
 </details>
 

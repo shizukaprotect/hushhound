@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Documentation
+- Benchmarks now include Nosey Parker 0.24.0 and Kingfisher 2.23.0, on CredData and on the
+  eight codebases. Nosey Parker is the fastest; leakhound finds the most credentials.
+  `ml/evaluate.py` scores both (`--noseyparker`, `--kingfisher`).
+
 ## [0.7.0] — 2026-12-21
 
 ### Added

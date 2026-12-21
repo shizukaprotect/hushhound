@@ -3,9 +3,12 @@
 
     leakhound scan --no-git --exit-zero --format json --output lh.json CredData/data
     gitleaks dir CredData/data -f json -r gl.json --exit-code 0
+    noseyparker scan -d np.ds --git-history none CredData/data && noseyparker report -d np.ds -f json -o np.json
+    kingfisher scan CredData/data --no-validate --git-history none -f jsonl -o kf.jsonl
     trufflehog filesystem CredData/data --no-verification --json > th.jsonl
     python3 ml/evaluate.py --meta CredData/meta --data CredData/data --leakhound lh.json \
-        [--gitleaks gl.json] [--trufflehog th.jsonl] [--split test|validation|all]
+        [--gitleaks gl.json] [--trufflehog th.jsonl] [--noseyparker np.json] [--kingfisher kf.jsonl]
+        [--split test|validation|all]
 
 A labeled row counts as found when any reported line falls inside it. A reported line counts
 as a false positive when it is labeled false or not labeled at all; lines labeled X (unclear)
@@ -19,6 +22,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--meta", required=True); ap.add_argument("--data", required=True)
 ap.add_argument("--leakhound", action="append", default=[], help="NAME=FILE or FILE; repeatable")
 ap.add_argument("--gitleaks"); ap.add_argument("--trufflehog")
+ap.add_argument("--noseyparker", help="noseyparker report -f json output")
+ap.add_argument("--kingfisher", help="kingfisher scan -f jsonl output")
 ap.add_argument("--split", default="test", choices=["test", "validation", "all"])
 a = ap.parse_args()
 
@@ -69,6 +74,21 @@ if a.trufflehog:
         if l.startswith('{"SourceMetadata"'):
             x = json.loads(l)["SourceMetadata"]["Data"]["Filesystem"]; th.add((rel(x["file"]), x.get("line", 0)))
     tools.append(("trufflehog", th))
+if a.noseyparker:
+    np_ = set()
+    for f in json.load(open(a.noseyparker)):
+        for m in f["matches"]:
+            ln = m["location"]["source_span"]["start"]["line"]
+            for pr in m["provenance"]:
+                if pr.get("path"): np_.add((rel(pr["path"]), ln))
+    tools.append(("noseyparker", np_))
+if a.kingfisher:
+    kf = set()
+    for l in open(a.kingfisher):
+        try: d = json.loads(l)
+        except ValueError: continue
+        if "finding" in d: kf.add((rel(d["finding"]["path"]), d["finding"]["line"]))
+    tools.append(("kingfisher", kf))
 
 print(f"split: {a.split}, {len({r[0].split('/')[0] for r in rows})} repositories, {sum(r[3] == 'T' for r in rows)} labeled secrets")
 print(f"{'tool':30} {'precision':>9} {'recall':>7} {'F1':>6} {'recall w/o UUID':>16} {'false pos':>10}")
