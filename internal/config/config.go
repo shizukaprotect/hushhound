@@ -17,12 +17,8 @@ import (
 // FileName is the config file hushhound looks for in the scanned directory.
 const FileName = ".hushhound.json"
 
-// LegacyFileName is the name from before the project was renamed (leakhound, up to 0.7.0).
-// It is read when FileName does not exist.
-const LegacyFileName = ".leakhound.json"
-
-// IsConfigFile reports whether a base name is a config file, under either name.
-func IsConfigFile(base string) bool { return base == FileName || base == LegacyFileName }
+// IsConfigFile reports whether a base name is the config file.
+func IsConfigFile(base string) bool { return base == FileName }
 
 // CustomRule is a rule written in the config file.
 type CustomRule struct {

@@ -160,11 +160,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 			dir = filepath.Dir(target) // scanning one file: its folder holds the config
 		}
 		cfgPath = filepath.Join(dir, config.FileName)
-		if _, err := os.Stat(cfgPath); err != nil {
-			if legacy := filepath.Join(dir, config.LegacyFileName); fileExists(legacy) {
-				cfgPath = legacy
-			}
-		}
 	}
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
@@ -351,11 +346,6 @@ func listRules(args []string, w, stderr io.Writer) int {
 
 const hookMarker = "# installed by hushhound"
 
-// legacyHookMarker is what leakhound (the old name) wrote; install-hook replaces such hooks.
-const legacyHookMarker = "# installed by leakhound"
-
-func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
-
 func installHook(args []string, stdout, stderr io.Writer) int {
 	repo := "."
 	if len(args) > 0 {
@@ -371,7 +361,7 @@ func installHook(args []string, stdout, stderr io.Writer) int {
 		dir = filepath.Join(repo, dir)
 	}
 	path := filepath.Join(dir, "pre-commit")
-	if old, err := os.ReadFile(path); err == nil && !strings.Contains(string(old), hookMarker) && !strings.Contains(string(old), legacyHookMarker) {
+	if old, err := os.ReadFile(path); err == nil && !strings.Contains(string(old), hookMarker) {
 		fmt.Fprintf(stderr, "hushhound: %s already exists and was not installed by hushhound; add \"hushhound staged\" to it yourself\n", path)
 		return exitError
 	}

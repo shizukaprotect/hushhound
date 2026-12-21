@@ -1,6 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [0.8.1] — 2026-12-21
+
+### Removed
+- The configuration file name, allow comment and hook marker from before the rename are no
+  longer read. Use `.hushhound.json` and `hushhound:allow`; run `hushhound install-hook` to
+  refresh an older hook.
 
 ### Added
 - Project site at https://shizukaprotect.github.io/hushhound/: landing page, documentation,
@@ -13,15 +18,10 @@
 ## [0.8.0] — 2026-12-21
 
 ### Changed
-- **leakhound is now hushhound.** The repository, the command, the Go module
+- The project has a new name, **hushhound**: the repository, the command, the Go module
   (`github.com/shizukaprotect/hushhound`), the GitHub Action (`shizukaprotect/hushhound@v0`),
   the Homebrew formula and Scoop manifest, and the release archives
-  (`hushhound_0.8.0_linux_amd64.tar.gz`, …) all carry the new name. GitHub redirects the old
-  repository URL.
-- Upgrading: install `hushhound` and run `hushhound install-hook` once in each repository that
-  had the leakhound hook; it replaces it. `.leakhound.json` and `leakhound:allow` comments are
-  still honored, so no file has to change; `.hushhound.json` and `hushhound:allow` are the new
-  names. Baseline fingerprints are unchanged.
+  (`hushhound_0.8.0_linux_amd64.tar.gz`, …). Baseline fingerprints are unchanged.
 
 ### Documentation
 - Benchmarks now include Nosey Parker 0.24.0 and Kingfisher 2.23.0, on CredData and on the
@@ -82,7 +82,7 @@
 - Every PEM private key had the same fingerprint (its header line), so several keys in one
   file, or across history, were reported as one finding, and a baseline that accepted one key
   accepted all. The fingerprint now includes the first line of the key body.
-- `leakhound scan path/to/file` failed looking for `.leakhound.json` inside the file.
+- `hushhound scan path/to/file` failed looking for `.hushhound.json` inside the file.
 - The Twitter bearer token rule matched long runs of `A` in base64 data; it now requires the
   URL-encoded characters every real token has.
 
@@ -100,8 +100,8 @@
 ## [0.4.0] — 2026-12-21
 
 ### Added
-- Install with Homebrew (`brew tap shizukaprotect/leakhound https://github.com/shizukaprotect/leakhound`)
-  or Scoop (`scoop bucket add leakhound https://github.com/shizukaprotect/leakhound`). The
+- Install with Homebrew (`brew tap shizukaprotect/hushhound https://github.com/shizukaprotect/hushhound`)
+  or Scoop (`scoop bucket add hushhound https://github.com/shizukaprotect/hushhound`). The
   release workflow updates the formula and the manifest; CI installs both from the release.
 - Issue templates for false positives, missed formats and bugs.
 - `--keep-test-severity`.
@@ -127,7 +127,7 @@
     and `Bearer` headers, `curl -u`, WireGuard private keys, Docker `config.json` and `.npmrc`
     credentials.
 - Every new rule's regex and test sample are generated from one declaration.
-- The README compares leakhound with gitleaks and trufflehog.
+- The README compares hushhound with gitleaks and trufflehog.
 
 ### Changed
 - The keyword prefilter folds ASCII case itself and uses a compressed table, so scans stay as
@@ -137,7 +137,7 @@
 ## [0.2.2] — 2026-12-21
 
 ### Changed
-- The GitHub Action is listed as "Leakhound Git Secret Scanner": the previous display name
+- The GitHub Action is listed as "Hushhound Git Secret Scanner": the previous display name
   was taken on GitHub Marketplace.
 
 ## [0.2.1] — 2026-12-21
@@ -152,13 +152,13 @@
 ### Added
 - `--format markdown`: a summary table for `$GITHUB_STEP_SUMMARY` or a pull request comment.
 - The GitHub Action writes that summary to the job page.
-- A moving major tag (`v0`): `uses: shizukaprotect/leakhound@v0` follows the newest 0.x release.
+- A moving major tag (`v0`): `uses: shizukaprotect/hushhound@v0` follows the newest 0.x release.
 
 ### Changed
 - The GitHub Action downloads the release binary for its tag and checks it against
   `SHA256SUMS` instead of compiling, so it starts in seconds and no longer installs Go on the
   runner. At a branch or commit SHA it still builds from source.
-- The Action is listed as "leakhound secret scanner".
+- The Action is listed as "hushhound secret scanner".
 
 ## [0.1.0] — 2026-12-21
 
@@ -175,8 +175,8 @@ First release.
 - Aho–Corasick keyword prefilter: one pass per line decides which regexes run.
 - Text, JSON, SARIF 2.1.0 and GitHub Actions annotation output; secrets always redacted unless
   `--no-redact`.
-- `.leakhound.json` config (disable rules, allow paths and values, custom rules), inline
-  `leakhound:allow`, and fingerprint baselines.
+- `.hushhound.json` config (disable rules, allow paths and values, custom rules), inline
+  `hushhound:allow`, and fingerprint baselines.
 - `install-hook`, a pre-commit framework hook and a GitHub Action.
 - Prebuilt binaries for Linux, macOS and Windows (amd64, arm64) with SHA256SUMS and build
   provenance attestations.

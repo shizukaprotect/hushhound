@@ -29,11 +29,8 @@ import (
 // AllowMarker on a line (in any comment style) silences findings on that line.
 const AllowMarker = "hushhound:allow"
 
-// legacyAllowMarker is the marker from before the rename (leakhound); it still works.
-const legacyAllowMarker = "leakhound:allow"
-
 func allowed(line string) bool {
-	return strings.Contains(line, AllowMarker) || strings.Contains(line, legacyAllowMarker)
+	return strings.Contains(line, AllowMarker)
 }
 
 // DefaultMaxFileSize skips files larger than this (minified bundles, data dumps).

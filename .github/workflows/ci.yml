@@ -105,7 +105,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - id: lh
+      - id: hh
         uses: shizukaprotect/hushhound@v0
         with:
           sarif-file: ""
@@ -114,7 +114,7 @@ jobs:
       - name: Clean repository has no findings
         shell: bash
         env:
-          N: ${{ steps.lh.outputs.findings }}
+          N: ${{ steps.hh.outputs.findings }}
         run: test "$N" = 0
 
   # install the published release the way users do: Homebrew on Linux, Scoop on Windows

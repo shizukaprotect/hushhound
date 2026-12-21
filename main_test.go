@@ -177,18 +177,6 @@ func TestVersionAndRules(t *testing.T) {
 	}
 }
 
-func TestLegacyNamesStillWork(t *testing.T) {
-	dir := t.TempDir()
-	tok := td.ChecksumToken("ghp_", 41)
-	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("t = "+tok+"\nu = "+td.ChecksumToken("ghp_", 42)+" # leakhound:allow\n"), 0o644)
-	// a .leakhound.json from before the rename still applies
-	os.WriteFile(filepath.Join(dir, ".leakhound.json"), []byte(`{"allow":{"regexes":["^`+tok+`$"]}}`), 0o644)
-	var out, errb bytes.Buffer
-	if code := run([]string{"scan", "--no-git", dir}, &out, &errb); code != 0 {
-		t.Fatalf("exit %d: %s %s", code, out.String(), errb.String())
-	}
-}
-
 func TestRulesJSON(t *testing.T) {
 	var out, errb bytes.Buffer
 	if code := run([]string{"rules", "--format", "json"}, &out, &errb); code != 0 {

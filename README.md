@@ -26,10 +26,6 @@
   <img src="docs/demo.gif" alt="hushhound finds a token in git history that a later commit removed, then blocks a commit that adds a .env file" width="100%">
 </p>
 
-> **leakhound is now hushhound.** Same project, new name (0.8.0). Old links redirect, and
-> `.leakhound.json` files and `leakhound:allow` comments keep working. Run
-> `hushhound install-hook` once to replace an old pre-commit hook.
-
 ## Why hushhound
 
 - <img src="docs/icons/rules.svg" width="18" height="18" alt=""> **222 rules.** GitHub, AWS, Google, OpenAI, Anthropic, Stripe, Slack and 200+ more formats, private keys, passwords in URLs and headers, risky files.
@@ -69,9 +65,9 @@ Exit codes: `0` clean, `1` secrets found, `2` error.
 
 | System | 64-bit Intel / AMD | 64-bit ARM |
 | --- | --- | --- |
-| Linux | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_linux_arm64.tar.gz) |
-| macOS | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_darwin_arm64.tar.gz) |
-| Windows | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_windows_arm64.zip) |
+| Linux | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.1/hushhound_0.8.1_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.1/hushhound_0.8.1_linux_arm64.tar.gz) |
+| macOS | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.1/hushhound_0.8.1_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.1/hushhound_0.8.1_darwin_arm64.tar.gz) |
+| Windows | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.1/hushhound_0.8.1_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.1/hushhound_0.8.1_windows_arm64.zip) |
 
 **Homebrew** (macOS, Linux):
 
@@ -96,7 +92,7 @@ scoop install hushhound
 **Linux**
 
 ```sh
-VERSION=0.8.0
+VERSION=0.8.1
 ARCHIVE=hushhound_${VERSION}_linux_amd64       # or linux_arm64
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -108,7 +104,7 @@ sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
 **macOS**
 
 ```sh
-VERSION=0.8.0
+VERSION=0.8.1
 ARCHIVE=hushhound_${VERSION}_darwin_arm64      # or darwin_amd64 on Intel
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -120,7 +116,7 @@ sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
 **Windows** (PowerShell)
 
 ```powershell
-$Version = "0.8.0"
+$Version = "0.8.1"
 $Archive = "hushhound_${Version}_windows_amd64"   # or windows_arm64
 Invoke-WebRequest "https://github.com/shizukaprotect/hushhound/releases/download/v$Version/$Archive.zip" -OutFile "$Archive.zip"
 (Get-FileHash "$Archive.zip" -Algorithm SHA256).Hash   # compare with the line in SHA256SUMS
@@ -131,7 +127,7 @@ Expand-Archive "$Archive.zip" -DestinationPath .
 **Build provenance:** every release file is attested by this repository's release workflow.
 
 ```sh
-gh attestation verify hushhound_0.8.0_linux_amd64.tar.gz --repo shizukaprotect/hushhound
+gh attestation verify hushhound_0.8.1_linux_amd64.tar.gz --repo shizukaprotect/hushhound
 ```
 
 </details>
@@ -235,7 +231,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/shizukaprotect/hushhound
-    rev: v0.8.0
+    rev: v0.8.1
     hooks:
       - id: hushhound
 ```
@@ -292,7 +288,7 @@ page, and, with the SARIF upload, as alerts in the **Security** tab.
 Output: `findings`, the number of findings.
 
 At a release tag the action downloads that release's binary and checks it against
-`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.8.0` stays on
+`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.8.1` stays on
 one version, and a commit SHA (the strongest pin) builds from source with `actions/setup-go`.
 
 </details>
@@ -397,7 +393,7 @@ hushhound history --baseline .hushhound-baseline.json
 
 ## Benchmark
 
-Five scanners, default settings, one 2-core machine: hushhound 0.8.0, gitleaks 8.30.1,
+Five scanners, default settings, one 2-core machine: hushhound 0.8.1, gitleaks 8.30.1,
 trufflehog 3.100.2, Nosey Parker 0.24.0 and Kingfisher 2.23.0. Each ran without network
 access to providers (no key checks).
 

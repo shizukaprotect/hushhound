@@ -88,28 +88,28 @@ runs:
       shell: bash
       # inputs reach the script through the environment, never pasted into it
       env:
-        LH: ${{ steps.get.outputs.bin || steps.build.outputs.bin }}
-        LH_MODE: ${{ inputs.mode }}
-        LH_PATH: ${{ inputs.path }}
-        LH_SARIF: ${{ inputs.sarif-file }}
-        LH_FAIL: ${{ inputs.fail-on-findings }}
-        LH_ARGS: ${{ inputs.args }}
+        HH: ${{ steps.get.outputs.bin || steps.build.outputs.bin }}
+        HH_MODE: ${{ inputs.mode }}
+        HH_PATH: ${{ inputs.path }}
+        HH_SARIF: ${{ inputs.sarif-file }}
+        HH_FAIL: ${{ inputs.fail-on-findings }}
+        HH_ARGS: ${{ inputs.args }}
       run: |
-        case "$LH_MODE" in scan|history) ;; *) echo "::error::mode must be scan or history"; exit 2 ;; esac
-        read -r -a extra <<< "$LH_ARGS"
+        case "$HH_MODE" in scan|history) ;; *) echo "::error::mode must be scan or history"; exit 2 ;; esac
+        read -r -a extra <<< "$HH_ARGS"
         set +e
         # GitHub annotations: each finding shows on its file and line in the pull request
-        "$LH" "$LH_MODE" --format github "${extra[@]}" "$LH_PATH" | tee "$RUNNER_TEMP/hushhound.txt"
+        "$HH" "$HH_MODE" --format github "${extra[@]}" "$HH_PATH" | tee "$RUNNER_TEMP/hushhound.txt"
         code=${PIPESTATUS[0]}
         set -e
         if [ "$code" -ge 2 ]; then exit "$code"; fi
-        "$LH" "$LH_MODE" --format markdown --exit-zero "${extra[@]}" "$LH_PATH" >> "$GITHUB_STEP_SUMMARY"
-        if [ -n "$LH_SARIF" ]; then
-          "$LH" "$LH_MODE" --format sarif --output "$LH_SARIF" --exit-zero "${extra[@]}" "$LH_PATH"
+        "$HH" "$HH_MODE" --format markdown --exit-zero "${extra[@]}" "$HH_PATH" >> "$GITHUB_STEP_SUMMARY"
+        if [ -n "$HH_SARIF" ]; then
+          "$HH" "$HH_MODE" --format sarif --output "$HH_SARIF" --exit-zero "${extra[@]}" "$HH_PATH"
         fi
         n=$(grep -c '^::' "$RUNNER_TEMP/hushhound.txt" || true)
         echo "findings=$n" >> "$GITHUB_OUTPUT"
-        if [ "$code" -eq 1 ] && [ "$LH_FAIL" = "true" ]; then
+        if [ "$code" -eq 1 ] && [ "$HH_FAIL" = "true" ]; then
           echo "::error::hushhound found $n secret(s). Rotate them first: deleting a secret from the code does not remove it from git history."
           exit 1
         fi

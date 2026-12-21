@@ -33,10 +33,10 @@ measured end to end (rules plus classifier) with `ml/evaluate.py --split validat
 ## Evaluate
 
 ```sh
-./hushhound scan --no-git --exit-zero --format json --output lh.json /path/to/CredData/data
-./hushhound scan --no-git --exit-zero --ml all --format json --output lh-all.json /path/to/CredData/data
+./hushhound scan --no-git --exit-zero --format json --output hh.json /path/to/CredData/data
+./hushhound scan --no-git --exit-zero --ml all --format json --output hh-all.json /path/to/CredData/data
 python3 ml/evaluate.py --meta /path/to/CredData/meta --data /path/to/CredData/data \
-    --hushhound default=lh.json --hushhound "--ml all=lh-all.json" \
+    --hushhound default=hh.json --hushhound "--ml all=hh-all.json" \
     --gitleaks gl.json --trufflehog th.jsonl
 ```
 

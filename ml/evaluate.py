@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Scores scanner output against CredData's labels, row by row, on the held-out repositories.
 
-    hushhound scan --no-git --exit-zero --format json --output lh.json CredData/data
+    hushhound scan --no-git --exit-zero --format json --output hh.json CredData/data
     gitleaks dir CredData/data -f json -r gl.json --exit-code 0
     noseyparker scan -d np.ds --git-history none CredData/data && noseyparker report -d np.ds -f json -o np.json
     kingfisher scan CredData/data --no-validate --git-history none -f jsonl -o kf.jsonl
     trufflehog filesystem CredData/data --no-verification --json > th.jsonl
-    python3 ml/evaluate.py --meta CredData/meta --data CredData/data --hushhound lh.json \
+    python3 ml/evaluate.py --meta CredData/meta --data CredData/data --hushhound hh.json \
         [--gitleaks gl.json] [--trufflehog th.jsonl] [--noseyparker np.json] [--kingfisher kf.jsonl]
         [--split test|validation|all]
 
@@ -43,7 +43,7 @@ def rel(p):
     p = os.path.abspath(p) if os.path.isabs(p) else p
     return p[len(data):] if p.startswith(data) else p
 
-def lh(fn):
+def hh(fn):
     out = set()
     for f in json.load(open(fn)):
         for ln in f.get("lines") or ([f["line"]] if f.get("line") else []):
@@ -65,7 +65,7 @@ def score(found, no_uuid):
 tools = []
 for spec in a.hushhound:
     name, _, fn = spec.rpartition("=")
-    tools.append((name or "hushhound", lh(fn)))
+    tools.append((name or "hushhound", hh(fn)))
 if a.gitleaks:
     tools.append(("gitleaks", {(rel(f["File"]), f["StartLine"]) for f in json.load(open(a.gitleaks))}))
 if a.trufflehog:
