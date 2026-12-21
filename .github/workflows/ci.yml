@@ -126,10 +126,19 @@ jobs:
       - name: Scoop
         if: runner.os == 'Windows'
         shell: pwsh
+        # every step reports its own output as an annotation, so a failure is readable without the log
         run: |
-          Invoke-RestMethod -Uri https://get.scoop.sh -OutFile install-scoop.ps1
-          .\install-scoop.ps1 -RunAsAdmin
+          function Step($name, [scriptblock]$cmd) {
+            $out = & $cmd 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0 -or -not $?) {
+              $msg = ($out -replace "`r?`n", '%0A')
+              Write-Output "::error title=scoop $name::$msg"
+              exit 1
+            }
+            Write-Output $out
+          }
+          Step "install" { Invoke-RestMethod -Uri https://get.scoop.sh -OutFile install-scoop.ps1; .\install-scoop.ps1 -RunAsAdmin }
           $env:PATH = "$env:USERPROFILE\scoop\shims;$env:PATH"
-          scoop bucket add leakhound "$env:GITHUB_WORKSPACE"
-          scoop install leakhound/leakhound
-          leakhound version
+          Step "bucket" { scoop bucket add leakhound "https://github.com/$env:GITHUB_REPOSITORY" }
+          Step "install leakhound" { scoop install leakhound/leakhound }
+          Step "run" { leakhound version }
