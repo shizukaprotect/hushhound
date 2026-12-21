@@ -80,9 +80,12 @@ jobs:
           category: leakhound
         continue-on-error: true
 
-  # the published action, exactly as users run it: release binary download + checksum
+  # the published action, exactly as users run it: release binary download + checksum.
+  # On a push that bumps VERSION this still tests the previous release: the new one is
+  # published by release.yml in parallel.
   published-action:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
