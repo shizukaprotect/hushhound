@@ -1,5 +1,7 @@
 # Builds the project site from README.md and the rule list, and publishes it to GitHub Pages:
 # https://shizukaprotect.github.io/hushhound/
+# One-time setup: Settings → Pages → Source: "GitHub Actions". Re-run from the Actions tab
+# (pages → Run workflow) after changing it.
 name: pages
 
 on:
