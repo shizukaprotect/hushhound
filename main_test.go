@@ -96,6 +96,18 @@ func TestGitHubAnnotations(t *testing.T) {
 	}
 }
 
+func TestMarkdown(t *testing.T) {
+	dir, tok := leakyDir(t)
+	_, out, _ := runCLI("scan", "--no-git", "--format", "markdown", dir)
+	if !strings.Contains(out, "| HIGH | `deploy.sh:1` | GitHub personal access token (classic) (`github-pat`) |") || strings.Contains(out, tok) {
+		t.Fatalf("markdown: %s", out)
+	}
+	_, out, _ = runCLI("scan", "--no-git", "--format", "markdown", t.TempDir())
+	if !strings.Contains(out, "no secrets found") {
+		t.Fatal(out)
+	}
+}
+
 func TestWriteAndUseBaseline(t *testing.T) {
 	dir, _ := leakyDir(t)
 	base := filepath.Join(t.TempDir(), "baseline.json")

@@ -87,3 +87,17 @@ jobs:
           \`\`\`
           EOF
           gh release create "v$V" dist/* --target "$GITHUB_SHA" --title "leakhound v$V" --notes-file notes.md
+      - name: Move the major version tag
+        if: steps.v.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        # `uses: shizukaprotect/leakhound@v0` follows the newest 0.x release
+        run: |
+          major="v${V%%.*}"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$major" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$major" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$major" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+          echo "$major -> $GITHUB_SHA"

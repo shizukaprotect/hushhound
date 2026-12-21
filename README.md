@@ -76,7 +76,7 @@ Download the archive for your system from the
 **Linux**
 
 ```sh
-VERSION=0.1.0
+VERSION=0.2.0
 ARCHIVE=leakhound_${VERSION}_linux_amd64       # or linux_arm64
 curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -88,7 +88,7 @@ sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
 **macOS**
 
 ```sh
-VERSION=0.1.0
+VERSION=0.2.0
 ARCHIVE=leakhound_${VERSION}_darwin_arm64      # or darwin_amd64 on Intel
 curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -100,7 +100,7 @@ sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
 **Windows** (PowerShell)
 
 ```powershell
-$Version = "0.1.0"
+$Version = "0.2.0"
 $Archive = "leakhound_${Version}_windows_amd64"   # or windows_arm64
 Invoke-WebRequest "https://github.com/shizukaprotect/leakhound/releases/download/v$Version/$Archive.zip" -OutFile "$Archive.zip"
 (Get-FileHash "$Archive.zip" -Algorithm SHA256).Hash   # compare with the line in SHA256SUMS
@@ -113,7 +113,7 @@ Every release file also has a
 which proves it was built by this repository's release workflow from the tagged commit:
 
 ```sh
-gh attestation verify leakhound_0.1.0_linux_amd64.tar.gz --repo shizukaprotect/leakhound
+gh attestation verify leakhound_0.2.0_linux_amd64.tar.gz --repo shizukaprotect/leakhound
 ```
 
 ### With Go
@@ -142,7 +142,7 @@ Flags go **before** the path:
 
 | Flag | Effect |
 | --- | --- |
-| `--format text\|json\|sarif\|github` | Report format. `sarif` feeds GitHub code scanning; `github` prints Actions annotations |
+| `--format text\|json\|sarif\|github\|markdown` | Report format. `sarif` feeds GitHub code scanning, `github` prints Actions annotations, `markdown` a summary table |
 | `--output FILE` | Write the report to a file instead of the terminal |
 | `--min-severity low\|medium\|high` | Hide findings below this severity |
 | `--baseline FILE` | Ignore findings recorded in a baseline ([see below](#baseline-for-an-existing-repository)) |
@@ -196,7 +196,7 @@ Or, with the [pre-commit](https://pre-commit.com) framework, add to `.pre-commit
 ```yaml
 repos:
   - repo: https://github.com/shizukaprotect/leakhound
-    rev: v0.1.0
+    rev: v0.2.0
     hooks:
       - id: leakhound
 ```
@@ -224,7 +224,7 @@ jobs:
         with:
           fetch-depth: 0          # full history, needed for mode: history
 
-      - uses: shizukaprotect/leakhound@v0.1.0
+      - uses: shizukaprotect/leakhound@v0
         with:
           mode: history
 
@@ -234,8 +234,8 @@ jobs:
           sarif_file: leakhound.sarif
 ```
 
-Each finding becomes an annotation on its file and line in the pull request, and, with the
-SARIF upload, an alert in the repository's **Security** tab.
+Each finding becomes an annotation on its file and line in the pull request, a row in the
+job's summary table, and, with the SARIF upload, an alert in the repository's **Security** tab.
 
 | Input | Default | Meaning |
 | --- | --- | --- |
@@ -245,9 +245,12 @@ SARIF upload, an alert in the repository's **Security** tab.
 | `fail-on-findings` | `true` | Fail the step when secrets are found |
 | `args` | | Extra flags, e.g. `--min-severity high --baseline .leakhound-baseline.json` |
 
-The output `findings` holds the number of findings. The action builds leakhound from its own
-source with `actions/setup-go`. For the strongest guarantee, pin it to a commit SHA instead of
-`v0.1.0`.
+The output `findings` holds the number of findings.
+
+At a release tag the action downloads that release's binary and checks it against
+`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release; `@v0.2.0` stays
+on one version. Pinned to a commit SHA, the strongest option, it builds from source with
+`actions/setup-go`.
 
 ## Configuration
 

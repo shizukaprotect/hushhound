@@ -208,3 +208,39 @@ func GitHub(w io.Writer, findings []scan.Finding) error {
 	}
 	return nil
 }
+
+// Markdown writes a summary table, for $GITHUB_STEP_SUMMARY or a pull request comment.
+func Markdown(w io.Writer, findings []scan.Finding) error {
+	if len(findings) == 0 {
+		_, err := fmt.Fprintln(w, "### leakhound: no secrets found :white_check_mark:")
+		return err
+	}
+	counts := map[rules.Severity]int{}
+	for _, f := range findings {
+		counts[f.Severity]++
+	}
+	cell := func(s string) string { return strings.NewReplacer("|", "\\|", "\n", " ", "`", "'").Replace(s) }
+	fmt.Fprintf(w, "### leakhound: %d finding(s)\n\n**%d high, %d medium, %d low.** Rotate a leaked secret at its provider first: deleting it from the code does not remove it from git history.\n\n",
+		len(findings), counts[rules.High], counts[rules.Medium], counts[rules.Low])
+	fmt.Fprintln(w, "| Severity | Location | Finding | Secret | Commit |")
+	fmt.Fprintln(w, "| --- | --- | --- | --- | --- |")
+	for _, f := range findings {
+		loc := f.File
+		if f.Line > 0 {
+			loc = fmt.Sprintf("%s:%d", f.File, f.Line)
+		}
+		commit := ""
+		if len(f.Commit) >= 7 {
+			commit = "`" + f.Commit[:7] + "`"
+		}
+		secret := ""
+		if f.Secret != "" {
+			secret = "`" + cell(f.Secret) + "`"
+		}
+		if _, err := fmt.Fprintf(w, "| %s | `%s` | %s (`%s`) | %s | %s |\n",
+			strings.ToUpper(string(f.Severity)), cell(loc), cell(f.Description), f.RuleID, secret, commit); err != nil {
+			return err
+		}
+	}
+	return nil
+}

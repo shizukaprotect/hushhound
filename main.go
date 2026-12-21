@@ -66,7 +66,7 @@ func flags(name string, stderr io.Writer) (*flag.FlagSet, *options) {
 	o := &options{}
 	fs := flag.NewFlagSet(name, flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.StringVar(&o.format, "format", "text", "output format: text, json, sarif or github (Actions annotations)")
+	fs.StringVar(&o.format, "format", "text", "output format: text, json, sarif, github (Actions annotations) or markdown")
 	fs.StringVar(&o.output, "output", "", "write the report to this file instead of stdout")
 	fs.StringVar(&o.configPath, "config", "", "config file (default: <path>/"+config.FileName+")")
 	fs.StringVar(&o.baseline, "baseline", "", "ignore findings listed in this baseline file")
@@ -130,7 +130,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "leakhound %s: takes one path, got %d\n", cmd, fs.NArg())
 		return exitError
 	}
-	if o.format != "text" && o.format != "json" && o.format != "sarif" && o.format != "github" {
+	if o.format != "text" && o.format != "json" && o.format != "sarif" && o.format != "github" && o.format != "markdown" {
 		fmt.Fprintf(stderr, "leakhound: unknown format %q\n", o.format)
 		return exitError
 	}
@@ -238,6 +238,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = report.SARIF(out, findings, ropts)
 	case "github":
 		err = report.GitHub(out, findings)
+	case "markdown":
+		err = report.Markdown(out, findings)
 	default:
 		err = report.Text(out, findings, ropts)
 	}

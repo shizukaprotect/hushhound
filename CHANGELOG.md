@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.2.0] — 2026-12-21
+
+### Added
+- `--format markdown`: a summary table for `$GITHUB_STEP_SUMMARY` or a pull request comment.
+- The GitHub Action writes that summary to the job page.
+- A moving major tag (`v0`): `uses: shizukaprotect/leakhound@v0` follows the newest 0.x release.
+
+### Changed
+- The GitHub Action downloads the release binary for its tag and checks it against
+  `SHA256SUMS` instead of compiling, so it starts in seconds and no longer installs Go on the
+  runner. At a branch or commit SHA it still builds from source.
+- The Action is listed as "leakhound secret scanner".
+
 ## [0.1.0] — 2026-12-21
 
 First release.

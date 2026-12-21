@@ -1,5 +1,5 @@
-name: leakhound
-description: Find API keys, tokens, private keys and .env files in your repository and its git history.
+name: leakhound secret scanner
+description: Fast secret scanner. Finds API keys, tokens, private keys and .env files in your code and git history.
 author: shizukaprotect
 branding:
   icon: shield
@@ -7,7 +7,7 @@ branding:
 
 inputs:
   mode:
-    description: "scan (files in the working tree) or history (every commit; check out with fetch-depth: 0)"
+    description: "scan (the checked-out files) or history (every commit; check out with fetch-depth: 0)"
     default: scan
   path:
     description: Directory to scan
@@ -30,19 +30,59 @@ outputs:
 runs:
   using: composite
   steps:
+    # Used at a release tag (v0.2.0, or the moving major tag v0): download that release's binary
+    # and check it against the release's SHA256SUMS. Used at a branch or commit SHA: build from
+    # this action's own source instead.
+    - name: Get leakhound
+      id: get
+      shell: bash
+      env:
+        REF: ${{ github.action_ref }}
+        ACTION_PATH: ${{ github.action_path }}
+        REPO: ${{ github.action_repository }}
+      run: |
+        version="$(tr -d ' \n\r' < "$ACTION_PATH/VERSION")"
+        case "$RUNNER_OS" in Linux) os=linux ;; macOS) os=darwin ;; Windows) os=windows ;; *) os="" ;; esac
+        case "$RUNNER_ARCH" in X64) arch=amd64 ;; ARM64) arch=arm64 ;; *) arch="" ;; esac
+        if [[ "$REF" =~ ^v[0-9]+(\.[0-9]+\.[0-9]+)?$ && -n "$os" && -n "$arch" ]]; then
+          name="leakhound_${version}_${os}_${arch}"
+          ext=tar.gz; [ "$os" = windows ] && ext=zip
+          base="https://github.com/${REPO:-shizukaprotect/leakhound}/releases/download/v${version}"
+          dir="$RUNNER_TEMP/leakhound-dl"; mkdir -p "$dir"; cd "$dir"
+          if curl -fsSL --retry 3 -o "$name.$ext" "$base/$name.$ext" && curl -fsSL --retry 3 -o SHA256SUMS "$base/SHA256SUMS"; then
+            expected="$(grep " $name.$ext\$" SHA256SUMS | cut -d' ' -f1)"
+            actual="$( (sha256sum "$name.$ext" 2>/dev/null || shasum -a 256 "$name.$ext") | cut -d' ' -f1)"
+            if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+              echo "::error::checksum mismatch for $name.$ext"; exit 1
+            fi
+            if [ "$ext" = zip ]; then unzip -q "$name.zip"; exe=leakhound.exe; else tar -xzf "$name.tar.gz"; exe=leakhound; fi
+            echo "bin=$dir/$name/$exe" >> "$GITHUB_OUTPUT"
+            echo "leakhound v$version (release binary, checksum verified)"
+            exit 0
+          fi
+          echo "::warning::could not download leakhound v$version; building from source"
+        fi
+        echo "build=true" >> "$GITHUB_OUTPUT"
     - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+      if: steps.get.outputs.build == 'true'
       with:
         go-version-file: ${{ github.action_path }}/go.mod
         cache: false
     - name: Build leakhound
+      id: build
+      if: steps.get.outputs.build == 'true'
       shell: bash
       working-directory: ${{ github.action_path }}
-      run: go build -trimpath -o "$RUNNER_TEMP/leakhound" .
+      run: |
+        exe="$RUNNER_TEMP/leakhound"; [ "$RUNNER_OS" = Windows ] && exe="$exe.exe"
+        go build -trimpath -o "$exe" .
+        echo "bin=$exe" >> "$GITHUB_OUTPUT"
     - name: Scan
       id: run
       shell: bash
       # inputs reach the script through the environment, never pasted into it
       env:
+        LH: ${{ steps.get.outputs.bin || steps.build.outputs.bin }}
         LH_MODE: ${{ inputs.mode }}
         LH_PATH: ${{ inputs.path }}
         LH_SARIF: ${{ inputs.sarif-file }}
@@ -51,15 +91,15 @@ runs:
       run: |
         case "$LH_MODE" in scan|history) ;; *) echo "::error::mode must be scan or history"; exit 2 ;; esac
         read -r -a extra <<< "$LH_ARGS"
-        lh="$RUNNER_TEMP/leakhound"
         set +e
         # GitHub annotations: each finding shows on its file and line in the pull request
-        "$lh" "$LH_MODE" --format github "${extra[@]}" "$LH_PATH" | tee "$RUNNER_TEMP/leakhound.txt"
+        "$LH" "$LH_MODE" --format github "${extra[@]}" "$LH_PATH" | tee "$RUNNER_TEMP/leakhound.txt"
         code=${PIPESTATUS[0]}
         set -e
         if [ "$code" -ge 2 ]; then exit "$code"; fi
+        "$LH" "$LH_MODE" --format markdown --exit-zero "${extra[@]}" "$LH_PATH" >> "$GITHUB_STEP_SUMMARY"
         if [ -n "$LH_SARIF" ]; then
-          "$lh" "$LH_MODE" --format sarif --output "$LH_SARIF" --exit-zero "${extra[@]}" "$LH_PATH"
+          "$LH" "$LH_MODE" --format sarif --output "$LH_SARIF" --exit-zero "${extra[@]}" "$LH_PATH"
         fi
         n=$(grep -c '^::' "$RUNNER_TEMP/leakhound.txt" || true)
         echo "findings=$n" >> "$GITHUB_OUTPUT"
