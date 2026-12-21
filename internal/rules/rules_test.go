@@ -80,7 +80,11 @@ func TestIgnoresLookalikes(t *testing.T) {
 		`secret_template = "custom_admin/password_change_form.html"`,
 		`password = "pbkdf2_sha256$600000$` + td.Rand(32, 22, td.Alnum) + `$` + td.Rand(33, 43, td.Alnum) + `"`,
 		`session_token = "c4d77c62-6196-4f17-a06b-c462cffae87a"`,
+		`"EncapsulationKeySize768": "EncapsulationKeySize768",`,
+		`key: 'campaign_2019_spring_q3'`,
+		`cache_key = user_profile_v2_settings`,
 		`"integrity": "sha512-` + td.Rand(31, 86, td.Alnum) + `=="`,
+		strings.Repeat("A", 80) + td.Rand(38, 40, td.Alnum), // zeros in base64 data
 	}
 	for _, l := range lines {
 		if got := find(l); len(got) > 0 {
@@ -97,6 +101,20 @@ func TestBase62CRC32(t *testing.T) {
 	tok := td.ChecksumToken("ghp_", 40)
 	if len(tok) != 40 {
 		t.Fatalf("token length %d", len(tok))
+	}
+}
+
+func TestClassChanges(t *testing.T) {
+	if c := rules.ClassChanges(td.Rand(60, 40, td.Alnum)); c < 0.45 {
+		t.Errorf("random base62 changes class on %.2f of characters", c)
+	}
+	if c := rules.ClassChanges(td.Rand(61, 40, "0123456789abcdef")); c < 0.35 {
+		t.Errorf("random hex changes class on %.2f of characters", c)
+	}
+	for _, id := range []string{"EncapsulationKeySize768", "campaign_2019_spring_q3", "userProfileSettings"} {
+		if c := rules.ClassChanges(id); c >= 0.3 {
+			t.Errorf("%s changes class on %.2f of characters", id, c)
+		}
 	}
 }
 
@@ -165,7 +183,7 @@ func TestMoreCoreRules(t *testing.T) {
 		"azure-ad-client-secret":    td.J(`secret="abc1Q`, "~", td.Rand(61, 32, A), `"`),
 		"mailchimp-api-key":         td.Rand(62, 32, "0123456789abcdef") + "-us21",
 		"teams-webhook":             td.J("https://acme.webhook.office.com/webhookb2/", uuid(63), "@", uuid(64), "/IncomingWebhook/", td.Rand(65, 32, "0123456789abcdef"), "/", uuid(66)),
-		"twitter-bearer-token":      strings.Repeat("A", 22) + td.Rand(67, 90, A),
+		"twitter-bearer-token":      strings.Repeat("A", 21) + td.Rand(67, 20, A) + "%2B" + td.Rand(68, 60, A) + "%3D" + td.Rand(69, 20, A),
 		"mapbox-secret-token":       td.J("sk.", "eyJ", td.Rand(68, 60, A), ".", td.Rand(69, 22, A)),
 		"facebook-access-token":     td.J("EA", "A", td.Rand(70, 120, A)),
 		"onepassword-service-token": td.J("ops_", "eyJ", td.Rand(71, 260, A)),

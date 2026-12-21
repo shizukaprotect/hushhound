@@ -51,6 +51,14 @@ func TestExitCodesAndRedaction(t *testing.T) {
 	}
 }
 
+func TestScanOneFile(t *testing.T) {
+	dir, _ := leakyDir(t)
+	code, out, errs := runCLI("scan", "--format", "json", filepath.Join(dir, "deploy.sh"))
+	if code != exitFindings || !strings.Contains(out, "github-pat") {
+		t.Fatalf("scanning a single file: exit %d, %s %s", code, out, errs)
+	}
+}
+
 func TestJSONAndSARIF(t *testing.T) {
 	dir, tok := leakyDir(t)
 	_, out, _ := runCLI("scan", "--no-git", "--format", "json", dir)

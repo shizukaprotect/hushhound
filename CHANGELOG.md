@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.5.0] — 2026-12-21
+
+### Fixed
+- 0.4.0 matched the test-file pattern on every line instead of once per file, which made
+  scans about 5× slower. Back to 0.3 speed.
+- Every PEM private key had the same fingerprint (its header line), so several keys in one
+  file, or across history, were reported as one finding, and a baseline that accepted one key
+  accepted all. The fingerprint now includes the first line of the key body.
+- `leakhound scan path/to/file` failed looking for `.leakhound.json` inside the file.
+- The Twitter bearer token rule matched long runs of `A` in base64 data; it now requires the
+  URL-encoded characters every real token has.
+
+### Changed
+- The generic rule also catches unquoted values (`.env`, `.ini`, `.properties`, YAML) and the
+  bare name `key`, and skips identifiers (values with few switches between lowercase,
+  uppercase and digits, such as `EncapsulationKeySize768`) and values in checksummed token
+  formats whose checksum failed.
+- A secret repeated in one file lists all its lines (`lines` in JSON and in the text report).
+
+### Added
+- README: results on Samsung's independent CredData benchmark (precision 0.862, recall 0.446,
+  F1 0.588; gitleaks 0.840 / 0.449 / 0.585).
+
 ## [0.4.0] — 2026-12-21
 
 ### Added

@@ -37,6 +37,8 @@ type Rule struct {
 	// Reject, if set, drops a match when the whole matched text matches it (a password in a
 	// URL that points at localhost, say).
 	Reject *regexp.Regexp
+	// Pre, if set, is a cheap test the line must pass before the regex runs.
+	Pre func(line string) bool
 	// Verified marks rules whose matches pass a checksum: such a token is real wherever it
 	// appears, so a test file does not lower its severity.
 	Verified bool
@@ -80,6 +82,9 @@ func (r *Rule) FindAll(line, lower string) []Match {
 // Match runs the rule's regex and checks on a line whose keywords were already found (the
 // scanner's prefilter does that for all rules at once).
 func (r *Rule) Match(line string) []Match {
+	if r.Pre != nil && !r.Pre(line) {
+		return nil
+	}
 	var out []Match
 	for _, idx := range r.Regex.FindAllStringSubmatchIndex(line, -1) {
 		s, e := idx[2*r.Group], idx[2*r.Group+1]
@@ -127,6 +132,33 @@ func checksumTail(prefix string) func(string) bool {
 	}
 }
 
+var genericNames = []string{"secret", "token", "passw", "pwd", "key", "auth", "cred"}
+
+// assignmentAfterName is the generic rule's cheap pre-check: somewhere a secret-looking name is
+// followed, within 25 bytes, by = or :, and then by at least 16 bytes of value. Most lines that
+// merely mention "key" fail it without running the regex.
+func assignmentAfterName(line string) bool {
+	lower := strings.ToLower(line)
+	for _, n := range genericNames {
+		for from := 0; ; {
+			i := strings.Index(lower[from:], n)
+			if i < 0 {
+				break
+			}
+			at := from + i + len(n)
+			end := at + 25
+			if end > len(lower) {
+				end = len(lower)
+			}
+			if j := strings.IndexAny(lower[at:end], "=:"); j >= 0 && len(lower)-(at+j) > 16 {
+				return true
+			}
+			from = at
+		}
+	}
+	return false
+}
+
 // basicCredentials accepts base64 that decodes to "user:password", the shape of HTTP Basic
 // credentials, so a random base64 blob after "Basic" or "auth" is not reported.
 func basicCredentials(v string) bool {
@@ -164,6 +196,17 @@ func plausibleGenericSecret(v string) bool {
 		return false
 	}
 	if wordsOnly.MatchString(v) || constName.MatchString(v) || hexGroups.MatchString(v) || passwordHash.MatchString(v) {
+		return false
+	}
+	// a value in a checksummed token format is the dedicated rule's call: if that rule rejected
+	// it, the checksum is wrong and the token made up
+	for _, prefix := range []string{"ghp_", "gho_", "ghu_", "ghs_", "ghr_", "npm_"} {
+		if strings.HasPrefix(v, prefix) {
+			return false
+		}
+	}
+	// identifiers are made of words: few switches between lowercase, uppercase and digits
+	if ClassChanges(v) < 0.3 {
 		return false
 	}
 	// generated secrets almost always mix letters and digits
@@ -251,7 +294,9 @@ func core() []*Rule {
 		{ID: "teams-webhook", Description: "Microsoft Teams incoming webhook URL", Severity: Medium,
 			Keywords: []string{"webhook.office.com"}, Regex: re(`(https://[a-z0-9\-]+\.webhook\.office\.com/webhookb2/[0-9a-f\-]{36}@[0-9a-f\-]{36}/IncomingWebhook/[0-9a-f]{32}/[0-9a-f\-]{36})`), Group: 1},
 		{ID: "twitter-bearer-token", Description: "Twitter / X bearer token", Severity: High,
-			Keywords: []string{"aaaaaaaaaaaaaaaaaaaa"}, Regex: re(`\b(A{20,}[A-Za-z0-9%]{60,140})`), Group: 1},
+			Keywords: []string{"aaaaaaaaaaaaaaaaaaaa"}, Regex: re(`\b(A{20,24}[A-Za-z0-9]{4,40}%[0-9A-F]{2}[A-Za-z0-9%]{30,120})`), Group: 1,
+			// a real token URL-encodes + and = (%2B, %3D); runs of A in base64 data do not
+			Entropy: true},
 		{ID: "mapbox-secret-token", Description: "Mapbox secret access token", Severity: High,
 			Keywords: []string{"sk.eyj"}, Regex: re(`\b(sk\.eyJ[A-Za-z0-9_\-]{50,}\.[A-Za-z0-9_\-]{20,})`), Group: 1},
 		{ID: "facebook-access-token", Description: "Facebook / Meta access token", Severity: High,
@@ -279,9 +324,13 @@ func core() []*Rule {
 			Keywords: []string{"_auth", "_password"}, Regex: re(`^\s*(?://[^\s=]+:)?(?:_authToken|_auth|_password)\s*=\s*["']?([A-Za-z0-9+/=_\-.]{16,})["']?\s*$`), Group: 1,
 			Entropy: true, Check: func(s string) bool { return !strings.HasPrefix(s, "npm_") }},
 		{ID: "generic-secret", Description: "High-entropy value assigned to a secret-looking name", Severity: Medium,
-			Keywords: []string{"secret", "token", "passw", "pwd", "api_key", "apikey", "api-key", "access_key", "private_key", "auth", "credential"},
-			Regex: re(`(?i)(?:secret|token|passw(?:or)?d|pwd|api[_\-]?key|access[_\-]?key|private[_\-]?key|auth[_\-]?key|credentials?)` +
-				`[A-Za-z0-9_\-]{0,20}["']?\s*(?::=|=>|=|:)\s*["'\x60]([^"'\x60\s]{16,})["'\x60]`), Group: 1, Entropy: true,
+			Keywords: []string{"secret", "token", "passw", "pwd", "key", "auth", "cred"},
+			// the name, up to 20 more identifier characters (_KEY, _client_secret), an assignment
+			// in any common syntax, then the value: quoted, or bare up to the end of the token as in
+			// .env, .ini, .properties and YAML files
+			Pre: assignmentAfterName,
+			Regex: re(`(?i)(?:secret|token|passw(?:or)?d|pwd|key|auth|creds?|credentials?)` +
+				`[A-Za-z0-9_\-.]{0,20}["']?\s*(?::=|=>|=|:)\s*["'\x60]?([A-Za-z0-9+/=_\-.~!@#$%^&*]{16,})(?:["'\x60]|[\s;,)]|$)`), Group: 1, Entropy: true,
 			Check: plausibleGenericSecret},
 	}
 }

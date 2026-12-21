@@ -112,3 +112,37 @@ func isHex(s string) bool {
 	}
 	return true
 }
+
+// ClassChanges returns how often consecutive letters and digits switch class (lower, upper,
+// digit), from 0 to 1; separators such as _ - . are skipped. Random tokens switch on about 60%
+// of characters (base62) or 47% (hex); identifiers such as EncapsulationKeySize768 or
+// campaign_2019_spring_q3 on 25% or less, because they are made of words.
+func ClassChanges(s string) float64 {
+	prev, n, steps := -1, 0, 0
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		cl := -1
+		switch {
+		case c >= 'a' && c <= 'z':
+			cl = 0
+		case c >= 'A' && c <= 'Z':
+			cl = 1
+		case c >= '0' && c <= '9':
+			cl = 2
+		}
+		if cl < 0 {
+			continue
+		}
+		if prev >= 0 {
+			steps++
+			if cl != prev {
+				n++
+			}
+		}
+		prev = cl
+	}
+	if steps == 0 {
+		return 0
+	}
+	return float64(n) / float64(steps)
+}

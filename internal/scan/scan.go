@@ -42,6 +42,9 @@ type Finding struct {
 	// Occurrences counts how often the same secret appears in this file (reported once, at
 	// its first line); 0 or 1 means once.
 	Occurrences int `json:"occurrences,omitempty"`
+	// Lines lists every line of the file where the secret appears, when it appears more than
+	// once: removing it means editing all of them.
+	Lines []int `json:"lines,omitempty"`
 	// InTest is set when the file looks like test code or test data; the severity was then
 	// lowered to low (except for checksum-verified tokens, which are real wherever they are).
 	InTest bool   `json:"in_test,omitempty"`
@@ -116,6 +119,11 @@ var skipDirs = map[string]bool{
 
 // ScanLine returns the findings on one line of text.
 func (s *Scanner) ScanLine(file string, lineNo int, line string) []Finding {
+	return s.scanLine(file, lineNo, line, !s.KeepTestSeverity && IsTestPath(file))
+}
+
+// scanLine is ScanLine with the test-file decision already made, once per file.
+func (s *Scanner) scanLine(file string, lineNo int, line string, inTest bool) []Finding {
 	if len(line) < 8 || strings.Contains(line, AllowMarker) {
 		return nil
 	}
@@ -123,7 +131,6 @@ func (s *Scanner) ScanLine(file string, lineNo int, line string) []Finding {
 	candidates := s.filter.Candidates(line, *buf)
 	s.scratch.Put(buf)
 	var out []Finding
-	inTest := !s.KeepTestSeverity && IsTestPath(file)
 	for _, r := range candidates {
 		for _, m := range r.Match(line) {
 			if s.Config.AllowedSecret(m.Secret) {
@@ -204,30 +211,72 @@ func (s *Scanner) ScanReader(file string, r io.Reader) ([]Finding, error) {
 	if bytes.IndexByte(head, 0) >= 0 {
 		return nil, nil
 	}
-	var out []Finding
-	first := map[string]int{} // fingerprint -> index in out
+	var raw []Finding
+	var pem pemTracker
+	inTest := !s.KeepTestSeverity && IsTestPath(file)
 	for n := 1; ; n++ {
 		line, err := br.ReadString('\n')
 		if len(line) > 0 {
-			for _, f := range s.ScanLine(file, n, strings.TrimRight(line, "\r\n")) {
-				if i, ok := first[f.Fingerprint]; ok {
-					if out[i].Occurrences == 0 {
-						out[i].Occurrences = 1
-					}
-					out[i].Occurrences++
-					continue
-				}
-				first[f.Fingerprint] = len(out)
-				out = append(out, f)
-			}
+			text := strings.TrimRight(line, "\r\n")
+			pem.next(raw, text)
+			found := s.scanLine(file, n, text, inTest)
+			pem.watch(len(raw), found)
+			raw = append(raw, found...)
 		}
 		if errors.Is(err, io.EOF) {
-			return out, nil
+			return dedupeInFile(raw), nil
 		}
 		if err != nil {
-			return out, err
+			return dedupeInFile(raw), err
 		}
 	}
+}
+
+// Every PEM private key begins with the same line, so its header alone would give all keys one
+// fingerprint: a baseline accepting one key would accept every key, and history would report
+// them as one. pemTracker folds the first line of the key body into the fingerprint.
+type pemTracker struct{ pending []int }
+
+// watch records the private-key findings among found, which will start at index base.
+func (p *pemTracker) watch(base int, found []Finding) {
+	for i, f := range found {
+		if f.RuleID == "private-key" {
+			p.pending = append(p.pending, base+i)
+		}
+	}
+}
+
+// next gives the line after a header to the findings waiting for it.
+func (p *pemTracker) next(out []Finding, line string) {
+	if len(p.pending) == 0 || strings.TrimSpace(line) == "" {
+		return
+	}
+	for _, i := range p.pending {
+		out[i].Fingerprint = Fingerprint(out[i].RuleID, out[i].Secret+"\n"+strings.TrimSpace(line))
+	}
+	p.pending = p.pending[:0]
+}
+
+// dedupeInFile reports a secret repeated in one file once, at its first line, with a count.
+func dedupeInFile(raw []Finding) []Finding {
+	var out []Finding
+	first := map[string]int{}
+	for _, f := range raw {
+		if i, ok := first[f.Fingerprint]; ok {
+			if out[i].Occurrences == 0 {
+				out[i].Occurrences = 1
+				out[i].Lines = []int{out[i].Line}
+			}
+			out[i].Occurrences++
+			if out[i].Lines[len(out[i].Lines)-1] != f.Line {
+				out[i].Lines = append(out[i].Lines, f.Line)
+			}
+			continue
+		}
+		first[f.Fingerprint] = len(out)
+		out = append(out, f)
+	}
+	return out
 }
 
 // ScanFile scans one file on disk; display is the path shown in findings.

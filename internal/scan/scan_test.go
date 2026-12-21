@@ -1,6 +1,7 @@
 package scan_test
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -76,7 +77,7 @@ func TestScanDirWalk(t *testing.T) {
 func TestSameSecretInAFileIsReportedOnce(t *testing.T) {
 	tok := td.ChecksumToken("ghp_", 9)
 	fs, err := scanner(t, nil).ScanReader("f", strings.NewReader("a "+tok+"\nb\nc "+tok+"\nd "+tok+"\n"))
-	if err != nil || len(fs) != 1 || fs[0].Line != 1 || fs[0].Occurrences != 3 {
+	if err != nil || len(fs) != 1 || fs[0].Line != 1 || fs[0].Occurrences != 3 || fmt.Sprint(fs[0].Lines) != "[1 3 4]" {
 		t.Fatalf("got %+v %v", fs, err)
 	}
 }
@@ -260,5 +261,20 @@ func TestTestFilesAreLowExceptVerifiedTokens(t *testing.T) {
 	s.KeepTestSeverity = true
 	if fs := s.ScanLine("tests/settings.py", 1, pw); fs[0].Severity != "high" {
 		t.Fatal("--keep-test-severity keeps the rule's severity")
+	}
+}
+
+func TestPrivateKeysGetTheirOwnFingerprints(t *testing.T) {
+	head := "-----BEGIN " + "PRIVATE KEY-----"
+	body := func(seed int64) string { return td.Rand(seed, 64, td.Alnum+"+/") }
+	text := head + "\n" + body(1) + "\n-----END PRIVATE KEY-----\n\n" + head + "\n" + body(2) + "\n-----END PRIVATE KEY-----\n"
+	fs, err := scanner(t, nil).ScanReader("keys.txt", strings.NewReader(text))
+	if err != nil || len(fs) != 2 || fs[0].Fingerprint == fs[1].Fingerprint || fs[1].Line != 5 {
+		t.Fatalf("two different keys must be two findings: %+v %v", fs, err)
+	}
+	// the same key twice is still one finding
+	same := head + "\n" + body(3) + "\n" + head + "\n" + body(3) + "\n"
+	if fs, _ := scanner(t, nil).ScanReader("k", strings.NewReader(same)); len(fs) != 1 || fs[0].Occurrences != 2 {
+		t.Fatalf("one key twice: %+v", fs)
 	}
 }

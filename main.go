@@ -143,7 +143,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	cfgPath := o.configPath
 	if cfgPath == "" {
-		cfgPath = filepath.Join(target, config.FileName)
+		dir := target
+		if info, err := os.Stat(target); err == nil && !info.IsDir() {
+			dir = filepath.Dir(target) // scanning one file: its folder holds the config
+		}
+		cfgPath = filepath.Join(dir, config.FileName)
 	}
 	cfg, err := config.Load(cfgPath)
 	if err != nil {

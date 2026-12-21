@@ -124,8 +124,10 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 	br := bufio.NewReaderSize(r, 256*1024)
 	var (
 		cur      commitInfo
+		pem      pemTracker
 		file     string
 		skip     bool
+		inTest   bool
 		inHeader bool // between "diff --git" and the first "@@": only here is "+++ " a file name
 		newLine  int
 		out      []Finding
@@ -149,6 +151,7 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 			file, skip, inHeader = "", true, false
 		case strings.HasPrefix(line, "diff --git "):
 			file, skip, inHeader = "", true, true
+			pem.pending = pem.pending[:0]
 		case inHeader && strings.HasPrefix(line, "+++ "):
 			p := strings.TrimPrefix(line, "+++ ")
 			if p == "/dev/null" {
@@ -162,6 +165,7 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 			}
 			file = strings.TrimPrefix(p, "b/")
 			skip = s.Config.AllowedPath(file) || pathBase(file) == ".leakhound.json"
+			inTest = !s.KeepTestSeverity && IsTestPath(file)
 			if !skip && withCommits {
 				for _, f := range s.ScanPath(file) {
 					out = append(out, withCommit(f, cur))
@@ -170,7 +174,10 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 		case strings.HasPrefix(line, "@@ "):
 			newLine, inHeader = hunkStart(line), false
 		case !inHeader && strings.HasPrefix(line, "+") && file != "" && !skip:
-			for _, f := range s.ScanLine(file, newLine, line[1:]) {
+			pem.next(out, line[1:])
+			found := s.scanLine(file, newLine, line[1:], inTest)
+			pem.watch(len(out), found)
+			for _, f := range found {
 				out = append(out, withCommit(f, cur))
 			}
 			newLine++

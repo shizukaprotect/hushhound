@@ -43,7 +43,7 @@ func Text(w io.Writer, findings []scan.Finding, o Options) error {
 		}
 		fmt.Fprintf(w, "    rule:        %s\n", f.RuleID)
 		if f.Occurrences > 1 {
-			fmt.Fprintf(w, "    occurrences: %d in this file\n", f.Occurrences)
+			fmt.Fprintf(w, "    occurrences: %d in this file, lines %s\n", f.Occurrences, lineList(f.Lines))
 		}
 		if f.Commit != "" {
 			fmt.Fprintf(w, "    commit:      %s (%s, %s)\n", f.Commit, f.Author, f.Date)
@@ -247,4 +247,20 @@ func Markdown(w io.Writer, findings []scan.Finding) error {
 		}
 	}
 	return nil
+}
+
+// lineList prints up to ten line numbers, then how many more.
+func lineList(lines []int) string {
+	var b strings.Builder
+	for i, n := range lines {
+		if i == 10 {
+			fmt.Fprintf(&b, " and %d more", len(lines)-10)
+			break
+		}
+		if i > 0 {
+			b.WriteString(", ")
+		}
+		fmt.Fprint(&b, n)
+	}
+	return b.String()
 }
