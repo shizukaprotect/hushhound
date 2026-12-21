@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1] — 2026-12-21
+
+### Fixed
+- The GitHub Action failed on Windows runners (exit code 127): Git Bash there has no `unzip`,
+  so the release archive is now extracted with PowerShell. CI now runs the published action on
+  Linux and Windows.
+
 ## [0.2.0] — 2026-12-21
 
 ### Added
