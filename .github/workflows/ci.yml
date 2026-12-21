@@ -104,6 +104,8 @@ jobs:
         uses: shizukaprotect/leakhound@v0
         with:
           sarif-file: ""
+          # test files hold fake secrets on purpose; they are reported as low
+          args: --min-severity medium
       - name: Clean repository has no findings
         shell: bash
         env:
