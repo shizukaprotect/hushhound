@@ -1,8 +1,8 @@
 {
   "_source": "README.md, Benchmark section: CredData held-out repositories (106 repositories, 4,379 credentials), default settings",
   "creddata": [
-    {"tool": "hushhound --ml all", "precision": 0.702, "recall": 0.596},
-    {"tool": "hushhound", "precision": 0.840, "recall": 0.381},
+    {"tool": "hushhound --ml all", "precision": 0.732, "recall": 0.578},
+    {"tool": "hushhound", "precision": 0.836, "recall": 0.375},
     {"tool": "gitleaks", "precision": 0.844, "recall": 0.212},
     {"tool": "Kingfisher (low)", "precision": 0.887, "recall": 0.208},
     {"tool": "Nosey Parker", "precision": 0.700, "recall": 0.172},

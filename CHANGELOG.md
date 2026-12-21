@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.9.0] — 2026-12-21
+
+### Changed
+- The classifier also trains on code with no real secrets: every candidate in eight
+  MIT-licensed projects (`ml/negatives.txt`, fetched at pinned commits by
+  `ml/fetch-negatives.sh`) is a negative example. On fastapi and rails, which no training step
+  saw, `--ml all` reports a fifth fewer findings; on CredData's held-out repositories its
+  precision rises from 0.698 to 0.732 and its recall goes from 0.601 to 0.578. The default
+  mode is unchanged (precision 0.836, recall 0.375).
+- Candidates are no longer taken from function calls, index expressions or the gap between
+  two string literals (`x = compare(`, `x = env["KEY"]`, `"token(" + n + ")"`).
+
 ## [0.8.1] — 2026-12-21
 
 ### Removed

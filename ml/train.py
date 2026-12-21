@@ -20,6 +20,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--meta", required=True)
 ap.add_argument("--features", required=True)
 ap.add_argument("--out", required=True)
+ap.add_argument("--negatives", action="append", default=[],
+                help="ml-features output of code with no real secrets (ml/negatives.txt); every candidate is a negative, used for training only")
+ap.add_argument("--negative-weight", type=float, default=1.0, help="sample weight of each extra negative")
 ap.add_argument("--trees", type=int, default=300)
 ap.add_argument("--depth", type=int, default=4)
 ap.add_argument("--threshold", type=float, help="lowest probability reported (default: best F1 on the validation repositories)")
@@ -36,20 +39,27 @@ for f in glob.glob(os.path.join(a.meta, "*.csv")):
     for r in csv.DictReader(open(f)):
         labels.setdefault(r["FilePath"][len("data/"):], []).append((int(r["LineStart"]), int(r["LineEnd"]), r["GroundTruth"]))
 
-X, y, part, where = [], [], [], []
+X, y, part, where, wts = [], [], [], [], []
 for l in open(a.features):
     d = json.loads(l)
     gts = {g for s, e, g in labels.get(d["file"], []) if s <= d["line"] <= e}
     if "T" in gts: lab = 1
     elif "X" in gts: continue
     else: lab = 0
-    X.append(d["f"]); y.append(lab); part.append(split(d["file"])); where.append((d["file"], d["line"]))
-X = np.array(X, dtype=np.float64); y = np.array(y); part = np.array(part)
+    X.append(d["f"]); y.append(lab); part.append(split(d["file"])); where.append((d["file"], d["line"])); wts.append(1.0)
+n_neg = 0
+for fn in a.negatives:
+    for l in open(fn):
+        d = json.loads(l)
+        X.append(d["f"]); y.append(0); part.append(0); where.append((d["file"], d["line"])); wts.append(a.negative_weight); n_neg += 1
+if n_neg:
+    print(f"extra negatives: {n_neg} from {', '.join(a.negatives)}")
+X = np.array(X, dtype=np.float64); y = np.array(y); part = np.array(part); wts = np.array(wts)
 tr, va, te = part < 6, part == 6, part >= 7
 print(f"candidates: {len(y)} ({y.sum()} positive); train {tr.sum()}, validation {va.sum()}, test {te.sum()}")
 
 clf = GradientBoostingClassifier(n_estimators=a.trees, max_depth=a.depth, learning_rate=0.1, subsample=0.8, random_state=1)
-clf.fit(X[tr], y[tr])
+clf.fit(X[tr], y[tr], sample_weight=wts[tr])
 
 def prf(pred, truth):
     tp = int((pred & truth).sum()); fp = int((pred & ~truth).sum()); fn = int((~pred & truth).sum())

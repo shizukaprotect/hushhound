@@ -303,7 +303,7 @@ def index_page(secs, link, version, bench):
 <section class="band split">
   <div>
     <h2>Finds the most credentials</h2>
-    <p>On 106 repositories of Samsung's hand-labeled <a href="benchmark.html#independent-samsung-creddata">CredData benchmark</a> that its classifier never saw, hushhound finds 1.8 times as many credentials as the next scanner at the same precision, and 2.8 times as many in audit mode (<code>--ml all</code>).</p>
+    <p>On 106 repositories of Samsung's hand-labeled <a href="benchmark.html#independent-samsung-creddata">CredData benchmark</a> that its classifier never saw, hushhound finds 1.8 times as many credentials as the next scanner at the same precision, and 2.7 times as many in audit mode (<code>--ml all</code>).</p>
     <p><a class="btn" href="benchmark.html">Full benchmark</a></p>
   </div>
   <div>{recall_chart(bench)}</div>

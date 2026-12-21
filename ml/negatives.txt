@@ -1,0 +1,14 @@
+# Code with no real secrets, used as negative training examples for the classifier
+# (every candidate in it is labeled "not a secret"). All MIT-licensed. The code itself is not
+# part of hushhound and is not redistributed: ml/fetch-negatives.sh clones these commits and
+# the trained model keeps only decision thresholds.
+#
+# repository                      commit                                    license
+https://github.com/vuejs/core              ea9e52cae8bf2cff3ea2c0163df772100d487ecd  MIT
+https://github.com/laravel/framework       09afe3a063cc5f0aa5607c94329f9a8369859e77  MIT
+https://github.com/sveltejs/svelte         25b9f812c7b3e57ca7b35a4e7518ed5361a47b59  MIT
+https://github.com/axios/axios             c044b62edc4eca49a19928a12cd480d706054e9f  MIT
+https://github.com/tailwindlabs/tailwindcss 4a74dde2ee972de7f58548ac6f8b626ffc19f002 MIT
+https://github.com/jquery/jquery           1bb74a971d615351d3b9af62ef8a0f0e4b1a6286  MIT
+https://github.com/facebook/react          b8346a23d1f3d2d9343c87efcae3bd9421cd3047  MIT
+https://github.com/expressjs/express       43fca52d28a422c8be48fd489cbd4f2d6152bab6  MIT

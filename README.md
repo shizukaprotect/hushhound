@@ -29,7 +29,7 @@
 ## Why hushhound
 
 - <img src="docs/icons/rules.svg" width="18" height="18" alt=""> **222 rules.** GitHub, AWS, Google, OpenAI, Anthropic, Stripe, Slack and 200+ more formats, private keys, passwords in URLs and headers, risky files.
-- <img src="docs/icons/brain.svg" width="18" height="18" alt=""> **Finds what no pattern describes.** A small built-in classifier, trained on Samsung's labeled [CredData](#independent-samsung-creddata), judges values next to names like `password` or `apiKey`. On repositories it never saw it finds 1.8× as many credentials as the best of gitleaks, trufflehog, Nosey Parker and Kingfisher, at gitleaks' precision; 2.8× in audit mode.
+- <img src="docs/icons/brain.svg" width="18" height="18" alt=""> **Finds what no pattern describes.** A small built-in classifier, trained on Samsung's labeled [CredData](#independent-samsung-creddata), judges values next to names like `password` or `apiKey`. On repositories it never saw it finds 1.8× as many credentials as the best of gitleaks, trufflehog, Nosey Parker and Kingfisher, at gitleaks' precision; 2.7× in audit mode.
 - <img src="docs/icons/target.svg" width="18" height="18" alt=""> **Few false alarms.** Checksum-verified tokens, placeholder and hash filters, and findings in test files marked `low`.
 - <img src="docs/icons/zap.svg" width="18" height="18" alt=""> **Fast.** One pass per line picks the rules that can match: 2× faster than gitleaks and 4× faster than trufflehog, classifier included.
 - <img src="docs/icons/key.svg" width="18" height="18" alt=""> **Sees through hiding.** Decodes base64 (Kubernetes secrets, CI variables), joins `"ghp_abc" + "def"` across lines, and opens zip, jar, tar, gzip and `docker save` images.
@@ -65,9 +65,9 @@ Exit codes: `0` clean, `1` secrets found, `2` error.
 
 | System | 64-bit Intel / AMD | 64-bit ARM |
 | --- | --- | --- |
-| Linux | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.1/hushhound_0.8.1_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.1/hushhound_0.8.1_linux_arm64.tar.gz) |
-| macOS | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.1/hushhound_0.8.1_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.1/hushhound_0.8.1_darwin_arm64.tar.gz) |
-| Windows | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.1/hushhound_0.8.1_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.8.1/hushhound_0.8.1_windows_arm64.zip) |
+| Linux | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.9.0/hushhound_0.9.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.9.0/hushhound_0.9.0_linux_arm64.tar.gz) |
+| macOS | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.9.0/hushhound_0.9.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.9.0/hushhound_0.9.0_darwin_arm64.tar.gz) |
+| Windows | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.9.0/hushhound_0.9.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.9.0/hushhound_0.9.0_windows_arm64.zip) |
 
 **Homebrew** (macOS, Linux):
 
@@ -92,7 +92,7 @@ scoop install hushhound
 **Linux**
 
 ```sh
-VERSION=0.8.1
+VERSION=0.9.0
 ARCHIVE=hushhound_${VERSION}_linux_amd64       # or linux_arm64
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -104,7 +104,7 @@ sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
 **macOS**
 
 ```sh
-VERSION=0.8.1
+VERSION=0.9.0
 ARCHIVE=hushhound_${VERSION}_darwin_arm64      # or darwin_amd64 on Intel
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -116,7 +116,7 @@ sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
 **Windows** (PowerShell)
 
 ```powershell
-$Version = "0.8.1"
+$Version = "0.9.0"
 $Archive = "hushhound_${Version}_windows_amd64"   # or windows_arm64
 Invoke-WebRequest "https://github.com/shizukaprotect/hushhound/releases/download/v$Version/$Archive.zip" -OutFile "$Archive.zip"
 (Get-FileHash "$Archive.zip" -Algorithm SHA256).Hash   # compare with the line in SHA256SUMS
@@ -127,7 +127,7 @@ Expand-Archive "$Archive.zip" -DestinationPath .
 **Build provenance:** every release file is attested by this repository's release workflow.
 
 ```sh
-gh attestation verify hushhound_0.8.1_linux_amd64.tar.gz --repo shizukaprotect/hushhound
+gh attestation verify hushhound_0.9.0_linux_amd64.tar.gz --repo shizukaprotect/hushhound
 ```
 
 </details>
@@ -231,7 +231,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/shizukaprotect/hushhound
-    rev: v0.8.1
+    rev: v0.9.0
     hooks:
       - id: hushhound
 ```
@@ -288,7 +288,7 @@ page, and, with the SARIF upload, as alerts in the **Security** tab.
 Output: `findings`, the number of findings.
 
 At a release tag the action downloads that release's binary and checks it against
-`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.8.1` stays on
+`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.9.0` stays on
 one version, and a commit SHA (the strongest pin) builds from source with `actions/setup-go`.
 
 </details>
@@ -393,7 +393,7 @@ hushhound history --baseline .hushhound-baseline.json
 
 ## Benchmark
 
-Five scanners, default settings, one 2-core machine: hushhound 0.8.1, gitleaks 8.30.1,
+Five scanners, default settings, one 2-core machine: hushhound 0.9.0, gitleaks 8.30.1,
 trufflehog 3.100.2, Nosey Parker 0.24.0 and Kingfisher 2.23.0. Each ran without network
 access to providers (no key checks).
 
@@ -408,8 +408,8 @@ reports any line of it.
 
 | Held-out repositories | Precision | Recall | F1 | Recall w/o UUID | Time, 1 GB |
 | --- | :---: | :---: | :---: | :---: | :---: |
-| **hushhound** | 0.840 | 0.381 | 0.524 | 0.482 | 17 s |
-| **hushhound `--ml all`** | 0.702 | **0.596** | **0.645** | **0.754** | 17 s |
+| **hushhound** | 0.836 | 0.375 | 0.518 | 0.474 | 17 s |
+| **hushhound `--ml all`** | 0.732 | **0.578** | **0.646** | **0.731** | 17 s |
 | gitleaks | 0.844 | 0.212 | 0.339 | 0.268 | 52 s |
 | Kingfisher `--confidence low` | 0.887 | 0.208 | 0.337 | 0.263 | 65 s |
 | Nosey Parker | 0.700 | 0.172 | 0.277 | 0.219 | 6 s |
@@ -417,7 +417,7 @@ reports any line of it.
 | trufflehog | 0.718 | 0.071 | 0.130 | 0.091 | 66 s |
 
 By default hushhound keeps gitleaks' precision and finds 1.8× as many credentials as the
-next tool; `--ml all` finds 2.8× as many at a precision of 0.70. Kingfisher is the most
+next tool; `--ml all` finds 2.7× as many at a precision of 0.73. Kingfisher is the most
 precise and Nosey Parker and Kingfisher are the fastest, but both report far fewer of
 CredData's credentials, most of which are passwords and keys without a known prefix.
 
@@ -434,6 +434,13 @@ CredData's credentials, most of which are passwords and keys without a known pre
 - Kingfisher ran with `--no-dedup`, so it reports every location as the others do; with its
   default deduplication its recall is 0.071. Its default reports high and medium confidence;
   `--confidence low` is shown too. Nosey Parker: `scan --git-history none`, then `report`.
+- Training data: CredData's training repositories, plus every candidate from six MIT-licensed
+  projects with no real secrets (Vue, Laravel, Svelte, axios, Tailwind CSS, jQuery, and React
+  and Express from the codebases below) as negatives, weighted 4. Their code is not part of
+  hushhound; [`ml/negatives.txt`](ml/negatives.txt) lists the commits and licenses. The
+  weight is the largest that kept F1 on the validation repositories within 0.02 of training
+  without them; it cuts the classifier's `--ml all` findings on fastapi and rails, which
+  training never saw, by a fifth.
 - Reproduce: [`ml/README.md`](ml/README.md) has the commands; `ml/evaluate.py` scores all
   five tools.
 
@@ -449,7 +456,7 @@ CredData's credentials, most of which are passwords and keys without a known pre
 | | hushhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
 | --- | :---: | :---: | :---: | :---: | :---: |
 | Total scan time, 45,319 files | 9.4 s | 20.6 s | 41.8 s | **6.5 s** | 9.7 s |
-| Findings on code with no real secrets | 200 | 207 | 75 | 325 | **60** |
+| Findings on code with no real secrets | 189 | 207 | 75 | 325 | **60** |
 | …of which outside test files | 40 | n/a | n/a | n/a | n/a |
 | Planted secrets found (of 36) | **36** | 34 | 23 | 29 | 30 |
 | Rules or detectors | 222 + classifier | ~220 | **~900** | 183 | ~610 |
@@ -484,18 +491,18 @@ distinct secret once per file.
 
 | Codebase | hushhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Go 1.24 stdlib | 76 | 81 | 20 | 48 | 23 |
-| django | 8 | 8 | 13 | 106 | 2 |
+| Go 1.24 stdlib | 77 | 81 | 20 | 48 | 23 |
+| django | 7 | 8 | 13 | 106 | 2 |
 | react | 3 | 3 | 3 | 3 | 0 |
-| terraform | 20 | 65 | 10 | 28 | 12 |
+| terraform | 19 | 65 | 10 | 28 | 12 |
 | express | 0 | 0 | 0 | 2 | 0 |
 | fastapi *(held out)* | 23 | 21 | 2 | 35 | 3 |
-| ansible *(held out)* | 24 | 10 | 19 | 45 | 13 |
-| rails *(held out)* | 46 | 19 | 8 | 58 | 7 |
+| ansible *(held out)* | 20 | 10 | 19 | 45 | 13 |
+| rails *(held out)* | 40 | 19 | 8 | 58 | 7 |
 
 - These repositories contain no real secrets, so nearly every finding from any tool is test
-  data or a false alarm. hushhound reports 160 of its 200 as `low` because they are in test
-  files; `--min-severity medium` leaves 40. All 39 findings the classifier adds are in test
+  data or a false alarm. hushhound reports 149 of its 189 as `low` because they are in test
+  files; `--min-severity medium` leaves 40. All 28 findings the classifier adds are in test
   files.
 - The 36 planted secrets cover formats every tool supports; hushhound's author wrote that
   test set. trufflehog's and Kingfisher's detectors check structure (a private key must

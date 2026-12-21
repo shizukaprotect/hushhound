@@ -253,18 +253,22 @@ func valueAfter(line string, j int, kind string) (Candidate, bool) {
 		if k < 4 || k > 300 {
 			return c, false
 		}
-		c.Quoted, c.Start, c.Value = true, j+1, line[j+1:j+1+k]
+		v := line[j+1 : j+1+k]
+		if strings.TrimSpace(v) != v {
+			return c, false // the gap between two literals: "token(" + x + ")"
+		}
+		c.Quoted, c.Start, c.Value = true, j+1, v
 		return c, true
 	}
 	if c.Kind == "call" {
 		return c, false // only literal arguments
 	}
 	k := j
-	for k < n && k-j < 300 && !strings.ContainsRune(" \t\"'`,;)]}", rune(line[k])) {
+	for k < n && k-j < 300 && !strings.ContainsRune(" \t\"'`,;()[]{}", rune(line[k])) {
 		k++
 	}
-	if k-j < 4 {
-		return c, false
+	if k-j < 4 || (k < n && (line[k] == '(' || line[k] == '[')) {
+		return c, false // a call or an index, not a literal: x = compare(...), x = env["KEY"]
 	}
 	c.Start, c.Value = j, line[j:k]
 	return c, true
