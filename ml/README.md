@@ -1,0 +1,47 @@
+# The classifier
+
+`internal/ml/model.json` is a gradient-boosted tree ensemble that decides whether a value
+next to a secret-looking name is a real credential. This folder rebuilds it.
+
+## Data
+
+[Samsung CredData](https://github.com/Samsung/CredData) (Apache-2.0): 11,030 files from 337
+repositories with hand-labeled lines. Its download script fetches the repositories; follow
+its README. Only the labels (`meta/*.csv`) and leakhound's feature vectors are used.
+
+## Rebuild
+
+```sh
+go build -o leakhound .
+./leakhound ml-features /path/to/CredData/data > features.jsonl     # ~15 s, no secret values
+python3 ml/train.py --meta /path/to/CredData/meta --features features.jsonl \
+    --out internal/ml/model.json --threshold 0.28 --medium 0.6      # ~3 min, numpy + scikit-learn
+go test ./...                                                        # checks the model loads
+```
+
+`ml-features` prints, for each candidate, the file, the line and the feature vector. Training
+is deterministic (`random_state=1`).
+
+## Split
+
+Repositories are assigned by SHA-256 of their ID mod 10: 0–5 train, 6 validation, 7–9 test.
+`--threshold 0.28` is the cut-off that gave the best F1 on the validation repositories,
+measured end to end (rules plus classifier) with `ml/evaluate.py --split validation`.
+`--medium 0.6` is a judgement call: only values that also look machine-generated reach
+`medium` and fail a default CI run.
+
+## Evaluate
+
+```sh
+./leakhound scan --no-git --exit-zero --format json --output lh.json /path/to/CredData/data
+./leakhound scan --no-git --exit-zero --ml all --format json --output lh-all.json /path/to/CredData/data
+python3 ml/evaluate.py --meta /path/to/CredData/meta --data /path/to/CredData/data \
+    --leakhound default=lh.json --leakhound "--ml all=lh-all.json" \
+    --gitleaks gl.json --trufflehog th.jsonl
+```
+
+## Changing features
+
+`FeatureNames` in `internal/ml/features.go` is stored in the model. A binary whose features
+differ from the model's refuses to load it, so after any change to `features.go` or
+`candidates.go`, rebuild the model.

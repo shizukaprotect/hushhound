@@ -1,6 +1,10 @@
 leakhound
 Copyright (c) 2026 shizukaprotect. Released under the MIT License (see LICENSE).
 
+The classifier in internal/ml/model.json was trained on labels from Samsung CredData
+(https://github.com/Samsung/CredData), licensed under the Apache License 2.0. The model
+contains decision thresholds learned from those labels, not the data itself.
+
 The service names and key formats of some rules in internal/rules/context.go and
 internal/rules/tokens.go were cross-checked against the rule set of gitleaks
 (https://github.com/gitleaks/gitleaks), which is distributed under this license:

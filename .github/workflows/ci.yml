@@ -48,12 +48,15 @@ jobs:
           for target in FuzzScanDiff FuzzScanLine FuzzHunkStart FuzzGlob; do
             go test ./internal/scan -run '^$' -fuzz "^${target}\$" -fuzztime 30s
           done
+          go test ./internal/ml -run '^$' -fuzz '^FuzzCandidates$' -fuzztime 30s
       - name: Keep any crashing input
         if: failure()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: fuzz-crashers
-          path: internal/scan/testdata/fuzz
+          path: |
+            internal/scan/testdata/fuzz
+            internal/ml/testdata/fuzz
 
   # leakhound scans itself, through its own action, history included
   self-scan:
@@ -66,13 +69,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # test files hold fake secrets on purpose; they are reported as low
       - name: Working tree
         uses: ./
+        with:
+          args: --min-severity medium
       - name: History
         uses: ./
         with:
           mode: history
           sarif-file: leakhound.sarif
+          args: --min-severity medium
       - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         if: always() && github.event_name == 'push'
         with:

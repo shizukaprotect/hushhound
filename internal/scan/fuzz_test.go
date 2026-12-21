@@ -6,6 +6,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/shizukaprotect/leakhound/internal/config"
+	td "github.com/shizukaprotect/leakhound/internal/testdata"
 )
 
 // Run longer with: go test ./internal/scan -run '^$' -fuzz FuzzScanDiff -fuzztime 5m
@@ -48,7 +49,7 @@ func FuzzScanDiff(f *testing.F) {
 func FuzzScanLine(f *testing.F) {
 	s := fuzzScanner(f)
 	for _, seed := range []string{
-		`api_key = "q8Zr3kLm9` + `vX2nB7cT5wY"`,
+		"api_key = \"" + td.Rand(51, 20, td.Alnum) + "\"",
 		"postgres://u:" + strings.Repeat("Zx9", 6) + "@h/db",
 		strings.Repeat("A", 30) + strings.Repeat("b1", 50),
 		"-----BEGIN " + "OPENSSH PRIVATE KEY-----",

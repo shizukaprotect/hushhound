@@ -3,6 +3,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -14,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/shizukaprotect/leakhound/internal/config"
+	"github.com/shizukaprotect/leakhound/internal/ml"
 	"github.com/shizukaprotect/leakhound/internal/report"
 	"github.com/shizukaprotect/leakhound/internal/rules"
 	"github.com/shizukaprotect/leakhound/internal/scan"
@@ -58,8 +61,8 @@ func main() {
 }
 
 type options struct {
-	format, output, configPath, baseline, writeBaseline, minSeverity string
-	noRedact, exitZero, noGit, noColor, keepTestSeverity             bool
+	format, output, configPath, baseline, writeBaseline, minSeverity, ml string
+	noRedact, exitZero, noGit, noColor, keepTestSeverity                 bool
 }
 
 func flags(name string, stderr io.Writer) (*flag.FlagSet, *options) {
@@ -75,6 +78,7 @@ func flags(name string, stderr io.Writer) (*flag.FlagSet, *options) {
 	fs.BoolVar(&o.noRedact, "no-redact", false, "print secrets in full (never use this in CI logs)")
 	fs.BoolVar(&o.exitZero, "exit-zero", false, "exit 0 even when secrets are found")
 	fs.BoolVar(&o.noColor, "no-color", false, "plain text output (also when NO_COLOR is set)")
+	fs.StringVar(&o.ml, "ml", "confident", "machine-learning classifier for secrets no rule describes: off, confident (only values that look machine-generated, reported as medium) or all (also likely passwords, reported as low)")
 	fs.BoolVar(&o.keepTestSeverity, "keep-test-severity", false, "do not lower the severity of findings in test files to low")
 	if name == "scan" {
 		fs.BoolVar(&o.noGit, "no-git", false, "walk the directory instead of asking git which files are tracked")
@@ -102,6 +106,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return listRules(stdout)
 	case "install-hook":
 		return installHook(rest, stdout, stderr)
+	case "ml-features":
+		// undocumented: writes the classifier's training data (no secret values), see ml/README.md
+		return mlFeatures(rest, stdout, stderr)
 	case "scan", "history", "staged":
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usage)
@@ -160,6 +167,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	sc.KeepTestSeverity = o.keepTestSeverity
+	switch o.ml {
+	case "off":
+		sc.ML = nil
+	case "confident":
+		sc.MLAll = false
+	case "all":
+		sc.MLAll = true
+	default:
+		fmt.Fprintf(stderr, "leakhound: -ml must be off, confident or all, not %q\n", o.ml)
+		return exitError
+	}
 
 	var findings []scan.Finding
 	switch cmd {
@@ -312,5 +330,35 @@ func installHook(args []string, stdout, stderr io.Writer) int {
 		return exitError
 	}
 	fmt.Fprintf(stdout, "Installed %s\n", path)
+	return exitClean
+}
+
+// mlFeatures writes one JSON line per ML candidate in a directory: file, line and the feature
+// vector, never the value itself. ml/train.py joins these with CredData's labels.
+func mlFeatures(args []string, stdout, stderr io.Writer) int {
+	if len(args) != 1 {
+		fmt.Fprintln(stderr, "usage: leakhound ml-features DIR")
+		return exitError
+	}
+	files, err := scan.ListFiles(args[0], false)
+	if err != nil {
+		fmt.Fprintln(stderr, "leakhound:", err)
+		return exitError
+	}
+	enc := json.NewEncoder(stdout)
+	for _, rel := range files {
+		if ml.SkipFile(rel) {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(args[0], filepath.FromSlash(rel)))
+		if err != nil || len(data) > scan.DefaultMaxFileSize || bytes.IndexByte(data[:min(len(data), 8192)], 0) >= 0 {
+			continue
+		}
+		for n, line := range strings.Split(string(data), "\n") {
+			for _, c := range ml.Candidates(strings.TrimRight(line, "\r")) {
+				_ = enc.Encode(map[string]any{"file": rel, "line": n + 1, "kind": c.Kind, "f": ml.Features(c, line, rel)})
+			}
+		}
+	}
 	return exitClean
 }

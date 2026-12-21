@@ -9,16 +9,20 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"unicode/utf8"
 
 	"github.com/shizukaprotect/leakhound/internal/config"
+	"github.com/shizukaprotect/leakhound/internal/ml"
 	"github.com/shizukaprotect/leakhound/internal/rules"
 )
 
@@ -47,10 +51,12 @@ type Finding struct {
 	Lines []int `json:"lines,omitempty"`
 	// InTest is set when the file looks like test code or test data; the severity was then
 	// lowered to low (except for checksum-verified tokens, which are real wherever they are).
-	InTest bool   `json:"in_test,omitempty"`
-	Commit string `json:"commit,omitempty"`
-	Author string `json:"author,omitempty"`
-	Date   string `json:"date,omitempty"`
+	InTest bool `json:"in_test,omitempty"`
+	// Confidence is the classifier's probability for ml-secret findings.
+	Confidence float64 `json:"confidence,omitempty"`
+	Commit     string  `json:"commit,omitempty"`
+	Author     string  `json:"author,omitempty"`
+	Date       string  `json:"date,omitempty"`
 }
 
 // Fingerprint identifies a secret for baselines without storing it: SHA-256 over the rule
@@ -88,6 +94,10 @@ type Scanner struct {
 	MaxFileSize int64
 	// KeepTestSeverity turns off lowering the severity of findings in test files.
 	KeepTestSeverity bool
+	// ML is the classifier for secrets no rule describes; nil turns it off.
+	ML *ml.Model
+	// MLAll also reports the classifier's less certain findings, at low severity.
+	MLAll bool
 
 	filter  *rules.Prefilter
 	scratch sync.Pool // []bool of len(Content), for the prefilter
@@ -108,6 +118,11 @@ func New(cfg *config.Config) (*Scanner, error) {
 	}
 	s := &Scanner{Content: content, Paths: paths, Config: cfg, MaxFileSize: max, filter: rules.NewPrefilter(content)}
 	s.scratch.New = func() any { b := make([]bool, len(content)); return &b }
+	if !slices.Contains(cfg.Disable, MLRuleID) {
+		if s.ML, err = ml.Builtin(); err != nil {
+			return nil, err
+		}
+	}
 	return s, nil
 }
 
@@ -147,7 +162,80 @@ func (s *Scanner) scanLine(file string, lineNo int, line string, inTest bool) []
 			out = append(out, f)
 		}
 	}
-	return dedupeOverlaps(out)
+	out = dedupeOverlaps(out)
+	if s.ML != nil {
+		out = s.classify(file, lineNo, line, inTest, out)
+	}
+	return out
+}
+
+// MLRuleID names the classifier's findings; config `disable` turns the classifier off with it.
+const MLRuleID = "ml-secret"
+
+// classify adds the values next to secret-looking names that the model judges real and that
+// no rule on this line already reported.
+func (s *Scanner) classify(file string, lineNo int, line string, inTest bool, out []Finding) []Finding {
+	if !ml.HasKeyword(line) || ml.SkipFile(file) {
+		return out
+	}
+	found := map[string]bool{}
+	for _, f := range out {
+		found[f.Secret] = true
+	}
+	for _, c := range ml.Candidates(line) {
+		if containsAny(c.Value, found) || s.Config.AllowedSecret(c.Value) || overlapsFound(c.Value, found) {
+			continue
+		}
+		p := s.ML.Score(ml.Features(c, line, file))
+		if p < s.ML.Threshold {
+			continue
+		}
+		f := Finding{
+			RuleID: MLRuleID, Description: "Secret-looking value (machine-learning classifier)",
+			Severity: rules.Low, File: file, Line: lineNo,
+			Column: utf8.RuneCountInString(line[:c.Start]) + 1, Secret: c.Value,
+			Fingerprint: Fingerprint(MLRuleID, c.Value), Confidence: math.Round(p*100) / 100,
+		}
+		// Medium only for values that look machine-generated, outside docs and comments:
+		// password: "secret" in a tutorial is worth a look, not a failed build.
+		if p >= s.ML.Medium && rules.LooksRandom(c.Value) && !rules.IsPlaceholder(c.Value) && !uuid.MatchString(c.Value) && !docsFile(file) && !commentLine(line) {
+			f.Severity = rules.Medium
+		} else if !s.MLAll {
+			continue
+		}
+		if inTest {
+			f.Severity, f.InTest = rules.Low, true
+		}
+		found[c.Value] = true
+		out = append(out, f)
+	}
+	return out
+}
+
+// uuid values are mostly record IDs; they stay in --ml all, at low severity.
+var uuid = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+
+func docsFile(file string) bool {
+	switch strings.ToLower(path.Ext(file)) {
+	case ".md", ".markdown", ".rst", ".txt", ".adoc", ".html", ".htm":
+		return true
+	}
+	return false
+}
+
+func commentLine(line string) bool {
+	t := strings.TrimLeft(line, " \t")
+	return strings.HasPrefix(t, "#") || strings.HasPrefix(t, "//") || strings.HasPrefix(t, "*") || strings.HasPrefix(t, "/*") || strings.HasPrefix(t, "--") || strings.HasPrefix(t, ";")
+}
+
+// overlapsFound reports whether v lies inside a value a rule already reported.
+func overlapsFound(v string, found map[string]bool) bool {
+	for k := range found {
+		if strings.Contains(k, v) {
+			return true
+		}
+	}
+	return false
 }
 
 // dedupeOverlaps drops the generic rule where a specific rule already found the same value.

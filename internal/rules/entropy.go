@@ -2,6 +2,7 @@ package rules
 
 import (
 	"math"
+	"regexp"
 	"strings"
 )
 
@@ -146,3 +147,8 @@ func ClassChanges(s string) float64 {
 	}
 	return float64(n) / float64(steps)
 }
+
+var testPathish = regexp.MustCompile(`(^|/)(tests?|__tests__|specs?|testdata|test-data|testing|fixtures?|__fixtures__|__mocks__|mocks?|e2e)/|(_test\.go|\.(test|spec)\.[cm]?[jt]sx?|_test\.py|_spec\.rb|tests?\.(java|kt|cs))$|(^|/)test_[^/]+\.py$`)
+
+// IsTestPathish reports whether a lowercase slash-separated path looks like test code or data.
+func IsTestPathish(lowerPath string) bool { return testPathish.MatchString(lowerPath) }

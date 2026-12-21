@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="leakhound: secret scanner for code and git history. 222 rules, 3 times faster than gitleaks, no dependencies." width="100%">
+  <img src="docs/banner.svg" alt="leakhound: secret scanner for code and git history. 222 rules plus a machine-learning classifier, 2.6 times faster than gitleaks, no dependencies." width="100%">
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
   <a href="https://github.com/shizukaprotect/leakhound/releases/latest"><img alt="Download binaries" src="https://img.shields.io/badge/Download-binaries-e5534b?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxwYXRoIGQ9Ik0xMiAxNVYzIiAvPjxwYXRoIGQ9Ik0yMSAxNXY0YTIgMiAwIDAgMS0yIDJINWEyIDIgMCAwIDEtMi0ydi00IiAvPjxwYXRoIGQ9Im03IDEwIDUgNSA1LTUiIC8+PC9zdmc+"></a>
   <a href="#github-action"><img alt="Use in GitHub Actions" src="https://img.shields.io/badge/Use_in-GitHub_Actions-2088ff?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxyZWN0IHdpZHRoPSI4IiBoZWlnaHQ9IjgiIHg9IjMiIHk9IjMiIHJ4PSIyIiAvPjxwYXRoIGQ9Ik03IDExdjRhMiAyIDAgMCAwIDIgMmg0IiAvPjxyZWN0IHdpZHRoPSI4IiBoZWlnaHQ9IjgiIHg9IjEzIiB5PSIxMyIgcng9IjIiIC8+PC9zdmc+"></a>
   <a href="#pre-commit-hook"><img alt="Add a pre-commit hook" src="https://img.shields.io/badge/Add-pre--commit_hook-2da44e?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjMiIC8+PGxpbmUgeDE9IjMiIHgyPSI5IiB5MT0iMTIiIHkyPSIxMiIgLz48bGluZSB4MT0iMTUiIHgyPSIyMSIgeTE9IjEyIiB5Mj0iMTIiIC8+PC9zdmc+"></a>
-  <a href="#benchmark"><img alt="Benchmark" src="https://img.shields.io/badge/3–6×_faster-than_gitleaks_and_trufflehog-8250df?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxwYXRoIGQ9Ik0xNS45MTQgNGExLjUgMS41IDAgMCAwLTIuNDc0LTEuNTYxbC05IDlBMS41IDEuNSAwIDAgMCA1LjUgMTRoNC4wMDJhLjUuNSAwIDAgMSAuNDcxLjY2Nkw4LjA4NiAyMGExLjUgMS41IDAgMCAwIDIuNDc1IDEuNTZsOS05QTEuNSAxLjUgMCAwIDAgMTguNSAxMGgtMy45OTdhLjUuNSAwIDAgMS0uNDcyLS42Njd6IiAvPjwvc3ZnPg=="></a>
+  <a href="#benchmark"><img alt="Benchmark" src="https://img.shields.io/badge/2.6–5×_faster-than_gitleaks_and_trufflehog-8250df?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxwYXRoIGQ9Ik0xNS45MTQgNGExLjUgMS41IDAgMCAwLTIuNDc0LTEuNTYxbC05IDlBMS41IDEuNSAwIDAgMCA1LjUgMTRoNC4wMDJhLjUuNSAwIDAgMSAuNDcxLjY2Nkw4LjA4NiAyMGExLjUgMS41IDAgMCAwIDIuNDc1IDEuNTZsOS05QTEuNSAxLjUgMCAwIDAgMTguNSAxMGgtMy45OTdhLjUuNSAwIDAgMS0uNDcyLS42Njd6IiAvPjwvc3ZnPg=="></a>
 </p>
 
 <p align="center">
@@ -28,8 +28,9 @@
 ## Why leakhound
 
 - <img src="docs/icons/rules.svg" width="18" height="18" alt=""> **222 rules.** GitHub, AWS, Google, OpenAI, Anthropic, Stripe, Slack and 200+ more formats, private keys, passwords in URLs and headers, risky files.
-- <img src="docs/icons/target.svg" width="18" height="18" alt=""> **Few false alarms.** Highest precision on the independent [CredData benchmark](#independent-samsung-creddata) (0.86 vs gitleaks 0.84); checksum-verified tokens; findings in test files marked `low`.
-- <img src="docs/icons/zap.svg" width="18" height="18" alt=""> **Fast.** One pass per line picks the rules that can match: 3× faster than gitleaks and 6× faster than trufflehog.
+- <img src="docs/icons/brain.svg" width="18" height="18" alt=""> **Finds what no pattern describes.** A small built-in classifier, trained on Samsung's labeled [CredData](#independent-samsung-creddata), judges values next to names like `password` or `apiKey`. On repositories it never saw it finds 1.8× as many credentials as gitleaks at the same precision, or 2.8× in audit mode.
+- <img src="docs/icons/target.svg" width="18" height="18" alt=""> **Few false alarms.** Checksum-verified tokens, placeholder and hash filters, and findings in test files marked `low`.
+- <img src="docs/icons/zap.svg" width="18" height="18" alt=""> **Fast.** One pass per line picks the rules that can match: 2.6× faster than gitleaks and 5× faster than trufflehog, classifier included.
 - <img src="docs/icons/history.svg" width="18" height="18" alt=""> **Whole history.** Finds secrets that a later commit "deleted", with the commit, author and date that added them.
 - <img src="docs/icons/shield.svg" width="18" height="18" alt=""> **Safe by default.** Secrets are redacted in every report, nothing leaves your machine, and an untrusted repository cannot make it run code.
 - <img src="docs/icons/package.svg" width="18" height="18" alt=""> **One binary.** No dependencies. CLI, pre-commit hook and GitHub Action, on Linux, macOS and Windows.
@@ -61,9 +62,9 @@ Exit codes: `0` clean, `1` secrets found, `2` error.
 
 | System | 64-bit Intel / AMD | 64-bit ARM |
 | --- | --- | --- |
-| Linux | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.5.0/leakhound_0.5.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.5.0/leakhound_0.5.0_linux_arm64.tar.gz) |
-| macOS | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.5.0/leakhound_0.5.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.5.0/leakhound_0.5.0_darwin_arm64.tar.gz) |
-| Windows | [zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.5.0/leakhound_0.5.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.5.0/leakhound_0.5.0_windows_arm64.zip) |
+| Linux | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.6.0/leakhound_0.6.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.6.0/leakhound_0.6.0_linux_arm64.tar.gz) |
+| macOS | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.6.0/leakhound_0.6.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/leakhound/releases/download/v0.6.0/leakhound_0.6.0_darwin_arm64.tar.gz) |
+| Windows | [zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.6.0/leakhound_0.6.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/leakhound/releases/download/v0.6.0/leakhound_0.6.0_windows_arm64.zip) |
 
 **Homebrew** (macOS, Linux):
 
@@ -88,10 +89,10 @@ scoop install leakhound
 **Linux**
 
 ```sh
-0.5.0SION=0.5.0
-ARCHIVE=leakhound_${0.5.0SION}_linux_amd64       # or linux_arm64
-curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${0.5.0SION}/${ARCHIVE}.tar.gz"
-curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${0.5.0SION}/SHA256SUMS"
+VERSION=0.6.0
+ARCHIVE=leakhound_${VERSION}_linux_amd64       # or linux_arm64
+curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
+curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/SHA256SUMS"
 sha256sum --check --ignore-missing SHA256SUMS
 tar -xzf "${ARCHIVE}.tar.gz"
 sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
@@ -100,10 +101,10 @@ sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
 **macOS**
 
 ```sh
-0.5.0SION=0.5.0
-ARCHIVE=leakhound_${0.5.0SION}_darwin_arm64      # or darwin_amd64 on Intel
-curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${0.5.0SION}/${ARCHIVE}.tar.gz"
-curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${0.5.0SION}/SHA256SUMS"
+VERSION=0.6.0
+ARCHIVE=leakhound_${VERSION}_darwin_arm64      # or darwin_amd64 on Intel
+curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
+curl -sSLO "https://github.com/shizukaprotect/leakhound/releases/download/v${VERSION}/SHA256SUMS"
 shasum -a 256 --check --ignore-missing SHA256SUMS
 tar -xzf "${ARCHIVE}.tar.gz"
 sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
@@ -112,7 +113,7 @@ sudo install "${ARCHIVE}/leakhound" /usr/local/bin/
 **Windows** (PowerShell)
 
 ```powershell
-$Version = "0.5.0"
+$Version = "0.6.0"
 $Archive = "leakhound_${Version}_windows_amd64"   # or windows_arm64
 Invoke-WebRequest "https://github.com/shizukaprotect/leakhound/releases/download/v$Version/$Archive.zip" -OutFile "$Archive.zip"
 (Get-FileHash "$Archive.zip" -Algorithm SHA256).Hash   # compare with the line in SHA256SUMS
@@ -123,7 +124,7 @@ Expand-Archive "$Archive.zip" -DestinationPath .
 **Build provenance:** every release file is attested by this repository's release workflow.
 
 ```sh
-gh attestation verify leakhound_0.5.0_linux_amd64.tar.gz --repo shizukaprotect/leakhound
+gh attestation verify leakhound_0.6.0_linux_amd64.tar.gz --repo shizukaprotect/leakhound
 ```
 
 </details>
@@ -143,6 +144,7 @@ leakhound scan --no-git ~/projects                     # any folder, git or not
 leakhound history . main~50..main                      # only the last 50 commits of main
 leakhound scan --min-severity high --format json       # machine-readable, high only
 leakhound history --format sarif --output leaks.sarif  # for GitHub code scanning
+leakhound scan --ml all                                # audit: also likely passwords, as low
 ```
 
 <details>
@@ -161,6 +163,7 @@ leakhound history --format sarif --output leaks.sarif  # for GitHub code scannin
 | `--no-git` | `scan` only: walk the directory instead of asking git which files to scan |
 | `--no-color` | Plain text output (also when `NO_COLOR` is set) |
 | `--keep-test-severity` | Do not lower findings in test files to `low` |
+| `--ml` | Classifier: `confident` (default; machine-generated-looking values, `medium`), `all` (also likely passwords, `low`; for audits) or `off` |
 
 </details>
 
@@ -204,7 +207,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/shizukaprotect/leakhound
-    rev: v0.5.0
+    rev: v0.6.0
     hooks:
       - id: leakhound
 ```
@@ -261,7 +264,7 @@ page, and, with the SARIF upload, as alerts in the **Security** tab.
 Output: `findings`, the number of findings.
 
 At a release tag the action downloads that release's binary and checks it against
-`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.5.0` stays on
+`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.6.0` stays on
 one version, and a commit SHA (the strongest pin) builds from source with `actions/setup-go`.
 
 </details>
@@ -303,7 +306,7 @@ typo cannot silently switch a setting off.
 
 | Field | Meaning |
 | --- | --- |
-| `disable` | Rule IDs to switch off (see `leakhound rules`) |
+| `disable` | Rule IDs to switch off (see `leakhound rules`); `ml-secret` switches the classifier off |
 | `allow.paths` | Files to skip, as gitignore-style globs |
 | `allow.regexes` | Drop a finding when the secret matches one of these |
 | `rules` | Your own rules: `regex` is required, `group` picks the capture group holding the secret, lowercase `keywords` make it fast, `"entropy": true` also requires a random-looking value |
@@ -341,6 +344,7 @@ leakhound history --baseline .leakhound-baseline.json
 | <img src="docs/icons/wrench.svg" width="18" height="18" alt=""> **Developer tools** | Grafana, Sentry, New Relic, Dynatrace, Postman, Linear, Notion, Airtable, Figma, Typeform, Sourcegraph, Buildkite, CircleCI, PostHog, HubSpot |
 | <img src="docs/icons/tag.svg" width="18" height="18" alt=""> **Keyword context** | 75 services whose keys have no prefix, matched next to the service's name: Asana, Algolia, Datadog, Dropbox, Twitch, Twitter, Zendesk, Plaid and more |
 | <img src="docs/icons/key.svg" width="18" height="18" alt=""> **Keys and credentials** | PEM, PuTTY and WireGuard private keys, JWTs, passwords in URLs, `Authorization` headers, `curl -u`, Docker and npm config credentials, high-entropy `secret = "..."` values |
+| <img src="docs/icons/brain.svg" width="18" height="18" alt=""> **Classifier** | Any value assigned to a secret-looking name (`password`, `x-auth-token`, `<add key="DbPassword" value="…">`, `--token …`) that 300 small decision trees judge to be a real credential; reported as `ml-secret` with its probability |
 | <img src="docs/icons/file.svg" width="18" height="18" alt=""> **Files** | `.env`, `id_rsa`, `*.pem`, `*.p12`, keystores, `.netrc`, `.git-credentials`, `terraform.tfstate` |
 
 <details>
@@ -369,35 +373,38 @@ leakhound history --baseline .leakhound-baseline.json
 
 [CredData](https://github.com/Samsung/CredData) is a public benchmark of 15,758 credentials
 in 11,030 files from 337 open-source repositories, each line labeled by hand as a real
-credential or not. Scored per labeled credential: a tool finds it if it reports any line of it.
+credential or not. leakhound's classifier was trained on 60% of those repositories and its
+threshold chosen on 10%; the table covers only the other **106 repositories (4,379
+credentials) that no part of leakhound was trained on**. A tool finds a credential if it
+reports any line of it.
 
-| | leakhound | gitleaks | trufflehog |
-| --- | :---: | :---: | :---: |
-| **F1** | **0.588** | 0.585 | 0.083 |
-| Precision (findings that are real) | **0.862** | 0.840 | 0.666 |
-| Recall (real credentials found) | 0.446 | **0.449** | 0.044 |
-| False alarms | **1,122** | 1,350 | 349 |
-| Scan time (1 GB) | **9.7 s** | 52.1 s | 65.9 s |
+| Held-out repositories | leakhound | leakhound `--ml all` | gitleaks | trufflehog |
+| --- | :---: | :---: | :---: | :---: |
+| **F1** | 0.524 | **0.645** | 0.339 | 0.130 |
+| Precision (findings that are real) | 0.841 | 0.702 | **0.844** | 0.718 |
+| Recall (real credentials found) | 0.381 | **0.596** | 0.212 | 0.071 |
+| Recall without CredData's UUID category | 0.482 | **0.755** | 0.268 | 0.091 |
+| Scan time, whole dataset (1 GB) | 16 s | 15 s | 52 s | 66 s |
 
-leakhound and gitleaks find about the same share of credentials; leakhound raises fewer false
-alarms and is 5× faster. trufflehog ran without verification, because verification calls
-each provider's API; it targets known provider formats rather than passwords and generic keys,
-which make up most of CredData.
+By default leakhound matches gitleaks' precision and finds 1.8× as many credentials; rules
+alone find 0.245, so the classifier adds 56%. `--ml all` also reports likely passwords as
+`low` and finds 2.8× as many, at a precision of 0.70. CredData's UUID category is mostly
+plain record IDs (`"id": "…"`), which nothing should report, so the recall without it is
+the more useful number. trufflehog ran without verification, which calls each provider's
+API; it targets known provider formats rather than passwords and generic keys.
 
 <details>
-<summary><b>How this was measured, and what changed after the first run</b></summary>
+<summary><b>How this was measured</b></summary>
 
-- Versions: leakhound 0.5.0, gitleaks 8.30.1, trufflehog 3.100.2, default settings, one 2-core
-  machine. CredData's labels: `T` lines are credentials, `F` lines are not, `X` (ambiguous)
-  count for nobody. A finding on an unlabeled line counts as a false alarm.
-- The first run gave leakhound a recall of 0.08. It exposed three bugs, fixed in 0.5.0:
-  every PEM private key had the same fingerprint, so several keys in one file or in history
-  collapsed into one finding; `leakhound scan <one file>` failed; and repeated secrets did not
-  list every line. It also showed that the generic rule ignored unquoted values (`.env`,
-  `.ini`, YAML) and the bare name `key`, and that the Twitter rule matched runs of `A` in
-  base64 data. Those were fixed too, with new filters for identifiers. The numbers above come
-  from the second run, so leakhound was tuned against this dataset once; gitleaks and
-  trufflehog were not.
+- Versions: leakhound 0.6.0, gitleaks 8.30.1, trufflehog 3.100.2, default settings, one
+  2-core machine. CredData's labels: `T` lines are credentials, `F` lines are not, `X`
+  (ambiguous) count for nobody. A finding on an unlabeled line counts as a false alarm.
+- Split: SHA-256 of the repository ID mod 10; 0–5 train, 6 validation, 7–9 test. No
+  repository is in two parts. The test repositories were scored once per model; earlier
+  rule changes (0.5.0) were made after a run on the whole dataset, so the rules-only number
+  is not fully independent, but the classifier's is.
+- Reproduce: [`ml/README.md`](ml/README.md) has the commands. Training reads only feature
+  vectors (lengths, character mix, entropy, the name's words, file type), never the values.
 
 </details>
 
@@ -405,16 +412,16 @@ which make up most of CredData.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/benchmark-dark.svg">
-  <img src="docs/benchmark-light.svg" alt="Scan time in seconds on seven codebases: leakhound 8.0 s, gitleaks 25.3 s, trufflehog 53.5 s in total" width="100%">
+  <img src="docs/benchmark-light.svg" alt="Scan time in seconds on seven codebases: leakhound 8.2 s, gitleaks 21.4 s, trufflehog 43.9 s in total" width="100%">
 </picture>
 
 | | leakhound | gitleaks | trufflehog |
 | --- | :---: | :---: | :---: |
-| Total scan time, 45,319 files | **8.0 s** | 25.3 s | 53.5 s |
-| Findings on code with no real secrets | 160 | 207 | **75** |
-| …of which outside test files | **40** | n/a | n/a |
+| Total scan time, 45,319 files | **8.2 s** | 21.4 s | 43.9 s |
+| Findings on code with no real secrets | 236 | 207 | **75** |
+| …of which outside test files | **46** | n/a | n/a |
 | Planted secrets found (of 36) | **36** | 34 | 23 |
-| Rules or detectors | 222 | ~220 | **~900** |
+| Rules or detectors | 222 + classifier | ~220 | **~900** |
 | Checks if a key is live (network) | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> |
 | Redaction by default | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
 | File-name rules (`.env`, `id_rsa`) | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
@@ -432,31 +439,32 @@ secret once per file, for every tool.
 
 | Codebase | Files | leakhound | gitleaks | trufflehog |
 | --- | ---: | ---: | ---: | ---: |
-| Go 1.24 stdlib | 10,703 | 1.65 s | 5.05 s | 14.46 s |
-| django | 7,109 | 0.82 s | 4.40 s | 7.41 s |
-| react | 7,353 | 0.96 s | 3.55 s | 7.35 s |
-| terraform | 5,677 | 0.69 s | 3.05 s | 5.32 s |
-| express | 216 | 0.04 s | 0.84 s | 3.42 s |
-| fastapi *(held out)* | 3,305 | 1.74 s | 2.51 s | 5.07 s |
-| ansible *(held out)* | 5,885 | 0.55 s | 2.63 s | 4.78 s |
-| rails *(held out)* | 5,071 | 1.55 s | 3.25 s | 5.70 s |
+| Go 1.24 stdlib | 10,703 | 2.33 s | 5.85 s | 13.70 s |
+| django | 7,109 | 0.95 s | 3.60 s | 5.77 s |
+| react | 7,353 | 0.95 s | 2.72 s | 5.33 s |
+| terraform | 5,677 | 0.67 s | 2.32 s | 4.08 s |
+| express | 216 | 0.05 s | 0.63 s | 2.59 s |
+| fastapi *(held out)* | 3,305 | 1.28 s | 1.61 s | 4.18 s |
+| ansible *(held out)* | 5,885 | 0.56 s | 2.02 s | 3.68 s |
+| rails *(held out)* | 5,071 | 1.37 s | 2.67 s | 4.59 s |
 
 **Findings**
 
 | Codebase | leakhound | gitleaks | trufflehog |
 | --- | ---: | ---: | ---: |
-| Go 1.24 stdlib | 72 | 81 | 20 |
-| django | 2 | 8 | 13 |
+| Go 1.24 stdlib | 76 | 81 | 20 |
+| django | 10 | 8 | 13 |
 | react | 3 | 3 | 3 |
-| terraform | 17 | 65 | 10 |
+| terraform | 50 | 65 | 10 |
 | express | 0 | 0 | 0 |
 | fastapi *(held out)* | 23 | 21 | 2 |
-| ansible *(held out)* | 12 | 10 | 19 |
-| rails *(held out)* | 31 | 19 | 8 |
+| ansible *(held out)* | 28 | 10 | 19 |
+| rails *(held out)* | 46 | 19 | 8 |
 
 - These repositories contain no real secrets, so nearly every finding from any tool is test
-  data or a false alarm. leakhound reports 120 of its 160 as `low` because they are in test
-  files; `--min-severity medium` leaves 40.
+  data or a false alarm. leakhound reports 190 of its 236 as `low` because they are in test
+  files; `--min-severity medium` leaves 46. Of the 76 the classifier added, 70 are in test
+  files; the other 6 are terraform's plugin handshake constants (`MagicCookieValue`).
 - The 36 planted secrets cover formats all three tools support; leakhound's author wrote that
   test set. trufflehog's detectors check structure (a private key must parse), which its
   random values do not satisfy, so its 23 understates it.
@@ -484,8 +492,14 @@ each finding checked against the provider's API. Running two of them is cheap.
 - **Rules as data:** each token format is declared once (prefix, alphabet, length, or the
   provider's name for keys without a prefix); its regex and its test sample are generated
   from that declaration.
+- **Classifier:** a line containing a name word (`pass`, `secret`, `token`, `key`, `auth`, …)
+  is parsed by hand, without regular expressions, into name–value candidates. 59 features of
+  each go through 300 gradient-boosted trees of depth 4 (scikit-learn, exported to a 200 KB
+  JSON file embedded in the binary, scored in plain Go). A model trained on other features
+  refuses to load. Values a rule already reported are skipped.
 - **Testing:** fake secrets are built at run time, so the repository never contains a
-  real-looking one. Fuzz tests for the diff parser, line scanner and glob compiler run in CI.
+  real-looking one. Fuzz tests for the diff parser, line scanner, glob compiler and candidate
+  parser run in CI.
 
 leakhound is a safety net, not a guarantee: a secret in an unknown format, split across lines
 or encoded can get through.

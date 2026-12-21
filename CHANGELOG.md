@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.6.0] — 2026-12-21
+
+### Added
+- A machine-learning classifier for secrets that no rule describes: passwords, keys and
+  tokens in any format, assigned to a secret-looking name (`DB_PASSWORD=…`, `apiKey: …`,
+  `<add key="DbPassword" value="…">`, `--token …`, `setSecret("…")`). 300 gradient-boosted
+  trees, trained on 60% of the repositories in Samsung's CredData, embedded in the binary
+  (200 KB) and scored in plain Go. Findings are `ml-secret`, with a `confidence`.
+- `--ml confident|all|off`. The default reports only values that look machine-generated, as
+  `medium`. `all` also reports likely passwords as `low`, for audits.
+- On the 106 CredData repositories the classifier never saw: recall 0.245 with rules alone,
+  0.381 by default at precision 0.841 (gitleaks: 0.212 at 0.844), 0.596 with `--ml all` at
+  0.702.
+- `ml/train.py`, `ml/evaluate.py` and `ml/README.md` rebuild and check the model.
+- A fuzz test for the candidate parser.
+
+### Changed
+- CI's self-scan reports `medium` and up; test files hold fake secrets on purpose.
+
+### Fixed
+- The README's manual install commands had `VERSION` mangled into `0.5.0SION`.
+
 ## [0.5.0] — 2026-12-21
 
 ### Fixed

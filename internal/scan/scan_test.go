@@ -278,3 +278,39 @@ func TestPrivateKeysGetTheirOwnFingerprints(t *testing.T) {
 		t.Fatalf("one key twice: %+v", fs)
 	}
 }
+
+func TestClassifierFindsWhatNoRuleDescribes(t *testing.T) {
+	s, err := scan.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := td.Rand(7, 32, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")
+	line := `SESSION_SIG = "` + value + `"`
+	var got []scan.Finding
+	for _, f := range s.ScanLine("app/settings.py", 1, line) {
+		if f.RuleID == scan.MLRuleID {
+			got = append(got, f)
+		}
+	}
+	if len(got) != 1 || got[0].Severity != "medium" || got[0].Secret != value || got[0].Confidence < s.ML.Medium {
+		t.Fatalf("classifier findings: %+v", got)
+	}
+
+	// Tutorial passwords are not machine-generated: never medium, and only reported with MLAll.
+	doc := `user = User(name="john", password="` + td.J("sec", "ret") + `")`
+	for _, f := range s.ScanLine("docs/tutorial.md", 1, doc) {
+		t.Errorf("default mode reported %+v", f)
+	}
+	s.MLAll = true
+	for _, f := range s.ScanLine("docs/tutorial.md", 1, doc) {
+		if f.Severity != "low" {
+			t.Errorf("tutorial password reported as %s", f.Severity)
+		}
+	}
+
+	// `disable: [ml-secret]` turns the classifier off.
+	s2, _ := scan.New(&config.Config{Disable: []string{scan.MLRuleID}})
+	if s2.ML != nil || len(s2.ScanLine("app/settings.py", 1, line)) != 0 {
+		t.Error("disabled classifier still ran")
+	}
+}
