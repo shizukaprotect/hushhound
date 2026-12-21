@@ -1,18 +1,18 @@
 {
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Fast secret scanner for code and git history",
   "homepage": "https://github.com/shizukaprotect/hushhound",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/shizukaprotect/hushhound/releases/download/v0.7.0/hushhound_0.7.0_windows_amd64.zip",
-      "hash": "187a45a106d88b39bd34d668e709303992f6762ed0182957c29219709efa8159",
-      "extract_dir": "hushhound_0.7.0_windows_amd64"
+      "url": "https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_windows_amd64.zip",
+      "hash": "4f42b19af090f2697e67d83b31dca5b93925a780f90db3033a5689273375d0ae",
+      "extract_dir": "hushhound_0.8.0_windows_amd64"
     },
     "arm64": {
-      "url": "https://github.com/shizukaprotect/hushhound/releases/download/v0.7.0/hushhound_0.7.0_windows_arm64.zip",
-      "hash": "a26730807fae31337d78c033cf9932f145438c3adf352244996199755b0c6927",
-      "extract_dir": "hushhound_0.7.0_windows_arm64"
+      "url": "https://github.com/shizukaprotect/hushhound/releases/download/v0.8.0/hushhound_0.8.0_windows_arm64.zip",
+      "hash": "78578eeeab0a786360524155f260ceaf73139549b3d8b50b3096a8f5a5426287",
+      "extract_dir": "hushhound_0.8.0_windows_arm64"
     }
   },
   "bin": "hushhound.exe",
