@@ -79,3 +79,23 @@ jobs:
           sarif_file: leakhound.sarif
           category: leakhound
         continue-on-error: true
+
+  # the published action, exactly as users run it: release binary download + checksum
+  published-action:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: lh
+        uses: shizukaprotect/leakhound@v0
+        with:
+          sarif-file: ""
+      - name: Clean repository has no findings
+        shell: bash
+        env:
+          N: ${{ steps.lh.outputs.findings }}
+        run: test "$N" = 0
