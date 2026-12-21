@@ -108,7 +108,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, "hushhound", getVersion())
 		return exitClean
 	case "rules":
-		return listRules(stdout)
+		return listRules(rest, stdout, stderr)
 	case "install-hook":
 		return installHook(rest, stdout, stderr)
 	case "ml-features":
@@ -304,12 +304,47 @@ func isTerminal(w io.Writer) bool {
 	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
-func listRules(w io.Writer) int {
+func listRules(args []string, w, stderr io.Writer) int {
+	fs := flag.NewFlagSet("rules", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	format := fs.String("format", "text", "text or json")
+	if err := fs.Parse(args); err != nil {
+		return exitError
+	}
+	type ruleInfo struct {
+		ID          string         `json:"id"`
+		Description string         `json:"description"`
+		Severity    rules.Severity `json:"severity"`
+		Kind        string         `json:"kind"`               // content, file-name or classifier
+		Checksum    bool           `json:"checksum,omitempty"` // a built-in checksum proves the format
+		Verifiable  bool           `json:"verifiable,omitempty"`
+	}
+	var all []ruleInfo
 	for _, r := range rules.Builtin() {
-		fmt.Fprintf(w, "%-26s %-7s %s\n", r.ID, r.Severity, r.Description)
+		all = append(all, ruleInfo{r.ID, r.Description, r.Severity, "content", r.Verified, verify.Supported(r.ID)})
 	}
 	for _, r := range rules.BuiltinPaths() {
-		fmt.Fprintf(w, "%-26s %-7s %s (file name)\n", r.ID, r.Severity, r.Description)
+		all = append(all, ruleInfo{r.ID, r.Description, r.Severity, "file-name", false, false})
+	}
+	all = append(all, ruleInfo{scan.MLRuleID, "Secret-looking value (machine-learning classifier)", rules.Medium, "classifier", false, false})
+	switch *format {
+	case "json":
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		if err := enc.Encode(all); err != nil {
+			return exitError
+		}
+	case "text":
+		for _, r := range all {
+			note := ""
+			if r.Kind != "content" {
+				note = " (" + r.Kind + ")"
+			}
+			fmt.Fprintf(w, "%-26s %-7s %s%s\n", r.ID, r.Severity, r.Description, note)
+		}
+	default:
+		fmt.Fprintf(stderr, "hushhound rules: unknown format %q\n", *format)
+		return exitError
 	}
 	return exitClean
 }

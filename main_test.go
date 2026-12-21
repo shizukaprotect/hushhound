@@ -188,3 +188,28 @@ func TestLegacyNamesStillWork(t *testing.T) {
 		t.Fatalf("exit %d: %s %s", code, out.String(), errb.String())
 	}
 }
+
+func TestRulesJSON(t *testing.T) {
+	var out, errb bytes.Buffer
+	if code := run([]string{"rules", "--format", "json"}, &out, &errb); code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	var rs []struct {
+		ID, Severity, Kind string
+		Verifiable         bool
+	}
+	if err := json.Unmarshal(out.Bytes(), &rs); err != nil {
+		t.Fatal(err)
+	}
+	kinds := map[string]int{}
+	verifiable := 0
+	for _, r := range rs {
+		kinds[r.Kind]++
+		if r.Verifiable {
+			verifiable++
+		}
+	}
+	if kinds["content"] < 200 || kinds["file-name"] == 0 || kinds["classifier"] != 1 || verifiable < 20 {
+		t.Fatalf("kinds %v, %d verifiable", kinds, verifiable)
+	}
+}

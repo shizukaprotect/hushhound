@@ -4,7 +4,8 @@
 
 <p align="center">
   <b>Find API keys, tokens, private keys and <code>.env</code> files before they leak:</b><br>
-  in your files, in every commit of your git history, and in the commit you are about to make.
+  in your files, in every commit of your git history, and in the commit you are about to make.<br>
+  <a href="https://shizukaprotect.github.io/hushhound/"><b>shizukaprotect.github.io/hushhound</b></a>
 </p>
 
 <p align="center">
@@ -143,7 +144,7 @@ gh attestation verify hushhound_0.8.0_linux_amd64.tar.gz --repo shizukaprotect/h
 | `hushhound history [path] [revisions]` | Lines added by every commit, or only the given revisions |
 | `hushhound staged [path]` | What `git commit` is about to record (the pre-commit hook runs this) |
 | `hushhound install-hook [path]` | Installs a git pre-commit hook |
-| `hushhound rules` | Lists every rule with its severity |
+| `hushhound rules` | Lists every rule with its severity (`--format json` for scripts; [searchable list](https://shizukaprotect.github.io/hushhound/rules.html)) |
 
 ```sh
 hushhound scan --no-git ~/projects                     # any folder, git or not

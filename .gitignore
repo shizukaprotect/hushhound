@@ -2,3 +2,5 @@
 /hushhound.exe
 *.sarif
 /dist/
+/_site/
+/rules.json

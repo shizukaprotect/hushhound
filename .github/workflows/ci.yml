@@ -29,6 +29,11 @@ jobs:
         run: |
           bad=$(gofmt -l .)
           if [ -n "$bad" ]; then echo "$bad" | sed 's/^/::error title=gofmt::not formatted /'; exit 1; fi
+      - name: Site builds from README.md
+        if: runner.os == 'Linux'
+        run: |
+          go run . rules --format json > "$RUNNER_TEMP/rules.json"
+          python3 scripts/build-site.py --rules "$RUNNER_TEMP/rules.json" --out "$RUNNER_TEMP/site"
       - name: Test (race detector on Linux)
         shell: bash
         run: |

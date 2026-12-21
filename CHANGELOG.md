@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- Project site at https://shizukaprotect.github.io/hushhound/: landing page, documentation,
+  a searchable list of every rule and the benchmark. It is built from README.md and
+  `hushhound rules --format json` on every change (`scripts/build-site.py`, standard library
+  only), so it cannot drift from the README.
+- `hushhound rules --format json`: id, description, severity, kind, and whether a checksum
+  proves the format or `--verify` can check it.
+
 ## [0.8.0] — 2026-12-21
 
 ### Changed
