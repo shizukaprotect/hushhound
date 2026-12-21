@@ -1,0 +1,8 @@
+- id: leakhound
+  name: leakhound
+  description: Block commits that add API keys, tokens, private keys or .env files.
+  entry: leakhound staged
+  language: golang
+  pass_filenames: false
+  always_run: true
+  stages: [pre-commit]

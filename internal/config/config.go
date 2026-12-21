@@ -1,0 +1,189 @@
+// Package config reads .leakhound.json: rules to turn off, paths and values to allow, and
+// custom rules.
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"regexp"
+	"strings"
+
+	"github.com/shizukaprotect/leakhound/internal/rules"
+)
+
+// FileName is the config file leakhound looks for in the scanned directory.
+const FileName = ".leakhound.json"
+
+// CustomRule is a rule written in the config file.
+type CustomRule struct {
+	ID          string   `json:"id"`
+	Description string   `json:"description"`
+	Severity    string   `json:"severity"`
+	Regex       string   `json:"regex"`
+	Keywords    []string `json:"keywords"`
+	Group       int      `json:"group"`
+	Entropy     bool     `json:"entropy"`
+}
+
+// Config is the parsed .leakhound.json.
+type Config struct {
+	// Disable lists rule IDs to turn off.
+	Disable []string `json:"disable"`
+	Allow   struct {
+		// Paths are globs ("docs/**", "**/*_test.go") whose files are not scanned.
+		Paths []string `json:"paths"`
+		// Regexes: a finding whose secret matches one of these is dropped.
+		Regexes []string `json:"regexes"`
+	} `json:"allow"`
+	Custom      []CustomRule `json:"rules"`
+	MaxFileSize int64        `json:"max_file_size"`
+
+	allowPaths []*regexp.Regexp
+	allowRes   []*regexp.Regexp
+}
+
+// Load reads the file at path. A missing file gives an empty config and no error.
+func Load(path string) (*Config, error) {
+	c := &Config{}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return c, c.compile()
+	}
+	if err != nil {
+		return nil, err
+	}
+	dec := json.NewDecoder(strings.NewReader(string(data)))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(c); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return c, c.compile()
+}
+
+func (c *Config) compile() error {
+	for _, g := range c.Allow.Paths {
+		c.allowPaths = append(c.allowPaths, Glob(g))
+	}
+	for _, r := range c.Allow.Regexes {
+		re, err := regexp.Compile(r)
+		if err != nil {
+			return fmt.Errorf("allow.regexes: %w", err)
+		}
+		c.allowRes = append(c.allowRes, re)
+	}
+	return nil
+}
+
+// AllowedPath reports whether a slash-separated path is excluded by allow.paths.
+func (c *Config) AllowedPath(p string) bool {
+	for _, re := range c.allowPaths {
+		if re.MatchString(p) {
+			return true
+		}
+	}
+	return false
+}
+
+// AllowedSecret reports whether a secret matches allow.regexes.
+func (c *Config) AllowedSecret(s string) bool {
+	for _, re := range c.allowRes {
+		if re.MatchString(s) {
+			return true
+		}
+	}
+	return false
+}
+
+// Rules returns the built-in rules minus the disabled ones, plus the custom rules.
+func (c *Config) Rules() ([]*rules.Rule, []*rules.PathRule, error) {
+	off := map[string]bool{}
+	for _, id := range c.Disable {
+		off[id] = true
+	}
+	var content []*rules.Rule
+	for _, r := range rules.Builtin() {
+		if !off[r.ID] {
+			content = append(content, r)
+		}
+	}
+	for _, cr := range c.Custom {
+		if cr.ID == "" || cr.Regex == "" {
+			return nil, nil, errors.New("custom rules need an id and a regex")
+		}
+		re, err := regexp.Compile(cr.Regex)
+		if err != nil {
+			return nil, nil, fmt.Errorf("rule %s: %w", cr.ID, err)
+		}
+		if cr.Group < 0 || cr.Group > re.NumSubexp() {
+			return nil, nil, fmt.Errorf("rule %s: group %d does not exist", cr.ID, cr.Group)
+		}
+		sev := rules.Severity(strings.ToLower(cr.Severity))
+		if sev != rules.High && sev != rules.Low {
+			sev = rules.Medium
+		}
+		kw := make([]string, len(cr.Keywords))
+		for i, k := range cr.Keywords {
+			kw[i] = strings.ToLower(k)
+		}
+		desc := cr.Description
+		if desc == "" {
+			desc = cr.ID
+		}
+		if !off[cr.ID] {
+			content = append(content, &rules.Rule{ID: cr.ID, Description: desc, Severity: sev, Keywords: kw, Regex: re, Group: cr.Group, Entropy: cr.Entropy})
+		}
+	}
+	var paths []*rules.PathRule
+	for _, r := range rules.BuiltinPaths() {
+		if !off[r.ID] {
+			paths = append(paths, r)
+		}
+	}
+	return content, paths, nil
+}
+
+// Glob turns a gitignore-style glob into a regexp over slash-separated paths:
+// "*" matches within one segment, "**" across segments, "?" one character. A pattern
+// without "/" matches the base name anywhere ("*.min.js").
+func Glob(g string) *regexp.Regexp {
+	g = strings.TrimPrefix(g, "./")
+	anywhere := !strings.Contains(strings.TrimSuffix(g, "/"), "/")
+	dir := strings.HasSuffix(g, "/")
+	g = strings.TrimSuffix(g, "/")
+	var b strings.Builder
+	b.WriteString("^")
+	if anywhere || strings.HasPrefix(g, "**/") {
+		b.WriteString("(?:.*/)?")
+		g = strings.TrimPrefix(g, "**/")
+	}
+	for i := 0; i < len(g); i++ {
+		switch c := g[i]; c {
+		case '*':
+			if i+1 < len(g) && g[i+1] == '*' {
+				i++
+				if i+1 < len(g) && g[i+1] == '/' {
+					i++
+					b.WriteString("(?:.*/)?")
+				} else {
+					b.WriteString(".*")
+				}
+			} else {
+				b.WriteString("[^/]*")
+			}
+		case '?':
+			b.WriteString("[^/]")
+		default:
+			b.WriteString(regexp.QuoteMeta(string(c)))
+		}
+	}
+	if dir {
+		b.WriteString("/.*")
+	} else {
+		b.WriteString("(?:/.*)?") // a directory pattern also covers what is inside it
+	}
+	b.WriteString("$")
+	return regexp.MustCompile(b.String())
+}

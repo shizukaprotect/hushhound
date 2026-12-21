@@ -1,0 +1,308 @@
+// Command leakhound finds secrets (API keys, tokens, private keys, .env files) in a directory,
+// in a git repository's history, or in the changes about to be committed.
+package main
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime/debug"
+	"strings"
+
+	"github.com/shizukaprotect/leakhound/internal/config"
+	"github.com/shizukaprotect/leakhound/internal/report"
+	"github.com/shizukaprotect/leakhound/internal/rules"
+	"github.com/shizukaprotect/leakhound/internal/scan"
+)
+
+// version is set at build time (-ldflags "-X main.version=v1.0.0"); `go install` builds read
+// it from the module instead.
+var version = ""
+
+func getVersion() string {
+	if version != "" {
+		return version
+	}
+	if bi, ok := debug.ReadBuildInfo(); ok && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
+		return bi.Main.Version
+	}
+	return "dev"
+}
+
+const usage = `leakhound finds secrets before they leak.
+
+Usage:
+  leakhound scan    [flags] [path]          scan files in a directory (default: .)
+  leakhound history [flags] [repo] [rev...] scan every commit in a git repository's history
+  leakhound staged  [flags] [repo]          scan staged changes (what the pre-commit hook runs)
+  leakhound install-hook [repo]             install a git pre-commit hook that runs "staged"
+  leakhound rules                           list the built-in rules
+  leakhound version
+
+Flags (scan, history, staged):
+`
+
+// Exit codes.
+const (
+	exitClean    = 0
+	exitFindings = 1
+	exitError    = 2
+)
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+type options struct {
+	format, output, configPath, baseline, writeBaseline, minSeverity string
+	noRedact, exitZero, noGit, noColor                               bool
+}
+
+func flags(name string, stderr io.Writer) (*flag.FlagSet, *options) {
+	o := &options{}
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.StringVar(&o.format, "format", "text", "output format: text, json, sarif or github (Actions annotations)")
+	fs.StringVar(&o.output, "output", "", "write the report to this file instead of stdout")
+	fs.StringVar(&o.configPath, "config", "", "config file (default: <path>/"+config.FileName+")")
+	fs.StringVar(&o.baseline, "baseline", "", "ignore findings listed in this baseline file")
+	fs.StringVar(&o.writeBaseline, "write-baseline", "", "write all current findings to this baseline file and exit 0")
+	fs.StringVar(&o.minSeverity, "min-severity", "low", "report only findings at or above: low, medium or high")
+	fs.BoolVar(&o.noRedact, "no-redact", false, "print secrets in full (never use this in CI logs)")
+	fs.BoolVar(&o.exitZero, "exit-zero", false, "exit 0 even when secrets are found")
+	fs.BoolVar(&o.noColor, "no-color", false, "plain text output (also when NO_COLOR is set)")
+	if name == "scan" {
+		fs.BoolVar(&o.noGit, "no-git", false, "walk the directory instead of asking git which files are tracked")
+	}
+	fs.Usage = func() {
+		fmt.Fprint(stderr, usage)
+		fs.PrintDefaults()
+	}
+	return fs, o
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, usage)
+		f, _ := flags("scan", stderr)
+		f.PrintDefaults()
+		return exitError
+	}
+	cmd, rest := args[0], args[1:]
+	switch cmd {
+	case "version", "--version", "-v":
+		fmt.Fprintln(stdout, "leakhound", getVersion())
+		return exitClean
+	case "rules":
+		return listRules(stdout)
+	case "install-hook":
+		return installHook(rest, stdout, stderr)
+	case "scan", "history", "staged":
+	case "help", "-h", "--help":
+		fmt.Fprint(stdout, usage)
+		f, _ := flags("scan", stdout)
+		f.SetOutput(stdout)
+		f.PrintDefaults()
+		return exitClean
+	default:
+		fmt.Fprintf(stderr, "leakhound: unknown command %q (try \"leakhound help\")\n", cmd)
+		return exitError
+	}
+
+	fs, o := flags(cmd, stderr)
+	if err := fs.Parse(rest); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return exitClean
+		}
+		return exitError
+	}
+	target := "."
+	var revs []string
+	if fs.NArg() > 0 {
+		target = fs.Arg(0)
+		revs = fs.Args()[1:]
+	}
+	if cmd != "history" && len(revs) > 0 {
+		fmt.Fprintf(stderr, "leakhound %s: takes one path, got %d\n", cmd, fs.NArg())
+		return exitError
+	}
+	if o.format != "text" && o.format != "json" && o.format != "sarif" && o.format != "github" {
+		fmt.Fprintf(stderr, "leakhound: unknown format %q\n", o.format)
+		return exitError
+	}
+	minRank, ok := map[string]int{"low": 0, "medium": 1, "high": 2}[o.minSeverity]
+	if !ok {
+		fmt.Fprintf(stderr, "leakhound: unknown severity %q\n", o.minSeverity)
+		return exitError
+	}
+
+	cfgPath := o.configPath
+	if cfgPath == "" {
+		cfgPath = filepath.Join(target, config.FileName)
+	}
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		fmt.Fprintln(stderr, "leakhound:", err)
+		return exitError
+	}
+	sc, err := scan.New(cfg)
+	if err != nil {
+		fmt.Fprintln(stderr, "leakhound:", err)
+		return exitError
+	}
+
+	var findings []scan.Finding
+	switch cmd {
+	case "scan":
+		if info, err := os.Stat(target); err != nil {
+			fmt.Fprintln(stderr, "leakhound:", err)
+			return exitError
+		} else if !info.IsDir() {
+			findings, err = sc.ScanFile(target, filepath.ToSlash(target))
+			if err != nil {
+				fmt.Fprintln(stderr, "leakhound:", err)
+				return exitError
+			}
+			break
+		}
+		var errs []error
+		findings, errs = sc.ScanDir(target, !o.noGit)
+		for _, e := range errs {
+			fmt.Fprintln(stderr, "leakhound: warning:", e)
+		}
+	case "history":
+		if !scan.IsGitRepo(target) {
+			fmt.Fprintf(stderr, "leakhound: %s is not a git repository\n", target)
+			return exitError
+		}
+		findings, err = sc.ScanHistory(target, revs)
+	case "staged":
+		findings, err = sc.ScanStaged(target)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "leakhound:", err)
+		return exitError
+	}
+
+	rank := map[rules.Severity]int{rules.Low: 0, rules.Medium: 1, rules.High: 2}
+	kept := findings[:0]
+	for _, f := range findings {
+		if rank[f.Severity] >= minRank {
+			kept = append(kept, f)
+		}
+	}
+	findings = kept
+
+	if o.writeBaseline != "" {
+		if err := scan.WriteBaseline(o.writeBaseline, findings); err != nil {
+			fmt.Fprintln(stderr, "leakhound:", err)
+			return exitError
+		}
+		fmt.Fprintf(stderr, "leakhound: wrote %d fingerprint(s) to %s\n", len(findings), o.writeBaseline)
+		return exitClean
+	}
+	if o.baseline != "" {
+		known, err := scan.LoadBaseline(o.baseline)
+		if err != nil {
+			fmt.Fprintln(stderr, "leakhound:", err)
+			return exitError
+		}
+		findings = scan.Filter(findings, known)
+	}
+	if !o.noRedact {
+		for i := range findings {
+			findings[i].Secret = scan.Redact(findings[i].Secret)
+		}
+	}
+
+	out := stdout
+	if o.output != "" {
+		f, err := os.Create(o.output)
+		if err != nil {
+			fmt.Fprintln(stderr, "leakhound:", err)
+			return exitError
+		}
+		defer f.Close()
+		out = f
+	}
+	color := !o.noColor && o.output == "" && os.Getenv("NO_COLOR") == "" && isTerminal(stdout)
+	ropts := report.Options{Color: color, Version: getVersion()}
+	switch o.format {
+	case "json":
+		err = report.JSON(out, findings)
+	case "sarif":
+		err = report.SARIF(out, findings, ropts)
+	case "github":
+		err = report.GitHub(out, findings)
+	default:
+		err = report.Text(out, findings, ropts)
+	}
+	if err != nil {
+		fmt.Fprintln(stderr, "leakhound:", err)
+		return exitError
+	}
+	if cmd == "staged" && len(findings) > 0 && !o.exitZero {
+		fmt.Fprintln(stderr, "\nleakhound: commit blocked. Remove the secret, or if it is not one, add \"leakhound:allow\" to the line\nor list it in .leakhound.json. To skip the check once: git commit --no-verify")
+	}
+	if len(findings) > 0 && !o.exitZero {
+		return exitFindings
+	}
+	return exitClean
+}
+
+func isTerminal(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	if !ok {
+		return false
+	}
+	info, err := f.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
+}
+
+func listRules(w io.Writer) int {
+	for _, r := range rules.Builtin() {
+		fmt.Fprintf(w, "%-26s %-7s %s\n", r.ID, r.Severity, r.Description)
+	}
+	for _, r := range rules.BuiltinPaths() {
+		fmt.Fprintf(w, "%-26s %-7s %s (file name)\n", r.ID, r.Severity, r.Description)
+	}
+	return exitClean
+}
+
+const hookMarker = "# installed by leakhound"
+
+func installHook(args []string, stdout, stderr io.Writer) int {
+	repo := "."
+	if len(args) > 0 {
+		repo = args[0]
+	}
+	out, err := exec.Command("git", "-C", repo, "rev-parse", "--git-path", "hooks").Output()
+	if err != nil {
+		fmt.Fprintf(stderr, "leakhound: %s is not a git repository\n", repo)
+		return exitError
+	}
+	dir := strings.TrimSpace(string(out))
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(repo, dir)
+	}
+	path := filepath.Join(dir, "pre-commit")
+	if old, err := os.ReadFile(path); err == nil && !strings.Contains(string(old), hookMarker) {
+		fmt.Fprintf(stderr, "leakhound: %s already exists and was not installed by leakhound; add \"leakhound staged\" to it yourself\n", path)
+		return exitError
+	}
+	script := "#!/bin/sh\n" + hookMarker + "\nexec leakhound staged\n"
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		fmt.Fprintln(stderr, "leakhound:", err)
+		return exitError
+	}
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		fmt.Fprintln(stderr, "leakhound:", err)
+		return exitError
+	}
+	fmt.Fprintf(stdout, "Installed %s\n", path)
+	return exitClean
+}

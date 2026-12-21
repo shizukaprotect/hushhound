@@ -1,0 +1,220 @@
+package scan_test
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/shizukaprotect/leakhound/internal/config"
+	"github.com/shizukaprotect/leakhound/internal/scan"
+	td "github.com/shizukaprotect/leakhound/internal/testdata"
+)
+
+func write(t *testing.T, dir, name, content string) {
+	t.Helper()
+	p := filepath.Join(dir, filepath.FromSlash(name))
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func git(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=Test", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"}, args...)...)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func scanner(t *testing.T, cfg *config.Config) *scan.Scanner {
+	t.Helper()
+	s, err := scan.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func rulesOf(fs []scan.Finding) []string {
+	var ids []string
+	for _, f := range fs {
+		ids = append(ids, f.RuleID+"@"+f.File)
+	}
+	return ids
+}
+
+func TestScanDirWalk(t *testing.T) {
+	dir := t.TempDir()
+	tok := td.ChecksumToken("ghp_", 1)
+	write(t, dir, "app/config.py", "x = 1\nGITHUB = \""+tok+"\"\n")
+	write(t, dir, "app/ok.py", "GITHUB = \""+tok+"\"  # leakhound:allow\n")
+	write(t, dir, ".env", "NOTHING=1\n")
+	write(t, dir, ".env.example", "TOKEN=\n")
+	write(t, dir, "node_modules/x/index.js", "t='"+tok+"'\n")
+	write(t, dir, "bin.dat", "\x00\x01"+tok)
+
+	fs, errs := scanner(t, nil).ScanDir(dir, false)
+	if len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	got := strings.Join(rulesOf(fs), " ")
+	if got != "dotenv-file@.env github-pat@app/config.py" {
+		t.Fatalf("got %q", got)
+	}
+	if fs[1].Line != 2 || fs[1].Column != 11 {
+		t.Errorf("position %d:%d, want 2:11", fs[1].Line, fs[1].Column)
+	}
+}
+
+func TestConfigAllowAndDisable(t *testing.T) {
+	dir := t.TempDir()
+	tok := td.ChecksumToken("ghp_", 2)
+	write(t, dir, "docs/guide.md", tok+"\n")
+	write(t, dir, "src/a.txt", tok+"\n")
+	write(t, dir, "src/.env", "")
+	write(t, dir, config.FileName, `{"disable":["dotenv-file"],"allow":{"paths":["docs/"],"regexes":["^nothing$"]}}`)
+	cfg, err := config.Load(filepath.Join(dir, config.FileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs, _ := scanner(t, cfg).ScanDir(dir, false)
+	if got := strings.Join(rulesOf(fs), " "); got != "github-pat@src/a.txt" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestConfigRejectsUnknownFields(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "c.json", `{"disabled":["jwt"]}`)
+	if _, err := config.Load(filepath.Join(dir, "c.json")); err == nil {
+		t.Fatal("a typo in the config must be an error, not silently ignored")
+	}
+}
+
+func TestCustomRule(t *testing.T) {
+	cfg := &config.Config{Custom: []config.CustomRule{{ID: "acme", Regex: `\b(acme_[a-z0-9]{12})\b`, Group: 1, Keywords: []string{"ACME_"}}}}
+	fs := scanner(t, cfg).ScanLine("f", 1, "key = acme_0123456789ab")
+	if len(fs) != 1 || fs[0].RuleID != "acme" || fs[0].Secret != "acme_0123456789ab" {
+		t.Fatalf("got %+v", fs)
+	}
+}
+
+func TestGlob(t *testing.T) {
+	cases := []struct {
+		glob, path string
+		want       bool
+	}{
+		{"*.min.js", "a/b/c.min.js", true},
+		{"docs/", "docs/x/y.md", true},
+		{"docs/", "src/docs.md", false},
+		{"**/testdata/**", "pkg/testdata/a.txt", true},
+		{"src/*.go", "src/a.go", true},
+		{"src/*.go", "src/x/a.go", false},
+		{"vendor", "vendor/a/b.go", true},
+	}
+	for _, c := range cases {
+		if got := config.Glob(c.glob).MatchString(c.path); got != c.want {
+			t.Errorf("Glob(%q) on %q = %v, want %v", c.glob, c.path, got, c.want)
+		}
+	}
+}
+
+func TestHistoryFindsRemovedSecretAtOldestCommit(t *testing.T) {
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	tok := td.ChecksumToken("ghp_", 3)
+	write(t, dir, "a.txt", "hello\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-qm", "one")
+	write(t, dir, "a.txt", "hello\n"+tok+"\n")
+	write(t, dir, ".env", "X=1\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-qm", "two: oops")
+	leak := git(t, dir, "rev-parse", "HEAD")
+	// the same secret again in another file, then everything removed
+	write(t, dir, "b.txt", "again "+tok+"\n")
+	git(t, dir, "add", ".")
+	git(t, dir, "commit", "-qm", "three")
+	git(t, dir, "rm", "-q", "a.txt", "b.txt", ".env")
+	git(t, dir, "commit", "-qm", "four: cleanup")
+
+	// the working tree is clean now
+	if fs, _ := scanner(t, nil).ScanDir(dir, true); len(fs) != 0 {
+		t.Fatalf("working tree should be clean, got %v", rulesOf(fs))
+	}
+	fs, err := scanner(t, nil).ScanHistory(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(rulesOf(fs), " "); got != "dotenv-file@.env github-pat@a.txt" {
+		t.Fatalf("got %q", got)
+	}
+	for _, f := range fs {
+		if f.Commit != leak || f.Author != "Test" {
+			t.Errorf("%s reported at %s by %s, want %s", f.RuleID, f.Commit, f.Author, leak)
+		}
+	}
+	if fs[1].Line != 2 {
+		t.Errorf("line %d, want 2", fs[1].Line)
+	}
+}
+
+func TestStaged(t *testing.T) {
+	dir := t.TempDir()
+	git(t, dir, "init", "-q", "-b", "main")
+	tok := td.ChecksumToken("npm_", 4)
+	// an added line that itself starts with "++ " must not be taken for a diff header
+	write(t, dir, "notes.txt", "++ "+tok+"\nplain\n")
+	write(t, dir, "unstaged.txt", tok+"\n")
+	write(t, dir, "id_rsa", "x\n")
+	git(t, dir, "add", "notes.txt", "id_rsa")
+	fs, err := scanner(t, nil).ScanStaged(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(rulesOf(fs), " "); got != "private-key-file@id_rsa npm-token@notes.txt" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestBaseline(t *testing.T) {
+	dir := t.TempDir()
+	fs := scanner(t, nil).ScanLine("f", 1, "t = "+td.ChecksumToken("ghp_", 5))
+	path := filepath.Join(dir, "baseline.json")
+	if err := scan.WriteBaseline(path, fs); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	if strings.Contains(string(data), "ghp_") {
+		t.Fatal("the baseline must not contain the secret")
+	}
+	known, err := scan.LoadBaseline(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if left := scan.Filter(fs, known); len(left) != 0 {
+		t.Fatalf("baseline did not filter: %v", left)
+	}
+	fresh := scanner(t, nil).ScanLine("f", 1, "t = "+td.ChecksumToken("ghp_", 6))
+	if left := scan.Filter(fresh, known); len(left) != 1 {
+		t.Fatal("a new secret must not be filtered")
+	}
+}
+
+func TestRedact(t *testing.T) {
+	tok := td.ChecksumToken("ghp_", 7)
+	r := scan.Redact(tok)
+	if strings.Contains(r, tok[4:]) || !strings.HasPrefix(r, "ghp_") || !strings.Contains(r, "40 chars") {
+		t.Fatalf("redacted %q", r)
+	}
+	if scan.Redact("short") != "*****" {
+		t.Fatal("short values are fully masked")
+	}
+}

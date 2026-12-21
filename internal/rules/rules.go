@@ -1,0 +1,195 @@
+// Package rules holds leakhound's detectors: token formats with a known shape, private keys,
+// credentials in URLs, and a generic "secret = value" rule gated by entropy.
+package rules
+
+import (
+	"hash/crc32"
+	"regexp"
+	"strings"
+)
+
+// Severity of a finding.
+type Severity string
+
+const (
+	High   Severity = "high"
+	Medium Severity = "medium"
+	Low    Severity = "low"
+)
+
+// Rule detects one kind of secret in a line of text.
+type Rule struct {
+	ID          string
+	Description string
+	Severity    Severity
+	// Keywords are lowercase strings, one of which must occur in the line before the regex
+	// runs. They keep the scan fast: most lines are rejected with a substring search.
+	Keywords []string
+	Regex    *regexp.Regexp
+	// Group is the submatch holding the secret itself (0 = the whole match).
+	Group int
+	// Entropy requires the secret to look random (see LooksRandom).
+	Entropy bool
+	// Check, if set, must return true for the match to count (checksums, structure).
+	Check func(secret string) bool
+}
+
+// PathRule flags a file by its name alone: files that should never be committed.
+type PathRule struct {
+	ID          string
+	Description string
+	Severity    Severity
+	Pattern     *regexp.Regexp // matched against the slash-separated path
+	// Except lists names that match Pattern but are safe (".env.example").
+	Except *regexp.Regexp
+}
+
+// Match is one secret found in a line.
+type Match struct {
+	Rule   *Rule
+	Secret string
+	Start  int // byte offset of the secret in the line
+}
+
+// FindAll runs the rule on one line.
+func (r *Rule) FindAll(line, lower string) []Match {
+	if len(r.Keywords) > 0 {
+		hit := false
+		for _, k := range r.Keywords {
+			if strings.Contains(lower, k) {
+				hit = true
+				break
+			}
+		}
+		if !hit {
+			return nil
+		}
+	}
+	var out []Match
+	for _, idx := range r.Regex.FindAllStringSubmatchIndex(line, -1) {
+		s, e := idx[2*r.Group], idx[2*r.Group+1]
+		if s < 0 {
+			continue
+		}
+		secret := line[s:e]
+		if r.Entropy && !LooksRandom(secret) {
+			continue
+		}
+		if r.Check != nil && !r.Check(secret) {
+			continue
+		}
+		out = append(out, Match{Rule: r, Secret: secret, Start: s})
+	}
+	return out
+}
+
+const base62 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+
+// Base62CRC32 encodes the CRC32 of body as six base62 digits, the checksum GitHub and npm put
+// at the end of their tokens.
+func Base62CRC32(body string) string {
+	v := crc32.ChecksumIEEE([]byte(body))
+	out := []byte("000000")
+	for i := 5; i >= 0 && v > 0; i-- {
+		out[i] = base62[v%62]
+		v /= 62
+	}
+	return string(out)
+}
+
+// checksumTail validates "<prefix><30 random chars><6 checksum chars>": a token made up for a
+// README or a test fails this, so only real tokens are reported.
+func checksumTail(prefix string) func(string) bool {
+	return func(tok string) bool {
+		body := strings.TrimPrefix(tok, prefix)
+		if len(body) != 36 {
+			return false
+		}
+		return Base62CRC32(body[:30]) == body[30:]
+	}
+}
+
+// notPathOrURL drops values that are file paths or URLs, which score high on entropy.
+func notPathOrURL(v string) bool {
+	return !(strings.HasPrefix(v, "/") || strings.HasPrefix(v, "./") || strings.HasPrefix(v, "../") ||
+		strings.Contains(v, "://") || strings.HasPrefix(v, "~/"))
+}
+
+// re compiles with a word boundary that also works next to quotes, '=' and ':'.
+func re(expr string) *regexp.Regexp { return regexp.MustCompile(expr) }
+
+// Builtin returns the built-in content rules. Each call returns fresh values, so callers may
+// filter or extend the list.
+func Builtin() []*Rule {
+	return []*Rule{
+		{ID: "github-pat", Description: "GitHub personal access token (classic)", Severity: High,
+			Keywords: []string{"ghp_"}, Regex: re(`\b(ghp_[A-Za-z0-9]{36})\b`), Group: 1, Check: checksumTail("ghp_")},
+		{ID: "github-fine-grained-pat", Description: "GitHub fine-grained personal access token", Severity: High,
+			Keywords: []string{"github_pat_"}, Regex: re(`\b(github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59})\b`), Group: 1},
+		{ID: "github-token", Description: "GitHub OAuth, app or refresh token", Severity: High,
+			Keywords: []string{"gho_", "ghu_", "ghs_", "ghr_"}, Regex: re(`\b(gh[ousr]_[A-Za-z0-9]{36})\b`), Group: 1},
+		{ID: "gitlab-pat", Description: "GitLab personal access token", Severity: High,
+			Keywords: []string{"glpat-"}, Regex: re(`\b(glpat-[A-Za-z0-9_\-]{20,})\b`), Group: 1},
+		{ID: "aws-access-key-id", Description: "AWS access key ID", Severity: High,
+			Keywords: []string{"akia", "asia"}, Regex: re(`\b((?:AKIA|ASIA)[A-Z2-7]{16})\b`), Group: 1,
+			Check: func(s string) bool { return !strings.HasSuffix(s, "EXAMPLE") }},
+		{ID: "aws-secret-access-key", Description: "AWS secret access key", Severity: High,
+			Keywords: []string{"aws", "secret_access_key", "secretaccesskey"},
+			Regex:    re(`(?i)aws.{0,20}?secret.{0,20}?['"=:\s]\s*['"]?([A-Za-z0-9/+]{40})(?:['"\s,;]|$)`), Group: 1, Entropy: true},
+		{ID: "google-api-key", Description: "Google API key", Severity: High,
+			Keywords: []string{"aiza"}, Regex: re(`\b(AIza[0-9A-Za-z_\-]{35})\b`), Group: 1},
+		{ID: "slack-token", Description: "Slack token", Severity: High,
+			Keywords: []string{"xox"}, Regex: re(`\b(xox[abposr]-[0-9A-Za-z\-]{10,})\b`), Group: 1},
+		{ID: "slack-webhook", Description: "Slack incoming webhook URL", Severity: Medium,
+			Keywords: []string{"hooks.slack.com"}, Regex: re(`(https://hooks\.slack\.com/services/T[A-Z0-9]+/B[A-Z0-9]+/[A-Za-z0-9]{20,})`), Group: 1},
+		{ID: "discord-webhook", Description: "Discord webhook URL", Severity: Medium,
+			Keywords: []string{"discord"}, Regex: re(`(https://(?:ptb\.|canary\.)?discord(?:app)?\.com/api/webhooks/[0-9]{17,20}/[A-Za-z0-9_\-]{60,70})`), Group: 1},
+		{ID: "stripe-secret-key", Description: "Stripe live secret or restricted key", Severity: High,
+			Keywords: []string{"sk_live_", "rk_live_"}, Regex: re(`\b((?:sk|rk)_live_[0-9A-Za-z]{24,})\b`), Group: 1},
+		{ID: "openai-api-key", Description: "OpenAI API key", Severity: High,
+			Keywords: []string{"sk-proj-", "sk-svcacct-", "sk-admin-", "t3blbkfj"},
+			Regex:    re(`\b(sk-(?:proj|svcacct|admin)-[A-Za-z0-9_\-]{40,}|sk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20})\b`), Group: 1},
+		{ID: "anthropic-api-key", Description: "Anthropic API key", Severity: High,
+			Keywords: []string{"sk-ant-"}, Regex: re(`\b(sk-ant-(?:api|admin)\d{2}-[A-Za-z0-9_\-]{80,})`), Group: 1},
+		{ID: "npm-token", Description: "npm access token", Severity: High,
+			Keywords: []string{"npm_"}, Regex: re(`\b(npm_[A-Za-z0-9]{36})\b`), Group: 1, Check: checksumTail("npm_")},
+		{ID: "pypi-token", Description: "PyPI upload token", Severity: High,
+			Keywords: []string{"pypi-ageichlwas5vcmc"}, Regex: re(`\b(pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,})`), Group: 1},
+		{ID: "sendgrid-api-key", Description: "SendGrid API key", Severity: High,
+			Keywords: []string{"sg."}, Regex: re(`\b(SG\.[A-Za-z0-9_\-]{22}\.[A-Za-z0-9_\-]{43})\b`), Group: 1},
+		{ID: "twilio-api-key", Description: "Twilio API key", Severity: High,
+			Keywords: []string{"sk"}, Regex: re(`\b(SK[0-9a-f]{32})\b`), Group: 1},
+		{ID: "telegram-bot-token", Description: "Telegram bot token", Severity: High,
+			Keywords: []string{":aa"}, Regex: re(`\b([0-9]{8,10}:AA[A-Za-z0-9_\-]{33})\b`), Group: 1},
+		{ID: "private-key", Description: "Private key (PEM)", Severity: High,
+			Keywords: []string{"private key-----"},
+			Regex:    re(`(-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----)`), Group: 1},
+		{ID: "jwt", Description: "JSON Web Token", Severity: Medium,
+			Keywords: []string{"eyj"}, Regex: re(`\b(eyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{20,})`), Group: 1},
+		{ID: "url-credentials", Description: "Password in a connection URL", Severity: High,
+			Keywords: []string{"://"},
+			Regex:    re(`\b(?:[a-z][a-z0-9+.\-]*)://[^\s:/@'"]+:([^\s/@'"]{6,})@[A-Za-z0-9.\-]+`), Group: 1,
+			Check: func(s string) bool { return !IsPlaceholder(s) && !strings.HasPrefix(s, "$") }},
+		{ID: "azure-storage-key", Description: "Azure storage account key", Severity: High,
+			Keywords: []string{"accountkey="}, Regex: re(`AccountKey=([A-Za-z0-9+/]{86}==)`), Group: 1},
+		{ID: "generic-secret", Description: "High-entropy value assigned to a secret-looking name", Severity: Medium,
+			Keywords: []string{"secret", "token", "passw", "pwd", "api_key", "apikey", "api-key", "access_key", "private_key", "auth", "credential"},
+			Regex: re(`(?i)(?:secret|token|passw(?:or)?d|pwd|api[_\-]?key|access[_\-]?key|private[_\-]?key|auth[_\-]?key|credentials?)` +
+				`[A-Za-z0-9_\-]{0,20}["']?\s*(?::=|=>|=|:)\s*["'\x60]([^"'\x60\s]{16,})["'\x60]`), Group: 1, Entropy: true,
+			Check: notPathOrURL},
+	}
+}
+
+// BuiltinPaths returns rules that flag files by name.
+func BuiltinPaths() []*PathRule {
+	return []*PathRule{
+		{ID: "dotenv-file", Description: ".env file (usually holds secrets)", Severity: Medium,
+			Pattern: re(`(^|/)\.env(\.[A-Za-z0-9_\-]+)?$`),
+			Except:  re(`(?i)\.(example|sample|template|dist|defaults?|schema)$`)},
+		{ID: "private-key-file", Description: "Private key file", Severity: High,
+			Pattern: re(`(^|/)(id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(pem|key|p12|pfx|jks|keystore|ppk))$`),
+			Except:  re(`(?i)(\.pub$|public|cert|\.crt$|example|sample|test.?data|fixtures?/)`)},
+		{ID: "credentials-file", Description: "Credentials file", Severity: Medium,
+			Pattern: re(`(^|/)(\.pypirc|\.netrc|\.git-credentials|\.htpasswd|terraform\.tfstate(\.backup)?|service[-_]?account[^/]*\.json)$`)},
+	}
+}

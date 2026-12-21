@@ -1,0 +1,4 @@
+/leakhound
+/leakhound.exe
+*.sarif
+/dist/

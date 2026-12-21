@@ -1,0 +1,296 @@
+// Package scan finds secrets in files, in a git repository's history and in staged changes.
+package scan
+
+import (
+	"bufio"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"io"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"sync"
+	"unicode/utf8"
+
+	"github.com/shizukaprotect/leakhound/internal/config"
+	"github.com/shizukaprotect/leakhound/internal/rules"
+)
+
+// AllowMarker on a line (in any comment style) silences findings on that line.
+const AllowMarker = "leakhound:allow"
+
+// DefaultMaxFileSize skips files larger than this (minified bundles, data dumps).
+const DefaultMaxFileSize = 5 << 20
+
+// Finding is one detected secret. Secret holds the raw value only until Redact is called;
+// every output path redacts first.
+type Finding struct {
+	RuleID      string         `json:"rule"`
+	Description string         `json:"description"`
+	Severity    rules.Severity `json:"severity"`
+	File        string         `json:"file"`
+	Line        int            `json:"line,omitempty"`
+	Column      int            `json:"column,omitempty"`
+	Secret      string         `json:"secret"`
+	Fingerprint string         `json:"fingerprint"`
+	Commit      string         `json:"commit,omitempty"`
+	Author      string         `json:"author,omitempty"`
+	Date        string         `json:"date,omitempty"`
+}
+
+// Fingerprint identifies a secret for baselines without storing it: SHA-256 over the rule
+// and the value, so it survives the file moving or the line shifting.
+func Fingerprint(ruleID, secret string) string {
+	sum := sha256.Sum256([]byte(ruleID + "\x00" + secret))
+	return hex.EncodeToString(sum[:12])
+}
+
+// Redact keeps the first four characters and the length.
+func Redact(s string) string {
+	if utf8.RuneCountInString(s) <= 8 {
+		return strings.Repeat("*", utf8.RuneCountInString(s))
+	}
+	r := []rune(s)
+	return string(r[:4]) + strings.Repeat("*", 6) + " (" + itoa(len(r)) + " chars)"
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var b []byte
+	for ; n > 0; n /= 10 {
+		b = append([]byte{byte('0' + n%10)}, b...)
+	}
+	return string(b)
+}
+
+// Scanner holds the rules and settings for one run.
+type Scanner struct {
+	Content     []*rules.Rule
+	Paths       []*rules.PathRule
+	Config      *config.Config
+	MaxFileSize int64
+}
+
+// New builds a scanner from a config (nil = defaults).
+func New(cfg *config.Config) (*Scanner, error) {
+	if cfg == nil {
+		cfg = &config.Config{}
+	}
+	content, paths, err := cfg.Rules()
+	if err != nil {
+		return nil, err
+	}
+	max := cfg.MaxFileSize
+	if max <= 0 {
+		max = DefaultMaxFileSize
+	}
+	return &Scanner{Content: content, Paths: paths, Config: cfg, MaxFileSize: max}, nil
+}
+
+// skipDirs are never descended into when walking a directory without git.
+var skipDirs = map[string]bool{
+	".git": true, "node_modules": true, ".venv": true, "venv": true, "__pycache__": true,
+	".terraform": true, ".idea": true, ".vscode": true, ".tox": true, ".mypy_cache": true,
+}
+
+// ScanLine returns the findings on one line of text.
+func (s *Scanner) ScanLine(file string, lineNo int, line string) []Finding {
+	if len(line) < 8 || strings.Contains(line, AllowMarker) {
+		return nil
+	}
+	lower := strings.ToLower(line)
+	var out []Finding
+	for _, r := range s.Content {
+		for _, m := range r.FindAll(line, lower) {
+			if s.Config.AllowedSecret(m.Secret) {
+				continue
+			}
+			out = append(out, Finding{
+				RuleID: r.ID, Description: r.Description, Severity: r.Severity,
+				File: file, Line: lineNo, Column: utf8.RuneCountInString(line[:m.Start]) + 1,
+				Secret: m.Secret, Fingerprint: Fingerprint(r.ID, m.Secret),
+			})
+		}
+	}
+	return dedupeOverlaps(out)
+}
+
+// dedupeOverlaps drops the generic rule where a specific rule already found the same value.
+func dedupeOverlaps(fs []Finding) []Finding {
+	if len(fs) < 2 {
+		return fs
+	}
+	specific := map[string]bool{}
+	for _, f := range fs {
+		if f.RuleID != "generic-secret" {
+			specific[f.Secret] = true
+		}
+	}
+	out := fs[:0]
+	for _, f := range fs {
+		if f.RuleID == "generic-secret" && containsAny(f.Secret, specific) {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+func containsAny(s string, set map[string]bool) bool {
+	for k := range set {
+		if strings.Contains(s, k) {
+			return true
+		}
+	}
+	return false
+}
+
+// ScanPath checks a file name against the path rules.
+func (s *Scanner) ScanPath(file string) []Finding {
+	var out []Finding
+	slash := filepath.ToSlash(file)
+	for _, r := range s.Paths {
+		if r.Pattern.MatchString(slash) && (r.Except == nil || !r.Except.MatchString(slash)) {
+			out = append(out, Finding{
+				RuleID: r.ID, Description: r.Description, Severity: r.Severity, File: slash,
+				Secret: "", Fingerprint: Fingerprint(r.ID, slash),
+			})
+		}
+	}
+	return out
+}
+
+// ScanReader scans text line by line. Binary content (a NUL byte in the first 8 KiB) is skipped.
+func (s *Scanner) ScanReader(file string, r io.Reader) ([]Finding, error) {
+	br := bufio.NewReaderSize(r, 64*1024)
+	head, _ := br.Peek(8192)
+	if bytes.IndexByte(head, 0) >= 0 {
+		return nil, nil
+	}
+	var out []Finding
+	for n := 1; ; n++ {
+		line, err := br.ReadString('\n')
+		if len(line) > 0 {
+			out = append(out, s.ScanLine(file, n, strings.TrimRight(line, "\r\n"))...)
+		}
+		if errors.Is(err, io.EOF) {
+			return out, nil
+		}
+		if err != nil {
+			return out, err
+		}
+	}
+}
+
+// ScanFile scans one file on disk; display is the path shown in findings.
+func (s *Scanner) ScanFile(path, display string) ([]Finding, error) {
+	out := s.ScanPath(display)
+	info, err := os.Lstat(path)
+	if err != nil {
+		return out, err
+	}
+	if !info.Mode().IsRegular() || info.Size() > s.MaxFileSize {
+		return out, nil
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return out, err
+	}
+	defer f.Close()
+	more, err := s.ScanReader(filepath.ToSlash(display), f)
+	return append(out, more...), err
+}
+
+// ListFiles returns the files to scan under root, relative to it. Inside a git work tree it
+// asks git (tracked files plus untracked ones that are not ignored); elsewhere it walks the
+// directory, skipping dependency and tool folders.
+func ListFiles(root string, useGit bool) ([]string, error) {
+	if useGit && IsGitRepo(root) {
+		if files, err := gitFiles(root); err == nil {
+			return files, nil
+		}
+	}
+	var files []string
+	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil // unreadable entries are skipped, not fatal
+		}
+		if d.IsDir() {
+			if p != root && skipDirs[d.Name()] {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		rel, err := filepath.Rel(root, p)
+		if err == nil {
+			files = append(files, filepath.ToSlash(rel))
+		}
+		return nil
+	})
+	return files, err
+}
+
+// ScanDir scans every file ListFiles returns, in parallel. Errors on single files are
+// collected rather than stopping the scan.
+func (s *Scanner) ScanDir(root string, useGit bool) ([]Finding, []error) {
+	files, err := ListFiles(root, useGit)
+	if err != nil {
+		return nil, []error{err}
+	}
+	var (
+		mu       sync.Mutex
+		findings []Finding
+		errs     []error
+		wg       sync.WaitGroup
+	)
+	jobs := make(chan string)
+	for w := 0; w < runtime.NumCPU(); w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for rel := range jobs {
+				fs, err := s.ScanFile(filepath.Join(root, filepath.FromSlash(rel)), rel)
+				mu.Lock()
+				findings = append(findings, fs...)
+				if err != nil {
+					errs = append(errs, err)
+				}
+				mu.Unlock()
+			}
+		}()
+	}
+	for _, f := range files {
+		if s.Config.AllowedPath(f) || filepath.Base(f) == config.FileName {
+			continue
+		}
+		jobs <- f
+	}
+	close(jobs)
+	wg.Wait()
+	Sort(findings)
+	return findings, errs
+}
+
+// Sort orders findings by file, line and rule so output is stable across runs.
+func Sort(fs []Finding) {
+	sort.SliceStable(fs, func(i, j int) bool {
+		a, b := fs[i], fs[j]
+		if a.File != b.File {
+			return a.File < b.File
+		}
+		if a.Line != b.Line {
+			return a.Line < b.Line
+		}
+		if a.Column != b.Column {
+			return a.Column < b.Column
+		}
+		return a.RuleID < b.RuleID
+	})
+}

@@ -1,0 +1,207 @@
+// Package report writes findings as text, JSON or SARIF 2.1.0 (for GitHub code scanning).
+// Secrets are always redacted before they reach any of these unless the caller opts out.
+package report
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"sort"
+	"strings"
+
+	"github.com/shizukaprotect/leakhound/internal/rules"
+	"github.com/shizukaprotect/leakhound/internal/scan"
+)
+
+// Options for writing a report.
+type Options struct {
+	Color   bool
+	Version string
+}
+
+// Text writes one block per finding and a summary line.
+func Text(w io.Writer, findings []scan.Finding, o Options) error {
+	paint := func(code, s string) string {
+		if !o.Color {
+			return s
+		}
+		return "\x1b[" + code + "m" + s + "\x1b[0m"
+	}
+	sevColor := map[rules.Severity]string{rules.High: "1;31", rules.Medium: "1;33", rules.Low: "1;36"}
+	for _, f := range findings {
+		loc := f.File
+		if f.Line > 0 {
+			loc = fmt.Sprintf("%s:%d:%d", f.File, f.Line, f.Column)
+		}
+		fmt.Fprintf(w, "%s %s  %s\n", paint(sevColor[f.Severity], strings.ToUpper(string(f.Severity))), paint("1", loc), f.Description)
+		if f.Secret != "" {
+			fmt.Fprintf(w, "    secret:      %s\n", f.Secret)
+		}
+		fmt.Fprintf(w, "    rule:        %s\n", f.RuleID)
+		if f.Commit != "" {
+			fmt.Fprintf(w, "    commit:      %s (%s, %s)\n", f.Commit, f.Author, f.Date)
+		}
+		fmt.Fprintf(w, "    fingerprint: %s\n\n", f.Fingerprint)
+	}
+	if len(findings) == 0 {
+		_, err := fmt.Fprintln(w, paint("1;32", "No secrets found."))
+		return err
+	}
+	counts := map[rules.Severity]int{}
+	for _, f := range findings {
+		counts[f.Severity]++
+	}
+	_, err := fmt.Fprintf(w, "%d finding(s): %d high, %d medium, %d low\n",
+		len(findings), counts[rules.High], counts[rules.Medium], counts[rules.Low])
+	return err
+}
+
+// JSON writes the findings as an array.
+func JSON(w io.Writer, findings []scan.Finding) error {
+	if findings == nil {
+		findings = []scan.Finding{}
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(findings)
+}
+
+// SARIF 2.1.0, the subset GitHub code scanning reads.
+type sarifLog struct {
+	Schema  string     `json:"$schema"`
+	Version string     `json:"version"`
+	Runs    []sarifRun `json:"runs"`
+}
+type sarifRun struct {
+	Tool    sarifTool     `json:"tool"`
+	Results []sarifResult `json:"results"`
+}
+type sarifTool struct {
+	Driver sarifDriver `json:"driver"`
+}
+type sarifDriver struct {
+	Name           string      `json:"name"`
+	Version        string      `json:"version,omitempty"`
+	InformationURI string      `json:"informationUri"`
+	Rules          []sarifRule `json:"rules"`
+}
+type sarifRule struct {
+	ID               string            `json:"id"`
+	ShortDescription sarifText         `json:"shortDescription"`
+	DefaultConfig    sarifConfig       `json:"defaultConfiguration"`
+	Properties       map[string]string `json:"properties"`
+}
+type sarifConfig struct {
+	Level string `json:"level"`
+}
+type sarifText struct {
+	Text string `json:"text"`
+}
+type sarifResult struct {
+	RuleID              string            `json:"ruleId"`
+	Level               string            `json:"level"`
+	Message             sarifText         `json:"message"`
+	Locations           []sarifLocation   `json:"locations"`
+	PartialFingerprints map[string]string `json:"partialFingerprints"`
+}
+type sarifLocation struct {
+	PhysicalLocation sarifPhysical `json:"physicalLocation"`
+}
+type sarifPhysical struct {
+	ArtifactLocation sarifArtifact `json:"artifactLocation"`
+	Region           *sarifRegion  `json:"region,omitempty"`
+}
+type sarifArtifact struct {
+	URI string `json:"uri"`
+}
+type sarifRegion struct {
+	StartLine   int `json:"startLine"`
+	StartColumn int `json:"startColumn,omitempty"`
+}
+
+func level(s rules.Severity) string {
+	switch s {
+	case rules.High:
+		return "error"
+	case rules.Medium:
+		return "warning"
+	}
+	return "note"
+}
+
+// SARIF writes a SARIF 2.1.0 log.
+func SARIF(w io.Writer, findings []scan.Finding, o Options) error {
+	ruleSeen := map[string]bool{}
+	var srules []sarifRule
+	results := []sarifResult{}
+	for _, f := range findings {
+		if !ruleSeen[f.RuleID] {
+			ruleSeen[f.RuleID] = true
+			srules = append(srules, sarifRule{
+				ID: f.RuleID, ShortDescription: sarifText{f.Description},
+				DefaultConfig: sarifConfig{level(f.Severity)},
+				Properties:    map[string]string{"security-severity": map[rules.Severity]string{rules.High: "8.0", rules.Medium: "5.0", rules.Low: "2.0"}[f.Severity]},
+			})
+		}
+		msg := f.Description
+		if f.Secret != "" {
+			msg += ": " + f.Secret
+		}
+		if f.Commit != "" {
+			msg += " (added in commit " + f.Commit + ")"
+		}
+		loc := sarifLocation{PhysicalLocation: sarifPhysical{ArtifactLocation: sarifArtifact{URI: f.File}}}
+		if f.Line > 0 {
+			loc.PhysicalLocation.Region = &sarifRegion{StartLine: f.Line, StartColumn: f.Column}
+		}
+		results = append(results, sarifResult{
+			RuleID: f.RuleID, Level: level(f.Severity), Message: sarifText{msg},
+			Locations: []sarifLocation{loc}, PartialFingerprints: map[string]string{"leakhound/v1": f.Fingerprint},
+		})
+	}
+	sort.Slice(srules, func(i, j int) bool { return srules[i].ID < srules[j].ID })
+	if srules == nil {
+		srules = []sarifRule{}
+	}
+	log := sarifLog{
+		Schema:  "https://json.schemastore.org/sarif-2.1.0.json",
+		Version: "2.1.0",
+		Runs: []sarifRun{{
+			Tool:    sarifTool{Driver: sarifDriver{Name: "leakhound", Version: o.Version, InformationURI: "https://github.com/shizukaprotect/leakhound", Rules: srules}},
+			Results: results,
+		}},
+	}
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(log)
+}
+
+// GitHub writes workflow commands, so each finding becomes an annotation on its file and line
+// in the Actions log and the pull request.
+func GitHub(w io.Writer, findings []scan.Finding) error {
+	esc := func(s string) string {
+		return strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A", ":", "%3A", ",", "%2C").Replace(s)
+	}
+	escMsg := func(s string) string {
+		return strings.NewReplacer("%", "%25", "\r", "%0D", "\n", "%0A").Replace(s)
+	}
+	for _, f := range findings {
+		cmd := map[rules.Severity]string{rules.High: "error", rules.Medium: "warning", rules.Low: "notice"}[f.Severity]
+		props := "file=" + esc(f.File)
+		if f.Line > 0 {
+			props += fmt.Sprintf(",line=%d,col=%d", f.Line, f.Column)
+		}
+		props += ",title=" + esc("leakhound: "+f.RuleID)
+		msg := f.Description
+		if f.Secret != "" {
+			msg += " (" + f.Secret + ")"
+		}
+		if f.Commit != "" {
+			msg += " added in " + f.Commit
+		}
+		if _, err := fmt.Fprintf(w, "::%s %s::%s\n", cmd, props, escMsg(msg)); err != nil {
+			return err
+		}
+	}
+	return nil
+}

@@ -1,0 +1,20 @@
+# Contributing
+
+```sh
+go vet ./... && go test -race ./...
+gofmt -l .            # must print nothing
+```
+
+## Adding a rule
+
+1. Add it to `Builtin()` in `internal/rules/rules.go` with lowercase `Keywords` that every
+   match contains, so the regex only runs on candidate lines.
+2. Add a positive case to `TestDetects` and, if the format has look-alikes, a negative case to
+   `TestIgnoresLookalikes` in `internal/rules/rules_test.go`.
+3. **Never write a secret-shaped string in the source**, not even a fake one: build test values
+   at run time with the helpers in `internal/testdata` (`td.J("prefix", td.Rand(...))`).
+   leakhound scans itself in CI, and GitHub push protection blocks real-looking tokens.
+4. Add the rule to the table in the README and to the CHANGELOG.
+
+Prefer formats with a fixed prefix or a checksum. A rule that only matches "40 random
+characters" will flood users with false positives.
