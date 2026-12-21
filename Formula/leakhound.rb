@@ -2,28 +2,28 @@
 class Leakhound < Formula
   desc "Fast secret scanner for code and git history"
   homepage "https://github.com/shizukaprotect/leakhound"
-  version "0.4.0"
+  version "0.5.0"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/shizukaprotect/leakhound/releases/download/v0.4.0/leakhound_0.4.0_darwin_arm64.tar.gz"
-      sha256 "a375af4a6f33d25e7b99e27142376ee985b1675c8a34146414cfb61c3cb48599"
+      url "https://github.com/shizukaprotect/leakhound/releases/download/v0.5.0/leakhound_0.5.0_darwin_arm64.tar.gz"
+      sha256 "92fa79336f41bf51bd9b0447ac25e1ba18d22141551445611cc985aa1779ed91"
     end
     on_intel do
-      url "https://github.com/shizukaprotect/leakhound/releases/download/v0.4.0/leakhound_0.4.0_darwin_amd64.tar.gz"
-      sha256 "0db040f053c5a4f0b2fa7ba6a57cc700ada467f8f169bd21dd9b967302e47442"
+      url "https://github.com/shizukaprotect/leakhound/releases/download/v0.5.0/leakhound_0.5.0_darwin_amd64.tar.gz"
+      sha256 "014d46eeba9aa224cf4ef1335dd41b1fb7504c76294deaa0dd4ccdbc7e44606d"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/shizukaprotect/leakhound/releases/download/v0.4.0/leakhound_0.4.0_linux_arm64.tar.gz"
-      sha256 "30f3d11868d8b0e054fa643407d9ad96aa0dea64c24e0145cffea7c8e6684dd5"
+      url "https://github.com/shizukaprotect/leakhound/releases/download/v0.5.0/leakhound_0.5.0_linux_arm64.tar.gz"
+      sha256 "5cdccb78684bdd7356d3ab21305c5348cafa29ddfba1fa5606476a2ff6cf3480"
     end
     on_intel do
-      url "https://github.com/shizukaprotect/leakhound/releases/download/v0.4.0/leakhound_0.4.0_linux_amd64.tar.gz"
-      sha256 "5603489b0ba5056a32e1fd337bf2b0a10bf4ee4587cd1a955bf32823f798c461"
+      url "https://github.com/shizukaprotect/leakhound/releases/download/v0.5.0/leakhound_0.5.0_linux_amd64.tar.gz"
+      sha256 "ee5ae5fbc39b6f214ac20ab4b27c0599edd7130c25748f1b014e32e30be5785c"
     end
   end
 
