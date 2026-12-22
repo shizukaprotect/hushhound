@@ -37,3 +37,8 @@ SOFTWARE.
 Evaluation data, not distributed: ml/credsweeper_check.py reads the test samples of Samsung
 CredSweeper (https://github.com/Samsung/CredSweeper, MIT License, Copyright (c) 2021 Samsung),
 which the user clones separately. No file from it is included in hushhound or used in training.
+
+Banner artwork: docs/banner.svg and docs/banner.png use the "Sniffing dog" icon by Delapouite
+(https://game-icons.net/1x1/delapouite/sniffing-dog.html), licensed under Creative Commons
+Attribution 3.0 (https://creativecommons.org/licenses/by/3.0/). It was recolored and placed on
+the banner; the icon itself is not under the MIT License.
