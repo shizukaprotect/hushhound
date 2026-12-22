@@ -26,4 +26,4 @@ Anything else:
 Prefer formats with a fixed prefix or a checksum. A rule that only matches "40 random
 characters" will flood users with false positives.
 
-Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+Questions and ideas are welcome in [Discussions](https://github.com/shizukaprotect/hushhound/discussions); issues labeled [good first issue](https://github.com/shizukaprotect/hushhound/labels/good%20first%20issue) are a good place to start. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).

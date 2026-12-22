@@ -3,3 +3,6 @@ contact_links:
   - name: Report a vulnerability in hushhound
     url: https://github.com/shizukaprotect/hushhound/security/advisories/new
     about: Please report security problems privately, not in a public issue.
+  - name: Ask a question or share an idea
+    url: https://github.com/shizukaprotect/hushhound/discussions
+    about: Usage questions, ideas and show-and-tell go to Discussions.
