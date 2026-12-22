@@ -28,6 +28,7 @@ var gitOverrides = []string{
 	"diff.mnemonicPrefix=false",
 	"diff.relative=false",
 	"diff.submodule=short",
+	"diff.suppressBlankEmpty=false",
 	"log.showRoot=true",
 	"log.diffMerges=first-parent", // what -m means in ScanHistory; before git 2.32 it means every parent
 }
@@ -123,7 +124,7 @@ func (s *Scanner) ScanHistory(repo string, revs []string) ([]Finding, error) {
 	if err := checkRevisions(revs); err != nil {
 		return nil, err
 	}
-	args := []string{"log", "-p", "-m", "--text", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+	args := []string{"log", "-p", "-m", "--text", "-U2", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
 		"--format=%x00hushhound-commit%x00%H%x00%an%x00%aI"}
 	if len(revs) == 0 {
 		args = append(args, "--all")
@@ -170,7 +171,7 @@ func (s *Scanner) ScanHistory(repo string, revs []string) ([]Finding, error) {
 // ScanStaged scans what `git commit` is about to record: added lines in the index and the
 // names of files being added. This is what the pre-commit hook runs.
 func (s *Scanner) ScanStaged(repo string) ([]Finding, error) {
-	cmd := gitCmd(repo, "diff", "--cached", "--text", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-filter=ACMR")
+	cmd := gitCmd(repo, "diff", "--cached", "--text", "-U2", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-filter=ACMR")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.StdoutPipe()
@@ -259,11 +260,15 @@ func readLine(br *bufio.Reader, max int) (string, error) {
 }
 
 // scanDiff reads unified diff output (optionally with commit headers) and scans added lines.
+// The two lines of context around them are not scanned, but complete what an added line is part
+// of: a private key whose header did not change, a string literal continued from the line above.
 func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 	br := bufio.NewReaderSize(r, 256*1024)
 	var (
 		cur      commitInfo
 		pem      pemTracker
+		key      diffKey
+		prev     diffLine
 		file     string
 		skip     bool
 		inTest   bool
@@ -278,8 +283,17 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 	dropContent := func() {
 		out = out[:content]
 		pem.pending = pem.pending[:0]
+		key = diffKey{}
+	}
+	endHunk := func() {
+		if f, ok := key.done(); ok {
+			out = append(out, withCommit(f, cur))
+		}
+		pem.pending = pem.pending[:0]
+		prev = diffLine{}
 	}
 	endFile := func() {
+		endHunk()
 		if text.undecided() {
 			dropContent()
 		}
@@ -332,8 +346,10 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 			}
 			content = len(out)
 		case strings.HasPrefix(line, "@@ "):
+			endHunk()
 			newLine, inHeader = hunkStart(line), false
-		case !inHeader && strings.HasPrefix(line, "+") && file != "" && !skip:
+		case !inHeader && (strings.HasPrefix(line, "+") || strings.HasPrefix(line, " ")) && file != "" && !skip:
+			isNew := line[0] == '+'
 			added, isBinary := text.next(line[1:])
 			if isBinary {
 				dropContent()
@@ -342,13 +358,28 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 			}
 			added = strings.TrimRight(added, "\r")
 			pem.next(out, added)
-			found := s.scanLine(file, newLine, added, inTest)
+			var found []Finding
+			if isNew {
+				found = s.scanLine(file, newLine, added, inTest)
+			}
+			if f, ok := key.next(added, isNew); ok {
+				out = append(out, withCommit(f, cur))
+			}
+			if isNew {
+				found = key.start(found, added, true)
+			} else if strings.Contains(added, "PRIVATE KEY") {
+				key.start(s.scanLine(file, newLine, added, inTest), added, false)
+			}
+			if (isNew || prev.isNew) && continued(prev.text) && startsQuoted(added) && !allowed(added) && !allowed(prev.text) {
+				joined := s.joinedFindings(file, newLine-1, prev.text, added, inTest, append(prev.found, found...))
+				setNames(prev.text, joined)
+				found = append(found, joined...)
+			}
+			prev = diffLine{added, isNew, found}
 			pem.watch(len(out), found, added)
 			for _, f := range found {
 				out = append(out, withCommit(f, cur))
 			}
-			newLine++
-		case strings.HasPrefix(line, " "):
 			newLine++
 		}
 		if err == io.EOF {
@@ -358,16 +389,69 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 	}
 }
 
+// diffLine is the line before the current one in a hunk.
+type diffLine struct {
+	text  string
+	isNew bool
+	found []Finding
+}
+
+// diffKey follows a private key through a hunk, to tell whether its data is new. Neither the
+// header being new nor its being old says so: replacing a key leaves its BEGIN line as it was,
+// and inserting one before another can show up as the new key's data
+// followed by the old key's header.
+type diffKey struct {
+	key       []Finding // the header's finding, if any
+	pem       pemTracker
+	newHeader bool
+	newData   bool
+	oldData   bool
+}
+
+// start takes the findings on a line, and returns them without the one it will follow.
+func (d *diffKey) start(found []Finding, line string, isNew bool) []Finding {
+	for i, f := range found {
+		if f.RuleID != "private-key" || f.Encoding != "" {
+			continue
+		}
+		key := []Finding{f}
+		var pem pemTracker
+		pem.watch(0, key, line)
+		if len(pem.pending) > 0 { // else the whole key is on this line
+			*d = diffKey{key: key, pem: pem, newHeader: isNew}
+			return append(found[:i:i], found[i+1:]...)
+		}
+	}
+	return found
+}
+
+// next takes the line after the header, and returns the finding if the key ends there.
+func (d *diffKey) next(line string, isNew bool) (Finding, bool) {
+	if d.key == nil {
+		return Finding{}, false
+	}
+	if strings.Contains(line, "-----") {
+		return d.done()
+	}
+	if pemBase64.MatchString(line) {
+		d.newData = d.newData || isNew
+		d.oldData = d.oldData || !isNew
+	}
+	d.pem.next(d.key, line)
+	return Finding{}, false
+}
+
+func (d *diffKey) done() (f Finding, ok bool) {
+	if d.key != nil && (d.newData || d.newHeader && !d.oldData) {
+		f, ok = d.key[0], true
+	}
+	*d = diffKey{}
+	return f, ok
+}
+
 func withCommit(f Finding, c commitInfo) Finding {
 	f.Commit, f.Author, f.Date = c.hash, c.author, c.date
 	return f
-}
-
-func pathBase(p string) string {
-	if i := strings.LastIndexByte(p, '/'); i >= 0 {
-		return p[i+1:]
-	}
-	return p
 }
 
 // hunkStart parses the new-file start line from "@@ -a,b +c,d @@".
@@ -386,4 +470,11 @@ func hunkStart(h string) int {
 		return 0
 	}
 	return n
+}
+
+func pathBase(p string) string {
+	if i := strings.LastIndexByte(p, '/'); i >= 0 {
+		return p[i+1:]
+	}
+	return p
 }

@@ -572,7 +572,8 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
   are decoded and scanned. Binary files and files over 5 MiB (`max_file_size`) are skipped, with
   a warning that says how many were too large, symlinks are not followed, and files are scanned in parallel.
 - **History and staged changes:** hushhound reads `git log -p` and `git diff --cached` and
-  scans only added lines, UTF-16 ones too; a merge is compared with its first parent. Git runs with external diff drivers, textconv, pagers, file system monitors and signature
+  scans only added lines, UTF-16 ones too, with two lines around them to recognize a private key
+  replaced under an unchanged header or a string continued on the next line; a merge is compared with its first parent. Git runs with external diff drivers, textconv, pagers, file system monitors and signature
   checks switched off, and with no network transport allowed, so a partial clone's missing
   objects are an error rather than a download. These are the settings in a repository's own
   `.git/config` known to make git start a program during these commands, and a test checks each
