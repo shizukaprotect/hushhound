@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Changed
+- `history` warns when the repository is a shallow clone, and the action adds an annotation.
+
 ### Fixed
 - `history` missed secrets added in a merge commit or kept in a stash; risky file names in a path
   with a space (`my app/.env`) and binary key files (`*.p12`); and, like `staged`, files marked

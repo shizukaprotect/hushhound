@@ -45,6 +45,12 @@ func IsGitRepo(dir string) bool {
 	return err == nil && strings.TrimSpace(string(out)) == "true"
 }
 
+// IsShallow reports whether the repository is a shallow clone, whose older commits are missing.
+func IsShallow(dir string) bool {
+	out, err := gitCmd(dir, "rev-parse", "--is-shallow-repository").Output()
+	return err == nil && strings.TrimSpace(string(out)) == "true"
+}
+
 // gitError explains a failed git command.
 func gitError(what string, err error, stderr string) error {
 	return fmt.Errorf("%s: %v: %s", what, err, strings.TrimSpace(stderr))

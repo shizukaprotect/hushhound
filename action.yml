@@ -97,6 +97,9 @@ runs:
       run: |
         case "$HH_MODE" in scan|history) ;; *) echo "::error::mode must be scan or history"; exit 2 ;; esac
         read -r -a extra <<< "$HH_ARGS"
+        if [ "$HH_MODE" = history ] && [ "$(git -C "$HH_PATH" rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
+          echo "::warning title=hushhound::Shallow checkout: older commits were not scanned. Set fetch-depth: 0 on actions/checkout."
+        fi
         set +e
         # GitHub annotations: each finding shows on its file and line in the pull request
         "$HH" "$HH_MODE" --format github "${extra[@]}" "$HH_PATH" | tee "$RUNNER_TEMP/hushhound.txt"

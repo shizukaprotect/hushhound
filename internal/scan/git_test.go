@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/shizukaprotect/hushhound/internal/scan"
+
 	td "github.com/shizukaprotect/hushhound/internal/testdata"
 )
 
@@ -110,5 +112,21 @@ func TestGitConfigCannotHideChanges(t *testing.T) {
 				t.Errorf("got %q", got)
 			}
 		})
+	}
+}
+
+func TestIsShallow(t *testing.T) {
+	dir := newRepo(t)
+	write(t, dir, "a", "1\n")
+	commit(t, dir, "1")
+	write(t, dir, "a", "2\n")
+	commit(t, dir, "2")
+	if scan.IsShallow(dir) {
+		t.Error("a full repository is not shallow")
+	}
+	clone := filepath.Join(t.TempDir(), "clone")
+	git(t, dir, "clone", "-q", "--depth", "1", "file:///"+strings.TrimPrefix(filepath.ToSlash(dir), "/"), clone)
+	if !scan.IsShallow(clone) {
+		t.Error("a --depth 1 clone is shallow")
 	}
 }
