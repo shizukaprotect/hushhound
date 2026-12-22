@@ -308,10 +308,10 @@ one version, and a commit SHA (the strongest pin) builds from source with `actio
 <summary><b>Pull requests from forks</b></summary>
 
 The scan reads `.hushhound.json` from the checkout, so a pull request can change what is
-scanned: disable a rule or skip a folder. hushhound refuses patterns that skip every file and
-reports how many paths `allow.paths` left out, and the step summary shows text from the config
-as plain text, but review changes to `.hushhound.json` like code. To keep the base branch's
-config whatever a pull request changes, read it from there:
+scanned: disable a rule or skip a folder. hushhound refuses patterns that silence everything and
+says in the log what was left out, and the step summary shows text from the config as plain text,
+but review changes to `.hushhound.json` like code. To use the base branch's config instead of the
+pull request's, read it from there:
 
 ```yaml
 - uses: actions/checkout@v7
@@ -324,6 +324,10 @@ config whatever a pull request changes, read it from there:
     mode: history
     args: --config ${{ runner.temp }}/hushhound.json
 ```
+
+This does not stop a pull request from silencing the scan in other ways: on `pull_request`, GitHub
+runs the workflow file as the pull request has it, and a `hushhound:allow` comment works on any
+line. Look for changes under `.github/workflows` and for new `hushhound:allow` comments in review.
 
 </details>
 
@@ -340,7 +344,8 @@ TEST_KEY = "AKIAIOSFODNN7EXAMPLE"  # hushhound:allow
 
 Put it in the repository root. Every field is optional. An unknown field, rule ID or severity
 is an error, and so is a pattern that matches everything, so a typo cannot silently change what
-is scanned. `scan` and `history` say how many paths `allow.paths` left out.
+is scanned. `scan` and `history` say what was left out: paths, values and
+lines that were allowed, and rules that were switched off.
 
 ```json
 {

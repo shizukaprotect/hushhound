@@ -226,6 +226,8 @@ type Scanner struct {
 	tooLarge atomic.Int64 // files not scanned because of their size
 	nested   atomic.Int64 // submodules and other repositories inside the scanned one
 	skipped  sync.Map     // paths left out because of allow.paths
+	silenced sync.Map     // values left out because of allow.regexes
+	marked   atomic.Int64 // lines left out because of allowMarker
 
 	filter   *rules.Prefilter
 	mlMarker *rules.Rule
@@ -274,7 +276,11 @@ func (s *Scanner) ScanLine(file string, lineNo int, line string) []Finding {
 
 // scanLine is ScanLine with the test-file decision already made, once per file.
 func (s *Scanner) scanLine(file string, lineNo int, line string, inTest bool) []Finding {
-	if len(line) < 8 || allowed(line) {
+	if len(line) < 8 {
+		return nil
+	}
+	if allowed(line) {
+		s.marked.Add(1)
 		return nil
 	}
 	out, mlHit := s.ruleFindings(file, lineNo, line, inTest)
@@ -307,7 +313,7 @@ func (s *Scanner) ruleFindings(file string, lineNo int, text string, inTest bool
 		}
 		cols := columnCounter{text: text}
 		for _, m := range r.MatchLong(text, lower) {
-			if s.Config.AllowedSecret(m.Secret) {
+			if s.allowedValue(m.Secret) {
 				continue
 			}
 			f := Finding{
@@ -342,7 +348,7 @@ func (s *Scanner) classify(file string, lineNo int, line string, inTest bool, ou
 		}
 	}
 	for _, c := range ml.Candidates(line) {
-		if containsAny(c.Value, found) || s.Config.AllowedSecret(c.Value) || overlapsFound(c.Value, found) {
+		if containsAny(c.Value, found) || overlapsFound(c.Value, found) {
 			continue
 		}
 		// "secret", "changeme", "xxxx" in a test or a tutorial: examples, even in --ml all
@@ -365,6 +371,9 @@ func (s *Scanner) classify(file string, lineNo int, line string, inTest bool, ou
 		if strong && !rules.IsPlaceholder(c.Value) && !uuid.MatchString(c.Value) && !docsFile(file) && !commentLine(line) {
 			f.Severity = rules.Medium
 		} else if !s.MLAll {
+			continue
+		}
+		if s.allowedValue(c.Value) { // asked last, to count only what would have been reported
 			continue
 		}
 		if inTest {
@@ -789,10 +798,27 @@ func (s *Scanner) excluded(path string) bool {
 	return true
 }
 
+// allowedValue reports whether allow.regexes leaves a value out, and remembers it.
+func (s *Scanner) allowedValue(v string) bool {
+	if !s.Config.AllowedSecret(v) {
+		return false
+	}
+	s.silenced.Store(sha256.Sum256([]byte(v)), true)
+	return true
+}
+
 // Excluded is how many paths allow.paths left out.
-func (s *Scanner) Excluded() int {
+func (s *Scanner) Excluded() int { return size(&s.skipped) }
+
+// Silenced is how many different values allow.regexes left out.
+func (s *Scanner) Silenced() int { return size(&s.silenced) }
+
+// Marked is how many lines a hushhound:allow comment left out.
+func (s *Scanner) Marked() int64 { return s.marked.Load() }
+
+func size(m *sync.Map) int {
 	n := 0
-	s.skipped.Range(func(any, any) bool { n++; return true })
+	m.Range(func(any, any) bool { n++; return true })
 	return n
 }
 

@@ -15,7 +15,8 @@ Examples of what counts:
 - a report that shows text from the scanned repository (file names, its `.hushhound.json`) as
   something else: terminal escape sequences, Markdown links or HTML, workflow commands, or a
   formula in a spreadsheet;
-- a scan that reports "No secrets found" while it skipped content without saying so.
+- a `scan` or `history` that reports "No secrets found" while it skipped content without saying so
+  (`staged`, run on every commit, does not repeat what `.hushhound.json` leaves out).
 
 A secret format hushhound does not detect is a feature request, not a vulnerability: open an
 issue with the format (never a real secret).
@@ -35,7 +36,8 @@ the [changelog](CHANGELOG.md) under **Security**.
 
 - It never runs a program named by the scanned repository: git runs with file system monitors,
   hooks, signature checks, external diff drivers, textconv, pagers, replacement refs and network
-  transports switched off. A test covers each setting known to start a program.
+  transports switched off. Tests plant a program in each of the settings we know of that make git
+  run one; a new one is a vulnerability we want to hear about.
 - It sends nothing over the network unless you pass `--verify`, and then each key only to its
   own provider's HTTPS API, without following redirects.
 - It writes only where you tell it to (`--output`, `--write-baseline`, `install-hook`), replacing

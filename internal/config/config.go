@@ -100,6 +100,9 @@ func (c *Config) compile() error {
 		if re.MatchString("") {
 			return fmt.Errorf("allow.regexes: %q matches everything, so no secret would ever be reported", r)
 		}
+		if everyValue(re) {
+			return fmt.Errorf("allow.regexes: %q matches any value, so no secret would ever be reported", r)
+		}
 		c.allowRes = append(c.allowRes, re)
 	}
 	return nil
@@ -191,6 +194,9 @@ func (c *Config) Rules() ([]*rules.Rule, []*rules.PathRule, error) {
 			content = append(content, &rules.Rule{ID: cr.ID, Description: desc, Severity: sev, Keywords: kw, Regex: re, Group: cr.Group, Entropy: cr.Entropy})
 		}
 	}
+	if len(content) == 0 && off[classifierID] {
+		return nil, nil, errors.New("disable: no rule is left, so no secret would ever be reported")
+	}
 	var paths []*rules.PathRule
 	for _, r := range rules.BuiltinPaths() {
 		if !off[r.ID] {
@@ -246,6 +252,16 @@ func Glob(g string) *regexp.Regexp {
 // ruleID is what a custom rule's id may be. It is printed in every report format, Markdown and
 // terminal included, and comes from the scanned repository.
 var ruleID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+// everyValue reports a pattern that matches values with nothing in common, such as . or .{8,}.
+func everyValue(re *regexp.Regexp) bool {
+	for _, v := range []string{"qwertyuiopasdfghjklzxcvbnmqwertyuiopasdf", "MNBVCXZLKJHGFDSAPOIUYTREWQMNBVCXZLKJHGFD", "5049382716504938271650493827165049382716"} {
+		if !re.MatchString(v) {
+			return false
+		}
+	}
+	return true
+}
 
 // everyFile reports a glob that leaves nothing to scan, such as ** or *.
 func everyFile(re *regexp.Regexp) bool {

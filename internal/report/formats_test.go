@@ -223,6 +223,10 @@ func TestMarkdownShowsRepositoryTextAsText(t *testing.T) {
 		t.Errorf("%d cell borders in %s", n, last)
 	}
 	b.Reset()
+	if err := report.Markdown(&b, []scan.Finding{{RuleID: "x", Severity: rules.Low, File: `a\|[x](b).py`}}); err != nil || strings.Contains(b.String(), `\\|`) {
+		t.Errorf("a backslash in a file name undoes the escape of the pipe after it: %q", b.String())
+	}
+	b.Reset()
 	if err := report.Markdown(&b, nil); err != nil || !strings.Contains(b.String(), "no secrets found") {
 		t.Errorf("no findings: %q", b.String())
 	}

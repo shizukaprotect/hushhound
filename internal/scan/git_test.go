@@ -2,6 +2,7 @@ package scan_test
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -76,6 +77,39 @@ func TestRepositoryConfigCannotRunPrograms(t *testing.T) {
 	t.Run("fsmonitor", func(t *testing.T) {
 		dir, script, ran := setup(t)
 		git(t, dir, "config", "core.fsmonitor", script)
+		scanAll(t, dir, ran)
+	})
+	// these run in a plain git diff, which shows that the setup works
+	for name, setting := range map[string]string{
+		"external diff": "diff.external", "diff driver": "diff.evil.command", "textconv": "diff.evil.textconv",
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir, script, ran := setup(t)
+			write(t, dir, ".gitattributes", "*.txt diff=evil\n")
+			write(t, dir, "a.txt", "three\n")
+			git(t, dir, "add", "-A")
+			git(t, dir, "config", setting, script)
+			_ = exec.Command("git", "-C", dir, "diff", "--cached").Run() // the script fails, and so does git
+			if err := os.Remove(ran); err != nil {
+				t.Fatalf("plain git did not run the program, so this tests nothing: %v", err)
+			}
+			scanAll(t, dir, ran)
+		})
+	}
+	t.Run("filter, pager and hooks", func(t *testing.T) {
+		dir, script, ran := setup(t)
+		write(t, dir, ".gitattributes", "*.txt filter=evil\n")
+		for _, k := range []string{"filter.evil.clean", "filter.evil.smudge", "filter.evil.process", "core.pager", "pager.log", "pager.diff"} {
+			git(t, dir, "config", k, script)
+		}
+		hooks := t.TempDir()
+		for _, h := range []string{"post-index-change", "reference-transaction"} {
+			if err := os.Symlink(script, filepath.Join(hooks, h)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		git(t, dir, "config", "core.hooksPath", hooks)
+		_ = os.Remove(ran) // git config itself runs none of these, but be sure
 		scanAll(t, dir, ran)
 	})
 	t.Run("gpg.program", func(t *testing.T) {
