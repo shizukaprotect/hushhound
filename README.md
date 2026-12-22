@@ -2,6 +2,8 @@
   <img src="docs/banner.svg" alt="hushhound, a dog on a scent trail: secret scanner for code and git history. 252 rules plus a machine-learning classifier, finds 2.1 times as many secrets as gitleaks, no dependencies." width="100%">
 </p>
 
+<p align="center"><b>English</b> · <a href="README.tr.md">Türkçe</a></p>
+
 <p align="center">
   <b>Find API keys, tokens, private keys and <code>.env</code> files before they leak:</b><br>
   in your files, in every commit of your git history, and in the commit you are about to make.<br>

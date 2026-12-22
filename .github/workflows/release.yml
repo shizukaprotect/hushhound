@@ -36,6 +36,7 @@ jobs:
           fi
           grep -q "^## \[$v\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $v"; exit 1; }
           grep -q "hushhound_${v}_linux_amd64" README.md || { echo "::error::README.md still links to an older release; update its version numbers to $v"; exit 1; }
+          grep -q "rev: v${v}" README.tr.md || { echo "::error::README.tr.md still names an older release in its pre-commit example; update it to v$v"; exit 1; }
           echo "version=$v" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: steps.v.outputs.skip != 'true'
