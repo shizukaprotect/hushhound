@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+- A `--config` file that does not exist is an error; it used to be ignored, so a typo scanned
+  without the allowlist and rules in it.
+
 ## [0.14.1] — 2026-12-22
 
 ### Security
