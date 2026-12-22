@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.14.1] — 2026-12-22
+
 ### Security
 - A repository's own `.git/config` could make hushhound run a program: `core.fsmonitor` (`scan`,
   `staged`), `gpg.program` with `log.showSignature` (`history`), and `core.sshCommand` in a
