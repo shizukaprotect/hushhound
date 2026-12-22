@@ -13,8 +13,10 @@ import (
 	"path"
 )
 
-// Archives are opened in memory with fixed budgets, so a zip bomb or a deeply nested archive
-// costs at most a bounded amount of time and memory.
+// Archives are read with fixed budgets, so a zip bomb or a deeply nested archive costs at most
+// a bounded amount of time and memory. Entries are streamed: only an entry small enough to
+// scan (MaxFileSize) or a nested zip, which needs random access, is held at once, and a nested
+// zip larger than zipInMemory goes to a temporary file instead.
 const (
 	// MaxArchiveSize is the largest archive file opened (docker save output can be large).
 	MaxArchiveSize = 512 << 20
@@ -22,6 +24,7 @@ const (
 	maxArchiveTotal = 1 << 30
 	maxArchiveDepth = 3 // image.tar → layer.tar.gz → app.jar
 	maxEntries      = 100_000
+	zipInMemory     = 32 << 20
 )
 
 type archiveKind int
@@ -55,6 +58,20 @@ func (b *archiveBudget) take(n int64) bool {
 
 var errBudget = errors.New("archive too large or too deeply nested; the rest was skipped")
 
+// archiveWalk collects what one top-level archive yields.
+type archiveWalk struct {
+	s        *Scanner
+	budget   archiveBudget
+	out      []Finding
+	firstErr error
+}
+
+func (w *archiveWalk) fail(err error) {
+	if err != nil && w.firstErr == nil {
+		w.firstErr = err
+	}
+}
+
 // scanArchiveFile scans the entries of the archive at path. display names it in findings;
 // entries are shown as archive.zip!dir/file.
 func (s *Scanner) scanArchiveFile(path, display string, kind archiveKind) ([]Finding, error) {
@@ -67,87 +84,130 @@ func (s *Scanner) scanArchiveFile(path, display string, kind archiveKind) ([]Fin
 	if err != nil {
 		return nil, err
 	}
-	budget := &archiveBudget{left: maxArchiveTotal}
-	return s.scanArchive(f, info.Size(), display, kind, 1, budget)
+	w := &archiveWalk{s: s, budget: archiveBudget{left: maxArchiveTotal}}
+	if kind == zipArchive {
+		w.zip(f, info.Size(), display, 1)
+	} else {
+		w.stream(f, display, kind, 1)
+	}
+	return w.out, w.firstErr
 }
 
-func (s *Scanner) scanArchive(r io.ReaderAt, size int64, display string, kind archiveKind, depth int, budget *archiveBudget) ([]Finding, error) {
-	if depth > maxArchiveDepth {
-		return nil, nil
+// zip walks a zip archive, which needs random access.
+func (w *archiveWalk) zip(r io.ReaderAt, size int64, display string, depth int) {
+	zr, err := zip.NewReader(r, size)
+	if err != nil {
+		return // not a valid zip after all
 	}
-	var out []Finding
-	var firstErr error
-	visit := func(name string, rd io.Reader, n int64) {
-		inner := display + "!" + name
-		if s.Config.AllowedPath(inner) || s.Config.AllowedPath(name) {
-			return
+	for i, zf := range zr.File {
+		if i >= maxEntries {
+			break
 		}
-		out = append(out, s.ScanPath(inner)...)
-		limit := s.MaxFileSize
-		if n > limit {
-			limit = MaxArchiveSize // might be a nested archive
+		if zf.FileInfo().IsDir() {
+			continue
 		}
-		if n > limit || !budget.take(n) {
-			if budget.left < 0 && firstErr == nil {
-				firstErr = fmt.Errorf("%s: %w", display, errBudget)
-			}
-			return
+		rc, err := zf.Open()
+		if err != nil {
+			continue
 		}
-		data, err := io.ReadAll(io.LimitReader(rd, limit+1))
-		if err != nil || int64(len(data)) > limit {
-			return
-		}
-		if k := sniff(data[:min(len(data), 512)]); k != notArchive {
-			more, err := s.scanArchive(bytes.NewReader(data), int64(len(data)), inner, k, depth+1, budget)
-			out = append(out, more...)
-			if err != nil && firstErr == nil {
-				firstErr = err
-			}
-			return
-		}
-		if int64(len(data)) > s.MaxFileSize {
-			return
-		}
-		more, _ := s.ScanReader(inner, bytes.NewReader(data))
-		out = append(out, more...)
+		w.entry(display, zf.Name, rc, int64(zf.UncompressedSize64), depth)
+		rc.Close()
 	}
+}
+
+// stream walks a gzip or tar stream without holding it.
+func (w *archiveWalk) stream(r io.Reader, display string, kind archiveKind, depth int) {
 	switch kind {
-	case zipArchive:
-		zr, err := zip.NewReader(r, size)
-		if err != nil {
-			return nil, nil // not a valid zip after all
-		}
-		for i, zf := range zr.File {
-			if i >= maxEntries {
-				break
-			}
-			if zf.FileInfo().IsDir() {
-				continue
-			}
-			rc, err := zf.Open()
-			if err != nil {
-				continue
-			}
-			visit(zf.Name, rc, int64(zf.UncompressedSize64))
-			rc.Close()
-		}
 	case gzipStream:
-		gz, err := gzip.NewReader(io.NewSectionReader(r, 0, size))
+		gz, err := gzip.NewReader(r)
 		if err != nil {
-			return nil, nil
+			return
 		}
+		defer gz.Close()
 		br := bufio.NewReader(gz)
 		head, _ := br.Peek(512)
 		if sniff(head) == tarArchive {
-			walkTar(br, visit)
+			walkTar(br, func(name string, rd io.Reader, n int64) { w.entry(display, name, rd, n, depth) })
 		} else {
-			// a single compressed file: config.json.gz
-			visit(trimGz(path.Base(display)), br, s.MaxFileSize)
+			// a single compressed file, config.json.gz, whose size the header does not give
+			w.entry(display, trimGz(path.Base(display)), br, -1, depth)
 		}
 	case tarArchive:
-		walkTar(io.NewSectionReader(r, 0, size), visit)
+		walkTar(r, func(name string, rd io.Reader, n int64) { w.entry(display, name, rd, n, depth) })
 	}
-	return out, firstErr
+}
+
+// entry scans one file inside an archive; n is its size, or -1 if unknown.
+func (w *archiveWalk) entry(display, name string, rd io.Reader, n int64, depth int) {
+	s := w.s
+	inner := display + "!" + name
+	if s.Config.AllowedPath(inner) || s.Config.AllowedPath(name) {
+		return
+	}
+	w.out = append(w.out, s.ScanPath(inner)...)
+	if n > MaxArchiveSize {
+		s.tooLarge.Add(1)
+		return
+	}
+	if n >= 0 && !w.budget.take(n) {
+		w.fail(fmt.Errorf("%s: %w", display, errBudget))
+		return
+	}
+	// read only what the budget and the size limits allow, whatever the header says
+	limit := int64(MaxArchiveSize)
+	if n >= 0 {
+		limit = n
+	}
+	br := bufio.NewReaderSize(io.LimitReader(rd, limit), 4096)
+	head, _ := br.Peek(512)
+	kind := sniff(head)
+	switch {
+	case kind == notArchive:
+		if n > s.MaxFileSize {
+			s.tooLarge.Add(1)
+			return
+		}
+		more, _ := s.ScanReader(inner, io.LimitReader(br, s.MaxFileSize))
+		w.out = append(w.out, more...)
+	case depth >= maxArchiveDepth:
+		return
+	case kind == zipArchive:
+		w.nestedZip(br, inner, depth+1)
+	default:
+		w.stream(br, inner, kind, depth+1)
+	}
+}
+
+// nestedZip copies a zip found inside another archive to where it can be read at random:
+// memory if it is small, a temporary file otherwise.
+func (w *archiveWalk) nestedZip(r io.Reader, display string, depth int) {
+	data, err := io.ReadAll(io.LimitReader(r, zipInMemory+1))
+	if err != nil {
+		return
+	}
+	if len(data) <= zipInMemory {
+		w.zip(bytes.NewReader(data), int64(len(data)), display, depth)
+		return
+	}
+	tmp, err := os.CreateTemp("", "hushhound-*.zip")
+	if err != nil {
+		w.fail(err)
+		return
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	_, err = io.Copy(tmp, io.MultiReader(bytes.NewReader(data), r))
+	data = nil
+	if err != nil {
+		w.fail(err)
+		return
+	}
+	info, err := tmp.Stat()
+	if err != nil {
+		w.fail(err)
+		return
+	}
+	w.zip(tmp, info.Size(), display, depth)
 }
 
 func walkTar(r io.Reader, visit func(string, io.Reader, int64)) {

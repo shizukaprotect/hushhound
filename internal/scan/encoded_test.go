@@ -153,3 +153,49 @@ func TestArchiveBombIsBounded(t *testing.T) {
 		t.Logf("reported: %v", err)
 	}
 }
+
+// A large entry is looked at, not read into memory: only what can be scanned is held, and a
+// nested zip too large to keep in memory goes through a temporary file.
+func TestArchiveEntriesAreStreamed(t *testing.T) {
+	tok := td.ChecksumToken("ghp_", 24)
+	cfg := []byte("GITHUB_TOKEN=" + tok + "\n")
+
+	// big.jar holds 40 MiB, stored without compression, so it is read through a temporary file
+	var jar bytes.Buffer
+	jw := zip.NewWriter(&jar)
+	w, _ := jw.CreateHeader(&zip.FileHeader{Name: "pad.bin", Method: zip.Store})
+	w.Write(make([]byte, 40<<20))
+	w, _ = jw.Create("app/creds.properties")
+	w.Write(cfg)
+	jw.Close()
+	var outer bytes.Buffer
+	ow := zip.NewWriter(&outer)
+	w, _ = ow.CreateHeader(&zip.FileHeader{Name: "lib/big.jar", Method: zip.Store})
+	w.Write(jar.Bytes())
+	// a zip bomb entry: 100 MiB of zeros, which is never read
+	w, _ = ow.Create("dump.bin")
+	w.Write(make([]byte, 100<<20))
+	ow.Close()
+
+	dir := t.TempDir()
+	write(t, dir, "app.zip", outer.String())
+	write(t, dir, "layer.tar.gz", string(gzipBytes(tarBytes(t, map[string][]byte{
+		"inner.tar": tarBytes(t, map[string][]byte{"etc/app.conf": cfg}),
+		"big.bin":   make([]byte, 8<<20),
+	}))))
+	s, _ := scan.New(nil)
+	fs, errs := s.ScanDir(dir, false)
+	if len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	got := strings.Join(rulesOf(fs), " ")
+	for _, want := range []string{"github-pat@app.zip!lib/big.jar!app/creds.properties", "github-pat@layer.tar.gz!inner.tar!etc/app.conf"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in %q", want, got)
+		}
+	}
+	// pad.bin, dump.bin and big.bin are larger than MaxFileSize
+	if s.TooLarge() != 3 {
+		t.Errorf("TooLarge = %d, want 3", s.TooLarge())
+	}
+}

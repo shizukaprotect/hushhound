@@ -8,6 +8,10 @@
 - `scan` warns how many files were not scanned because they were larger than `max_file_size`.
 
 ### Fixed
+- Archives used far more memory than README said: an entry over 5 MiB was read into memory in
+  case it was a nested archive, so a 400 KB zip bomb took 1.3 GB. Entries are now streamed; a
+  large entry that is not an archive is skipped after its first 512 bytes, and a nested zip
+  over 32 MiB goes through a temporary file. The same zip now takes 19 MB.
 - A `--config` file that does not exist is an error; it used to be ignored, so a typo scanned
   without the allowlist and rules in it.
 - `staged` did not check the name of a file renamed or copied to a risky name, such as
