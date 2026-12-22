@@ -154,7 +154,7 @@ func (s *Scanner) ScanStaged(repo string) ([]Finding, error) {
 	if perr != nil {
 		return nil, perr
 	}
-	names, err := gitCmd(repo, "diff", "--cached", "--name-only", "-z", "--diff-filter=A").Output()
+	names, err := gitCmd(repo, "diff", "--cached", "--name-only", "-z", "--diff-filter=ACR").Output()
 	if err != nil {
 		return nil, err
 	}
