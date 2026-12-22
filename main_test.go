@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/csv"
 	"encoding/json"
 	"github.com/shizukaprotect/hushhound/internal/scan"
 	"os"
@@ -114,6 +115,21 @@ func TestMarkdown(t *testing.T) {
 	_, out, _ = runCLI("scan", "--no-git", "--format", "markdown", t.TempDir())
 	if !strings.Contains(out, "no secrets found") {
 		t.Fatal(out)
+	}
+}
+
+func TestCSV(t *testing.T) {
+	dir, tok := leakyDir(t)
+	code, out, _ := runCLI("scan", "--no-git", "--format", "csv", dir)
+	if code != 1 || strings.Contains(out, tok) {
+		t.Fatalf("csv: code %d, secret leaked or wrong: %s", code, out)
+	}
+	rows, err := csv.NewReader(strings.NewReader(out)).ReadAll()
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("csv parse: %v %q", err, out)
+	}
+	if rows[0][0] != "severity" || rows[1][0] != "high" || rows[1][1] != "github-pat" || rows[1][3] != "deploy.sh" || rows[1][4] != "1" {
+		t.Fatalf("csv row: %q", rows[1])
 	}
 }
 

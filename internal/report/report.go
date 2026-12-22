@@ -3,10 +3,12 @@
 package report
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"io"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/shizukaprotect/hushhound/internal/rules"
@@ -74,6 +76,56 @@ func JSON(w io.Writer, findings []scan.Finding) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(findings)
+}
+
+// CSV writes one row per finding, for spreadsheets. The secret column holds what every other
+// format holds: the redacted value unless --no-redact was given.
+func CSV(w io.Writer, findings []scan.Finding) error {
+	cw := csv.NewWriter(w)
+	header := []string{"severity", "rule", "description", "file", "line", "column", "lines", "secret", "fingerprint", "in_test", "confidence", "encoding", "verification", "commit", "author", "date"}
+	if err := cw.Write(header); err != nil {
+		return err
+	}
+	num := func(n int) string {
+		if n == 0 {
+			return ""
+		}
+		return strconv.Itoa(n)
+	}
+	for _, f := range findings {
+		var lines []string
+		for _, l := range f.Lines {
+			lines = append(lines, strconv.Itoa(l))
+		}
+		conf := ""
+		if f.Confidence > 0 {
+			conf = strconv.FormatFloat(f.Confidence, 'f', 2, 64)
+		}
+		inTest := ""
+		if f.InTest {
+			inTest = "true"
+		}
+		row := []string{string(f.Severity), f.RuleID, f.Description, f.File, num(f.Line), num(f.Column),
+			strings.Join(lines, " "), f.Secret, f.Fingerprint, inTest, conf, f.Encoding, f.Verification,
+			f.Commit, f.Author, f.Date}
+		for i := range row {
+			row[i] = cellSafe(row[i])
+		}
+		if err := cw.Write(row); err != nil {
+			return err
+		}
+	}
+	cw.Flush()
+	return cw.Error()
+}
+
+// cellSafe stops a spreadsheet from running a value as a formula: a file name or secret that
+// starts with = + - @ or a tab gets a leading apostrophe (OWASP's advice for CSV injection).
+func cellSafe(v string) string {
+	if v != "" && strings.ContainsRune("=+-@\t\r", rune(v[0])) {
+		return "'" + v
+	}
+	return v
 }
 
 // SARIF 2.1.0, the subset GitHub code scanning reads.
