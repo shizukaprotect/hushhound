@@ -14,8 +14,10 @@ import (
 // gitOverrides are settings a scanned repository's own .git/config must not decide. A clone
 // never carries that file, but an unpacked archive or a shared folder does.
 var gitOverrides = []string{
-	// this names a program that git would run
+	// these name programs that git would run
 	"diff.external=",
+	"core.fsmonitor=false",
+	"log.showSignature=false", // runs gpg.program
 	// these would hide changes from the scan or change the format it parses
 	"core.quotePath=false",
 	"core.bigFileThreshold=512m",
@@ -28,14 +30,16 @@ var gitOverrides = []string{
 }
 
 // gitCmd runs git in dir with settings that keep its output machine-readable and stop it from
-// running anything configured in the repository (external diff drivers, pagers, textconv).
+// running anything configured in the repository (external diff drivers, pagers, textconv,
+// file system monitors, signature checkers). No transport is allowed either: in a partial
+// clone git would otherwise fetch missing objects, through whatever core.sshCommand says.
 func gitCmd(dir string, args ...string) *exec.Cmd {
 	base := []string{"-C", dir, "--no-pager"}
 	for _, o := range gitOverrides {
 		base = append(base, "-c", o)
 	}
 	cmd := exec.Command("git", append(base, args...)...)
-	cmd.Env = append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1")
+	cmd.Env = append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "GIT_ALLOW_PROTOCOL=")
 	return cmd
 }
 
@@ -53,7 +57,11 @@ func IsShallow(dir string) bool {
 
 // gitError explains a failed git command.
 func gitError(what string, err error, stderr string) error {
-	return fmt.Errorf("%s: %v: %s", what, err, strings.TrimSpace(stderr))
+	stderr = strings.TrimSpace(stderr)
+	if strings.Contains(stderr, "not allowed") && strings.Contains(stderr, "transport") {
+		return fmt.Errorf("%s: this is a partial clone with missing objects, and hushhound does not let git download them; run it on a full clone (%s)", what, stderr)
+	}
+	return fmt.Errorf("%s: %v: %s", what, err, stderr)
 }
 
 func gitFiles(root string) ([]string, error) {

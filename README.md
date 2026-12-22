@@ -563,8 +563,12 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
   walked, skipping `node_modules`, `.venv` and similar folders. Binary files and files over
   5 MiB are skipped, symlinks are not followed, and files are scanned in parallel.
 - **History and staged changes:** hushhound reads `git log -p` and `git diff --cached` and
-  scans only added lines; a merge is compared with its first parent. Git runs with external diff drivers and textconv switched off, so an
-  untrusted repository cannot make hushhound run anything.
+  scans only added lines; a merge is compared with its first parent. Git runs with external diff drivers, textconv, pagers, file system monitors and signature
+  checks switched off, and with no network transport allowed, so a partial clone's missing
+  objects are an error rather than a download. These are the settings in a repository's own
+  `.git/config` known to make git start a program during these commands, and a test checks each
+  of them. Versions up to 0.14.0 did not switch off the monitor, signature checks or transports:
+  scan a repository you did not clone yourself only with 0.14.1 or later.
   A shallow clone gets a warning, since its older commits cannot be scanned.
 - **Matching:** one Aho–Corasick pass over a line, case-insensitive and with a compact table,
   finds which rule keywords occur; only those rules' regular expressions run. Go's RE2 engine
