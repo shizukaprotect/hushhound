@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Security
+- File and author names are printed with control and invisible characters spelled out. Escape
+  sequences in them could hide a finding on the terminal.
 - A baseline written by 0.15.0 could hide a new secret: fingerprints depended only on the place,
   so a new key next to or instead of a known one in the same file, under the same name, was not
   reported by `staged` or `scan`, or the known one was reported in its place. Provider tokens,

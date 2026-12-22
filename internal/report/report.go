@@ -31,19 +31,19 @@ func Text(w io.Writer, findings []scan.Finding, o Options) error {
 	}
 	sevColor := map[rules.Severity]string{rules.High: "1;31", rules.Medium: "1;33", rules.Low: "1;36"}
 	for _, f := range findings {
-		loc := f.File
+		loc := Clean(f.File)
 		if f.Line > 0 {
-			loc = fmt.Sprintf("%s:%d:%d", f.File, f.Line, f.Column)
+			loc = fmt.Sprintf("%s:%d:%d", loc, f.Line, f.Column)
 		}
-		desc := f.Description
+		desc := Clean(f.Description)
 		if f.InTest {
 			desc += " (in a test file)"
 		}
 		fmt.Fprintf(w, "%s %s  %s\n", paint(sevColor[f.Severity], strings.ToUpper(string(f.Severity))), paint("1", loc), desc)
 		if f.Secret != "" {
-			fmt.Fprintf(w, "    secret:      %s\n", f.Secret)
+			fmt.Fprintf(w, "    secret:      %s\n", Clean(f.Secret))
 		}
-		fmt.Fprintf(w, "    rule:        %s\n", f.RuleID)
+		fmt.Fprintf(w, "    rule:        %s\n", Clean(f.RuleID))
 		if f.Verification != "" {
 			fmt.Fprintf(w, "    verified:    %s\n", verification(f))
 		}
@@ -51,7 +51,7 @@ func Text(w io.Writer, findings []scan.Finding, o Options) error {
 			fmt.Fprintf(w, "    occurrences: %d in this file, lines %s\n", f.Occurrences, lineList(f.Lines))
 		}
 		if f.Commit != "" {
-			fmt.Fprintf(w, "    commit:      %s (%s, %s)\n", f.Commit, f.Author, f.Date)
+			fmt.Fprintf(w, "    commit:      %s (%s, %s)\n", f.Commit, Clean(f.Author), Clean(f.Date))
 		}
 		fmt.Fprintf(w, "    fingerprint: %s\n\n", f.Fingerprint)
 	}
@@ -287,9 +287,9 @@ func Markdown(w io.Writer, findings []scan.Finding) error {
 	fmt.Fprintln(w, "| Severity | Location | Finding | Secret | Commit |")
 	fmt.Fprintln(w, "| --- | --- | --- | --- | --- |")
 	for _, f := range findings {
-		loc := f.File
+		loc := Clean(f.File)
 		if f.Line > 0 {
-			loc = fmt.Sprintf("%s:%d", f.File, f.Line)
+			loc = fmt.Sprintf("%s:%d", loc, f.Line)
 		}
 		commit := ""
 		if len(f.Commit) >= 7 {
@@ -297,7 +297,7 @@ func Markdown(w io.Writer, findings []scan.Finding) error {
 		}
 		secret := ""
 		if f.Secret != "" {
-			secret = "`" + cell(f.Secret) + "`"
+			secret = "`" + cell(Clean(f.Secret)) + "`"
 		}
 		desc := f.Description
 		if f.Verification != "" {
