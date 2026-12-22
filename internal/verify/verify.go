@@ -75,7 +75,9 @@ var github = check{method: "GET", url: "https://api.github.com/user", header: be
 
 // Every endpoint below was last checked on 2026-12-22 to exist and to refuse a request with
 // no key or a made-up one (401, or Slack's {"ok":false}, Discord's 404 "Unknown Webhook",
-// Telegram's 401). Stripe and Anthropic could not be reached from that environment.
+// Telegram's 401). Stripe and Anthropic could not be reached from that environment; their
+// requests follow their API references (GET /v1/balance with the key as the basic-auth user;
+// GET /v1/models with x-api-key and anthropic-version: 2023-06-01).
 //
 // checks maps rule IDs to their provider's check. Only APIs with a read-only identity or
 // listing endpoint are here; a key that needs a second value (an AWS secret key needs its key
@@ -118,6 +120,13 @@ var checks = map[string]check{
 			var r struct{ Errors []any }
 			return json.Unmarshal(b, &r) == nil && len(r.Errors) == 0
 		}},
+}
+
+// forbiddenMeansValid lists the providers whose documented errors separate an unknown key
+// (401) from a known key that may not do this (403).
+var forbiddenMeansValid = map[string]bool{
+	"stripe-secret-key": true, "anthropic-api-key": true,
+	"gitlab-pat": true, "github-pat": true, "github-fine-grained-pat": true, "github-token": true,
 }
 
 // Supported reports whether a job for this rule ID can be checked.
@@ -211,6 +220,11 @@ func (v *Verifier) Check(ctx context.Context, ruleID, key string) Result {
 	case resp.StatusCode == 400 && ruleID == "linear-api-key" && strings.Contains(string(b), "AUTHENTICATION"):
 		// Linear answers a bad key with 400 and a GraphQL authentication error
 		return Result{Status: Rejected, Host: u.Host, Detail: "HTTP 400"}
+	case resp.StatusCode == 403 && forbiddenMeansValid[ruleID]:
+		// These APIs answer 401 to a bad key and 403 to a good key that lacks a permission,
+		// such as a Stripe restricted key without balance access or a GitLab token without
+		// read_user: the key works, so it is live.
+		return Result{Status: Live, Host: u.Host, Detail: "HTTP 403: valid key without this permission"}
 	case resp.StatusCode == 401 || resp.StatusCode == 403 || (resp.StatusCode == 404 && c.endpoint != nil):
 		return Result{Status: Rejected, Host: u.Host, Detail: fmt.Sprintf("HTTP %d", resp.StatusCode)}
 	}

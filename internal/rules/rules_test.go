@@ -283,3 +283,29 @@ func TestStructuralRules(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchLongAgreesWithMatch(t *testing.T) {
+	byID := map[string]*rules.Rule{}
+	for _, r := range rules.Builtin() {
+		byID[r.ID] = r
+	}
+	stripe := byID["stripe-secret-key"]
+	key := td.J("sk", "_live_", td.Rand(7, 32, td.Alnum))
+	pad := strings.Repeat("x=1;", 3000) // 12 kB, well past LongLine
+	for _, line := range []string{
+		pad + `k="` + key + `";` + pad, // far from both ends
+		key + pad,                      // at the start
+		pad + key,                      // at the end
+		pad + strings.Repeat("a", 9000) + key + strings.Repeat("b", 9000), // run that crosses a window edge
+	} {
+		got, want := stripe.MatchLong(line, strings.ToLower(line)), stripe.Match(line)
+		if len(got) != len(want) {
+			t.Fatalf("MatchLong found %d, Match %d", len(got), len(want))
+		}
+		for i := range got {
+			if got[i].Secret != want[i].Secret || got[i].Start != want[i].Start {
+				t.Errorf("MatchLong %+v, Match %+v", got[i], want[i])
+			}
+		}
+	}
+}

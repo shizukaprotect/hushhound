@@ -10,7 +10,7 @@ type Prefilter struct {
 	// to sit in the CPU cache.
 	class  [256]uint8
 	width  int32
-	table  []int32 // table[state*width + class]
+	table  []int32 // table[state*width + class] = next*width, complemented if keywords end there
 	delta  [][256]int32
 	out    [][]int32 // rule indices whose keyword ends in this state (suffixes merged in)
 	always []int32   // rules without keywords run on every line
@@ -102,7 +102,14 @@ func NewPrefilter(rs []*Rule) *Prefilter {
 	p.table = make([]int32, int32(len(p.delta))*p.width)
 	for s := range p.delta {
 		for c := int32(0); c < p.width; c++ {
-			p.table[int32(s)*p.width+c] = p.delta[s][rep[c]]
+			// entries hold the next state's row offset; a state where keywords end is
+			// stored complemented (negative), so the scan tests one sign per byte
+			n := p.delta[s][rep[c]]
+			v := n * p.width
+			if p.out[n] != nil {
+				v = ^v
+			}
+			p.table[int32(s)*p.width+c] = v
 		}
 	}
 	p.delta = nil
@@ -114,12 +121,15 @@ func NewPrefilter(rs []*Rule) *Prefilter {
 // seen is scratch space reused between calls (len(seen) >= number of rules).
 func (p *Prefilter) Candidates(lower string, seen []bool) []*Rule {
 	var hits []int32
-	s := int32(0)
+	off := int32(0)
+	table, class := p.table, &p.class
 	for i := 0; i < len(lower); i++ {
-		s = p.table[s*p.width+int32(p.class[lower[i]])]
-		if o := p.out[s]; o != nil {
-			hits = append(hits, o...)
+		v := table[off+int32(class[lower[i]])]
+		if v < 0 {
+			v = ^v
+			hits = append(hits, p.out[v/p.width]...)
 		}
+		off = v
 	}
 	if len(hits) == 0 && len(p.always) == 0 {
 		return nil

@@ -17,15 +17,22 @@ const (
 	maxBase64 = 4096
 )
 
-func base64Byte(c byte) bool {
-	return c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '+' || c == '/' || c == '-' || c == '_'
-}
+func base64Byte(c byte) bool { return base64Set[c] }
+
+var base64Set = func() (t [256]bool) {
+	for c := 0; c < 256; c++ {
+		t[c] = c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '+' || c == '/' || c == '-' || c == '_'
+	}
+	return
+}()
 
 // encodedFindings decodes the base64 runs on a line and scans what they decode to. A generic
 // finding on the encoded run itself gives way to the decoded, specific one.
 func (s *Scanner) encodedFindings(file string, lineNo int, line string, inTest bool, found []Finding) []Finding {
 	var out []Finding
 	var runs []string
+	var specific []Finding
+	specificDone := false
 	for i := 0; i < len(line); {
 		if !base64Byte(line[i]) {
 			i++
@@ -41,7 +48,13 @@ func (s *Scanner) encodedFindings(file string, lineNo int, line string, inTest b
 		}
 		start := i
 		i = j
-		if len(run) < minBase64 || len(run) > maxBase64 || insideFound(run, specificOnly(found)) || !mixedCase(run) {
+		if len(run) < minBase64 || len(run) > maxBase64 || !mixedCase(run) {
+			continue
+		}
+		if !specificDone {
+			specific, specificDone = specificOnly(found), true
+		}
+		if insideFound(run, specific) {
 			continue
 		}
 		text, ok := decodeBase64(run)

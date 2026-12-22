@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"hash/crc32"
 	"regexp"
+	"sort"
 	"strings"
 	"unicode/utf8"
 )
@@ -82,17 +83,27 @@ func (r *Rule) FindAll(line, lower string) []Match {
 // Match runs the rule's regex and checks on a line whose keywords were already found (the
 // scanner's prefilter does that for all rules at once).
 func (r *Rule) Match(line string) []Match {
-	if r.Pre != nil && !r.Pre(line) {
-		return nil
+	out, _ := r.match(line, 0, len(line), line)
+	return out
+}
+
+// match runs the rule on line[from:to]. edge reports a regex match that touched a cut that
+// is not the end of the line, where the window may have shortened or split a secret.
+func (r *Rule) match(line string, from, to int, _ string) (out []Match, edge bool) {
+	if r.Pre != nil && !r.Pre(line[from:to]) {
+		return nil, false
 	}
-	var out []Match
-	for _, idx := range r.Regex.FindAllStringSubmatchIndex(line, -1) {
+	part := line[from:to]
+	for _, idx := range r.Regex.FindAllStringSubmatchIndex(part, -1) {
+		if (idx[0] == 0 && from > 0) || (idx[1] == len(part) && to < len(line)) {
+			return nil, true
+		}
 		s, e := idx[2*r.Group], idx[2*r.Group+1]
 		if s < 0 {
 			continue
 		}
-		secret := line[s:e]
-		if r.Reject != nil && r.Reject.MatchString(line[idx[0]:idx[1]]) {
+		secret := part[s:e]
+		if r.Reject != nil && r.Reject.MatchString(part[idx[0]:idx[1]]) {
 			continue
 		}
 		if r.Entropy && !LooksRandom(secret) {
@@ -101,7 +112,62 @@ func (r *Rule) Match(line string) []Match {
 		if r.Check != nil && !r.Check(secret) {
 			continue
 		}
-		out = append(out, Match{Rule: r, Secret: secret, Start: s})
+		out = append(out, Match{Rule: r, Secret: secret, Start: from + s})
+	}
+	return out, false
+}
+
+// LongLine is the length past which MatchLong looks only near the rule's keywords.
+const LongLine = 4096
+
+// Window sizes around a keyword: a secret's name or scheme sits shortly before it, and a
+// private key or a long token can follow for several kilobytes.
+const (
+	windowBefore = 1024
+	windowAfter  = 8192
+)
+
+// MatchLong is Match for a line that may be very long, such as minified code or a line of
+// an archive. lower is the line in ASCII lower case. Past LongLine bytes it runs the regex
+// only in windows around the rule's keywords, since running a regex over a whole
+// megabyte-long line for each candidate rule is most of the cost of a scan. A match that
+// reaches the edge of a window is checked again on the whole line.
+func (r *Rule) MatchLong(line, lower string) []Match {
+	if len(line) <= LongLine || len(r.Keywords) == 0 || len(lower) != len(line) {
+		return r.Match(line)
+	}
+	var spans [][2]int
+	for _, k := range r.Keywords {
+		for off := 0; ; {
+			i := strings.Index(lower[off:], k)
+			if i < 0 {
+				break
+			}
+			p := off + i
+			spans = append(spans, [2]int{max(0, p-windowBefore), min(len(line), p+len(k)+windowAfter)})
+			off = p + len(k)
+		}
+	}
+	if len(spans) == 0 {
+		return r.Match(line)
+	}
+	sort.Slice(spans, func(i, j int) bool { return spans[i][0] < spans[j][0] })
+	merged := spans[:1]
+	for _, w := range spans[1:] {
+		last := &merged[len(merged)-1]
+		if w[0] <= last[1] {
+			last[1] = max(last[1], w[1])
+		} else {
+			merged = append(merged, w)
+		}
+	}
+	var out []Match
+	for _, w := range merged {
+		ms, edge := r.match(line, w[0], w[1], lower)
+		if edge {
+			return r.Match(line)
+		}
+		out = append(out, ms...)
 	}
 	return out
 }

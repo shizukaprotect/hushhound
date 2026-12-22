@@ -183,3 +183,17 @@ func TestLinearBadKey(t *testing.T) {
 		t.Errorf("%+v", r)
 	}
 }
+
+func TestForbiddenMeansValidOnlyWhereDocumented(t *testing.T) {
+	v, _ := newFake(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(403)
+		w.Write([]byte(`{"error":{"type":"permission_error"}}`))
+	})
+	ctx := context.Background()
+	if r := v.Check(ctx, "stripe-secret-key", "rk_live_x"); r.Status != Live {
+		t.Errorf("Stripe restricted key without balance access: %+v", r)
+	}
+	if r := v.Check(ctx, "sendgrid-api-key", "SG.x"); r.Status != Rejected {
+		t.Errorf("SendGrid 403: %+v", r)
+	}
+}

@@ -1,101 +1,99 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="820" height="770" viewBox="0 0 820 770" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
 <text x="110" y="28" font-size="17" font-weight="600" fill="#1f2328">Scan time, seconds (lower is better)</text>
-<rect x="110" y="42" width="12" height="12" rx="2" fill="#cf222e"/><text x="128" y="52" font-size="13" fill="#1f2328">hushhound 0.11</text>
+<rect x="110" y="42" width="12" height="12" rx="2" fill="#cf222e"/><text x="128" y="52" font-size="13" fill="#1f2328">hushhound 0.12</text>
 <rect x="310" y="42" width="12" height="12" rx="2" fill="#0969da"/><text x="328" y="52" font-size="13" fill="#1f2328">Nosey Parker 0.24</text>
 <rect x="510" y="42" width="12" height="12" rx="2" fill="#1a7f37"/><text x="528" y="52" font-size="13" fill="#1f2328">Kingfisher 2.23</text>
 <rect x="110" y="62" width="12" height="12" rx="2" fill="#8c959f"/><text x="128" y="72" font-size="13" fill="#1f2328">gitleaks 8.30</text>
 <rect x="310" y="62" width="12" height="12" rx="2" fill="#bf8700"/><text x="328" y="72" font-size="13" fill="#1f2328">trufflehog 3.100</text>
 <line x1="110.0" y1="86" x2="110.0" y2="704" stroke="#d1d9e0" stroke-width="1"/>
 <text x="110.0" y="722" font-size="12" fill="#59636e" text-anchor="middle">0 s</text>
-<line x1="218.3" y1="86" x2="218.3" y2="704" stroke="#d1d9e0" stroke-width="1"/>
-<text x="218.3" y="722" font-size="12" fill="#59636e" text-anchor="middle">2 s</text>
-<line x1="326.7" y1="86" x2="326.7" y2="704" stroke="#d1d9e0" stroke-width="1"/>
-<text x="326.7" y="722" font-size="12" fill="#59636e" text-anchor="middle">4 s</text>
-<line x1="435.0" y1="86" x2="435.0" y2="704" stroke="#d1d9e0" stroke-width="1"/>
-<text x="435.0" y="722" font-size="12" fill="#59636e" text-anchor="middle">6 s</text>
-<line x1="543.3" y1="86" x2="543.3" y2="704" stroke="#d1d9e0" stroke-width="1"/>
-<text x="543.3" y="722" font-size="12" fill="#59636e" text-anchor="middle">8 s</text>
-<line x1="651.7" y1="86" x2="651.7" y2="704" stroke="#d1d9e0" stroke-width="1"/>
-<text x="651.7" y="722" font-size="12" fill="#59636e" text-anchor="middle">10 s</text>
+<line x1="240.0" y1="86" x2="240.0" y2="704" stroke="#d1d9e0" stroke-width="1"/>
+<text x="240.0" y="722" font-size="12" fill="#59636e" text-anchor="middle">2 s</text>
+<line x1="370.0" y1="86" x2="370.0" y2="704" stroke="#d1d9e0" stroke-width="1"/>
+<text x="370.0" y="722" font-size="12" fill="#59636e" text-anchor="middle">4 s</text>
+<line x1="500.0" y1="86" x2="500.0" y2="704" stroke="#d1d9e0" stroke-width="1"/>
+<text x="500.0" y="722" font-size="12" fill="#59636e" text-anchor="middle">6 s</text>
+<line x1="630.0" y1="86" x2="630.0" y2="704" stroke="#d1d9e0" stroke-width="1"/>
+<text x="630.0" y="722" font-size="12" fill="#59636e" text-anchor="middle">8 s</text>
 <line x1="760.0" y1="86" x2="760.0" y2="704" stroke="#d1d9e0" stroke-width="1"/>
-<text x="760.0" y="722" font-size="12" fill="#59636e" text-anchor="middle">12 s</text>
+<text x="760.0" y="722" font-size="12" fill="#59636e" text-anchor="middle">10 s</text>
 <text x="100" y="130" font-size="13" fill="#1f2328" text-anchor="end">Go stdlib</text>
-<rect x="110" y="92" width="156.7" height="13" rx="3" fill="#cf222e"/>
-<text x="272.7" y="103" font-size="11.5" fill="#1f2328">2.89</text>
-<rect x="110" y="107" width="52.2" height="13" rx="3" fill="#0969da"/>
-<text x="168.2" y="118" font-size="11.5" fill="#59636e">0.96</text>
-<rect x="110" y="122" width="132.7" height="13" rx="3" fill="#1a7f37"/>
-<text x="248.7" y="133" font-size="11.5" fill="#59636e">2.45</text>
-<rect x="110" y="137" width="283.9" height="13" rx="3" fill="#8c959f"/>
-<text x="399.9" y="148" font-size="11.5" fill="#59636e">5.24</text>
-<rect x="110" y="152" width="610.7" height="13" rx="3" fill="#bf8700"/>
-<text x="726.7" y="163" font-size="11.5" fill="#59636e">11.28</text>
+<rect x="110" y="92" width="72.9" height="13" rx="3" fill="#cf222e"/>
+<text x="188.9" y="103" font-size="11.5" fill="#1f2328">1.12</text>
+<rect x="110" y="107" width="48.8" height="13" rx="3" fill="#0969da"/>
+<text x="164.8" y="118" font-size="11.5" fill="#59636e">0.75</text>
+<rect x="110" y="122" width="117.1" height="13" rx="3" fill="#1a7f37"/>
+<text x="233.1" y="133" font-size="11.5" fill="#59636e">1.80</text>
+<rect x="110" y="137" width="209.8" height="13" rx="3" fill="#8c959f"/>
+<text x="325.8" y="148" font-size="11.5" fill="#59636e">3.23</text>
+<rect x="110" y="152" width="569.2" height="13" rx="3" fill="#bf8700"/>
+<text x="685.2" y="163" font-size="11.5" fill="#59636e">8.76</text>
 <text x="100" y="216" font-size="13" fill="#1f2328" text-anchor="end">django</text>
-<rect x="110" y="178" width="53.9" height="13" rx="3" fill="#cf222e"/>
-<text x="169.9" y="189" font-size="11.5" fill="#1f2328">0.99</text>
-<rect x="110" y="193" width="46.6" height="13" rx="3" fill="#0969da"/>
-<text x="162.6" y="204" font-size="11.5" fill="#59636e">0.86</text>
-<rect x="110" y="208" width="57.3" height="13" rx="3" fill="#1a7f37"/>
-<text x="173.3" y="219" font-size="11.5" fill="#59636e">1.06</text>
-<rect x="110" y="223" width="180.4" height="13" rx="3" fill="#8c959f"/>
-<text x="296.4" y="234" font-size="11.5" fill="#59636e">3.33</text>
-<rect x="110" y="238" width="296.0" height="13" rx="3" fill="#bf8700"/>
-<text x="412.0" y="249" font-size="11.5" fill="#59636e">5.46</text>
+<rect x="110" y="178" width="40.2" height="13" rx="3" fill="#cf222e"/>
+<text x="156.2" y="189" font-size="11.5" fill="#1f2328">0.62</text>
+<rect x="110" y="193" width="44.0" height="13" rx="3" fill="#0969da"/>
+<text x="160.0" y="204" font-size="11.5" fill="#59636e">0.68</text>
+<rect x="110" y="208" width="51.7" height="13" rx="3" fill="#1a7f37"/>
+<text x="167.7" y="219" font-size="11.5" fill="#59636e">0.80</text>
+<rect x="110" y="223" width="156.0" height="13" rx="3" fill="#8c959f"/>
+<text x="272.0" y="234" font-size="11.5" fill="#59636e">2.40</text>
+<rect x="110" y="238" width="275.7" height="13" rx="3" fill="#bf8700"/>
+<text x="391.7" y="249" font-size="11.5" fill="#59636e">4.24</text>
 <text x="100" y="302" font-size="13" fill="#1f2328" text-anchor="end">react</text>
-<rect x="110" y="264" width="55.6" height="13" rx="3" fill="#cf222e"/>
-<text x="171.6" y="275" font-size="11.5" fill="#1f2328">1.03</text>
-<rect x="110" y="279" width="47.5" height="13" rx="3" fill="#0969da"/>
-<text x="163.5" y="290" font-size="11.5" fill="#59636e">0.88</text>
-<rect x="110" y="294" width="60.0" height="13" rx="3" fill="#1a7f37"/>
-<text x="176.0" y="305" font-size="11.5" fill="#59636e">1.11</text>
-<rect x="110" y="309" width="145.1" height="13" rx="3" fill="#8c959f"/>
-<text x="261.1" y="320" font-size="11.5" fill="#59636e">2.68</text>
-<rect x="110" y="324" width="323.0" height="13" rx="3" fill="#bf8700"/>
-<text x="439.0" y="335" font-size="11.5" fill="#59636e">5.96</text>
+<rect x="110" y="264" width="41.6" height="13" rx="3" fill="#cf222e"/>
+<text x="157.6" y="275" font-size="11.5" fill="#1f2328">0.64</text>
+<rect x="110" y="279" width="41.4" height="13" rx="3" fill="#0969da"/>
+<text x="157.4" y="290" font-size="11.5" fill="#59636e">0.64</text>
+<rect x="110" y="294" width="47.7" height="13" rx="3" fill="#1a7f37"/>
+<text x="163.7" y="305" font-size="11.5" fill="#59636e">0.73</text>
+<rect x="110" y="309" width="119.3" height="13" rx="3" fill="#8c959f"/>
+<text x="235.3" y="320" font-size="11.5" fill="#59636e">1.84</text>
+<rect x="110" y="324" width="257.3" height="13" rx="3" fill="#bf8700"/>
+<text x="373.3" y="335" font-size="11.5" fill="#59636e">3.96</text>
 <text x="100" y="388" font-size="13" fill="#1f2328" text-anchor="end">terraform</text>
-<rect x="110" y="350" width="45.3" height="13" rx="3" fill="#cf222e"/>
-<text x="161.3" y="361" font-size="11.5" fill="#1f2328">0.84</text>
-<rect x="110" y="365" width="41.9" height="13" rx="3" fill="#0969da"/>
-<text x="157.9" y="376" font-size="11.5" fill="#59636e">0.77</text>
-<rect x="110" y="380" width="61.7" height="13" rx="3" fill="#1a7f37"/>
-<text x="177.7" y="391" font-size="11.5" fill="#59636e">1.14</text>
-<rect x="110" y="395" width="115.3" height="13" rx="3" fill="#8c959f"/>
-<text x="231.3" y="406" font-size="11.5" fill="#59636e">2.13</text>
-<rect x="110" y="410" width="209.1" height="13" rx="3" fill="#bf8700"/>
-<text x="325.1" y="421" font-size="11.5" fill="#59636e">3.86</text>
+<rect x="110" y="350" width="28.4" height="13" rx="3" fill="#cf222e"/>
+<text x="144.4" y="361" font-size="11.5" fill="#1f2328">0.44</text>
+<rect x="110" y="365" width="39.4" height="13" rx="3" fill="#0969da"/>
+<text x="155.4" y="376" font-size="11.5" fill="#59636e">0.61</text>
+<rect x="110" y="380" width="47.7" height="13" rx="3" fill="#1a7f37"/>
+<text x="163.7" y="391" font-size="11.5" fill="#59636e">0.73</text>
+<rect x="110" y="395" width="105.1" height="13" rx="3" fill="#8c959f"/>
+<text x="221.1" y="406" font-size="11.5" fill="#59636e">1.62</text>
+<rect x="110" y="410" width="192.9" height="13" rx="3" fill="#bf8700"/>
+<text x="308.9" y="421" font-size="11.5" fill="#59636e">2.97</text>
 <text x="100" y="474" font-size="13" fill="#1f2328" text-anchor="end">fastapi</text>
-<rect x="110" y="436" width="74.5" height="13" rx="3" fill="#cf222e"/>
-<text x="190.5" y="447" font-size="11.5" fill="#1f2328">1.38</text>
-<rect x="110" y="451" width="43.5" height="13" rx="3" fill="#0969da"/>
-<text x="159.5" y="462" font-size="11.5" fill="#59636e">0.80</text>
-<rect x="110" y="466" width="55.1" height="13" rx="3" fill="#1a7f37"/>
-<text x="171.1" y="477" font-size="11.5" fill="#59636e">1.02</text>
-<rect x="110" y="481" width="88.2" height="13" rx="3" fill="#8c959f"/>
-<text x="204.2" y="492" font-size="11.5" fill="#59636e">1.63</text>
-<rect x="110" y="496" width="238.4" height="13" rx="3" fill="#bf8700"/>
-<text x="354.4" y="507" font-size="11.5" fill="#59636e">4.40</text>
+<rect x="110" y="436" width="41.2" height="13" rx="3" fill="#cf222e"/>
+<text x="157.2" y="447" font-size="11.5" fill="#1f2328">0.63</text>
+<rect x="110" y="451" width="39.7" height="13" rx="3" fill="#0969da"/>
+<text x="155.7" y="462" font-size="11.5" fill="#59636e">0.61</text>
+<rect x="110" y="466" width="48.5" height="13" rx="3" fill="#1a7f37"/>
+<text x="164.5" y="477" font-size="11.5" fill="#59636e">0.75</text>
+<rect x="110" y="481" width="82.2" height="13" rx="3" fill="#8c959f"/>
+<text x="198.2" y="492" font-size="11.5" fill="#59636e">1.26</text>
+<rect x="110" y="496" width="211.0" height="13" rx="3" fill="#bf8700"/>
+<text x="327.0" y="507" font-size="11.5" fill="#59636e">3.25</text>
 <text x="100" y="560" font-size="13" fill="#1f2328" text-anchor="end">ansible</text>
-<rect x="110" y="522" width="31.5" height="13" rx="3" fill="#cf222e"/>
-<text x="147.5" y="533" font-size="11.5" fill="#1f2328">0.58</text>
-<rect x="110" y="537" width="42.7" height="13" rx="3" fill="#0969da"/>
-<text x="158.7" y="548" font-size="11.5" fill="#59636e">0.79</text>
-<rect x="110" y="552" width="52.4" height="13" rx="3" fill="#1a7f37"/>
-<text x="168.4" y="563" font-size="11.5" fill="#59636e">0.97</text>
-<rect x="110" y="567" width="121.0" height="13" rx="3" fill="#8c959f"/>
-<text x="237.0" y="578" font-size="11.5" fill="#59636e">2.23</text>
-<rect x="110" y="582" width="199.6" height="13" rx="3" fill="#bf8700"/>
-<text x="315.6" y="593" font-size="11.5" fill="#59636e">3.68</text>
+<rect x="110" y="522" width="25.6" height="13" rx="3" fill="#cf222e"/>
+<text x="141.6" y="533" font-size="11.5" fill="#1f2328">0.39</text>
+<rect x="110" y="537" width="38.1" height="13" rx="3" fill="#0969da"/>
+<text x="154.1" y="548" font-size="11.5" fill="#59636e">0.59</text>
+<rect x="110" y="552" width="46.9" height="13" rx="3" fill="#1a7f37"/>
+<text x="162.9" y="563" font-size="11.5" fill="#59636e">0.72</text>
+<rect x="110" y="567" width="93.6" height="13" rx="3" fill="#8c959f"/>
+<text x="209.6" y="578" font-size="11.5" fill="#59636e">1.44</text>
+<rect x="110" y="582" width="181.1" height="13" rx="3" fill="#bf8700"/>
+<text x="297.1" y="593" font-size="11.5" fill="#59636e">2.79</text>
 <text x="100" y="646" font-size="13" fill="#1f2328" text-anchor="end">rails</text>
-<rect x="110" y="608" width="87.7" height="13" rx="3" fill="#cf222e"/>
-<text x="203.7" y="619" font-size="11.5" fill="#1f2328">1.62</text>
-<rect x="110" y="623" width="43.5" height="13" rx="3" fill="#0969da"/>
-<text x="159.5" y="634" font-size="11.5" fill="#59636e">0.80</text>
-<rect x="110" y="638" width="63.2" height="13" rx="3" fill="#1a7f37"/>
-<text x="179.2" y="649" font-size="11.5" fill="#59636e">1.17</text>
-<rect x="110" y="653" width="146.2" height="13" rx="3" fill="#8c959f"/>
-<text x="262.2" y="664" font-size="11.5" fill="#59636e">2.70</text>
-<rect x="110" y="668" width="251.6" height="13" rx="3" fill="#bf8700"/>
-<text x="367.6" y="679" font-size="11.5" fill="#59636e">4.64</text>
+<rect x="110" y="608" width="46.3" height="13" rx="3" fill="#cf222e"/>
+<text x="162.3" y="619" font-size="11.5" fill="#1f2328">0.71</text>
+<rect x="110" y="623" width="39.6" height="13" rx="3" fill="#0969da"/>
+<text x="155.6" y="634" font-size="11.5" fill="#59636e">0.61</text>
+<rect x="110" y="638" width="48.0" height="13" rx="3" fill="#1a7f37"/>
+<text x="164.0" y="649" font-size="11.5" fill="#59636e">0.74</text>
+<rect x="110" y="653" width="134.3" height="13" rx="3" fill="#8c959f"/>
+<text x="250.3" y="664" font-size="11.5" fill="#59636e">2.07</text>
+<rect x="110" y="668" width="233.6" height="13" rx="3" fill="#bf8700"/>
+<text x="349.6" y="679" font-size="11.5" fill="#59636e">3.59</text>
 <text x="110" y="744" font-size="12" fill="#59636e">2 cores, directory scan, best of three runs. Totals for all 8 codebases:</text>
-<text x="110" y="760" font-size="12" fill="#59636e">hushhound 9.4 s, Nosey Parker 6.5 s, Kingfisher 9.7 s, gitleaks 20.6 s, trufflehog 41.8 s.</text>
+<text x="110" y="760" font-size="12" fill="#59636e">hushhound 4.6 s, Nosey Parker 5.0 s, Kingfisher 6.9 s, gitleaks 14.3 s, trufflehog 31.4 s.</text>
 </svg>

@@ -134,7 +134,20 @@ jobs:
           python3 scripts/update-packages.py "$V" dist/SHA256SUMS
           git add Formula/hushhound.rb bucket/hushhound.json
           if git diff --cached --quiet; then echo "packages up to date"; exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "packages: Homebrew and Scoop for v$V"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
+          # Commit through the Git Data API instead of git push: GitHub signs commits it
+          # creates for the workflow token, so the package commit shows as Verified.
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          base=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$head" --jq .tree.sha)
+          entries=$(for f in Formula/hushhound.rb bucket/hushhound.json; do
+            blob=$(base64 -w0 "$f" | jq -Rs '{content: ., encoding: "base64"}' |
+              gh api "repos/$GITHUB_REPOSITORY/git/blobs" --input - --jq .sha)
+            jq -n --arg p "$f" --arg s "$blob" '{path: $p, mode: "100644", type: "blob", sha: $s}'
+          done | jq -s .)
+          tree=$(jq -n --arg b "$base" --argjson e "$entries" '{base_tree: $b, tree: $e}' |
+            gh api "repos/$GITHUB_REPOSITORY/git/trees" --input - --jq .sha)
+          commit=$(jq -n --arg m "packages: Homebrew and Scoop for v$V" --arg t "$tree" --arg p "$head" \
+              '{message: $m, tree: $t, parents: [$p]}' |
+            gh api "repos/$GITHUB_REPOSITORY/git/commits" --input - --jq .sha)
+          # not forced: if main moved since, the update fails rather than drop a commit
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/main" -f sha="$commit" >/dev/null
+          echo "main -> $commit ($(gh api "repos/$GITHUB_REPOSITORY/git/commits/$commit" --jq .verification.verified))"

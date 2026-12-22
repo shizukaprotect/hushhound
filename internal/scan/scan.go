@@ -177,12 +177,16 @@ func (s *Scanner) ruleFindings(file string, lineNo int, text string, inTest bool
 	s.scratch.Put(buf)
 	var out []Finding
 	mlHit := false
+	lower := ""
+	if len(text) > rules.LongLine {
+		lower = asciiLower(text)
+	}
 	for _, r := range candidates {
 		if r == s.mlMarker {
 			mlHit = true
 			continue
 		}
-		for _, m := range r.Match(text) {
+		for _, m := range r.MatchLong(text, lower) {
 			if s.Config.AllowedSecret(m.Secret) {
 				continue
 			}
@@ -524,4 +528,15 @@ func Sort(fs []Finding) {
 		}
 		return a.RuleID < b.RuleID
 	})
+}
+
+// asciiLower lowers ASCII letters only, so byte offsets stay those of s.
+func asciiLower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if 'A' <= c && c <= 'Z' {
+			b[i] = c + 32
+		}
+	}
+	return string(b)
 }

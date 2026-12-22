@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.12.0] — 2026-12-22
+
+### Changed
+- About twice as fast on code with very long lines. On a line past 4 kB, such as minified
+  JavaScript or a file inside an archive, each rule now runs only near its keywords (1 kB
+  before, 8 kB after); a match that reaches the edge of that window is checked again on the
+  whole line, so results do not change. The keyword scan and base64 decoding are faster too.
+  Total time on the eight benchmark codebases: 4.6 s, now ahead of Nosey Parker
+  (5.0 s). Findings on CredData and on those codebases are identical to 0.11.0.
+- Release: the bot's Homebrew and Scoop commit is made through the GitHub API, which signs it,
+  so it shows as Verified.
+- `--verify`: a Stripe, Anthropic, GitHub or GitLab key that gets HTTP 403 is reported
+  live (the key is valid but lacks a permission, as with a Stripe restricted key), where 403
+  used to count as rejected. Stripe's and Anthropic's requests were checked against their API
+  references.
+
+### Added
+- A second, independent check on Samsung CredSweeper's MIT-licensed test samples
+  (`ml/credsweeper_check.py`): hushhound reports 0.268 of CredSweeper's 653 findings there
+  (`--ml all` 0.400), gitleaks 0.228, Kingfisher 0.198 (0.277 at low confidence).
+
 ## [0.11.0] — 2026-12-22
 
 ### Added
