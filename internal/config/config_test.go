@@ -34,6 +34,11 @@ func TestMistakesAreErrors(t *testing.T) {
 		`{"allow": {"regexes": [".*"]}}`,
 		`{"allow": {"paths": [""]}}`,
 		`{"disable": []} {"disable": ["jwt"]}`,
+		// patterns that leave nothing to scan
+		`{"allow": {"paths": ["**"]}}`, `{"allow": {"paths": ["*"]}}`, `{"allow": {"paths": ["**/*"]}}`,
+		// ids end up in every report, Markdown included
+		"{\"rules\": [{\"id\": \"x`](https://evil.example)\", \"regex\": \"zz\"}]}",
+		`{"rules": [{"id": "a b", "regex": "zz"}]}`, `{"rules": [{"id": "", "regex": "zz"}]}`,
 	} {
 		if load(t, text) == nil {
 			t.Errorf("%s: no error", text)
@@ -42,6 +47,7 @@ func TestMistakesAreErrors(t *testing.T) {
 	for _, text := range []string{
 		`{}`, `{"disable": ["jwt", "ml-secret", "dotenv-file", "a"], "rules": [{"id": "a", "regex": "zz", "severity": "HIGH"}]}` + "\n",
 		"\ufeff" + `{"disable": ["jwt"], "allow": {"paths": ["docs/", "**/x"], "regexes": ["^sk_test_"]}}`,
+		`{"allow": {"paths": ["*.md", "docs/**", "**/testdata/"]}, "rules": [{"id": "corp.api-key_v2", "regex": "zz"}]}`,
 	} {
 		if err := load(t, text); err != nil {
 			t.Errorf("%s: %v", text, err)

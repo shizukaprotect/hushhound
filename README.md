@@ -304,6 +304,29 @@ one version, and a commit SHA (the strongest pin) builds from source with `actio
 
 </details>
 
+<details>
+<summary><b>Pull requests from forks</b></summary>
+
+The scan reads `.hushhound.json` from the checkout, so a pull request can change what is
+scanned: disable a rule or skip a folder. hushhound refuses patterns that skip every file and
+reports how many paths `allow.paths` left out, and the step summary shows text from the config
+as plain text, but review changes to `.hushhound.json` like code. To keep the base branch's
+config whatever a pull request changes, read it from there:
+
+```yaml
+- uses: actions/checkout@v7
+  with:
+    fetch-depth: 0
+- name: hushhound config from the base branch
+  run: git show "origin/${GITHUB_BASE_REF:-main}:.hushhound.json" > "$RUNNER_TEMP/hushhound.json" 2>/dev/null || echo '{}' > "$RUNNER_TEMP/hushhound.json"
+- uses: shizukaprotect/hushhound@v0
+  with:
+    mode: history
+    args: --config ${{ runner.temp }}/hushhound.json
+```
+
+</details>
+
 ## Configuration
 
 Silence one line with a comment:

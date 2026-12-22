@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+### Security
+- The Markdown report, which the action writes to the step summary, showed a custom rule's
+  description as Markdown: a pull request from a fork could put links, images or HTML in the
+  summary through its own `.hushhound.json`. Text from the scanned repository is now escaped,
+  and custom rule ids may hold only letters, digits, dots, dashes and underscores.
+- `allow.paths` patterns that match every file (`**`, `*`) are an error; they made every scan
+  report "No secrets found".
+- Error messages that quote the config (a bad regex, for example) spell out control characters,
+  like the rest of the terminal output.
+
+### Changed
+- `docs/1.0-checklist.md` lists what is left before 1.0.
+- `SECURITY.md` says what hushhound promises and what it does not, and where advisories are
+  published. The README explains how to keep a fork's pull request from changing the config.
+
 ## [0.16.0] — 2026-12-22
 
 ### Security
