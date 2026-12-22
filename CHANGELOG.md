@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-12-22
+
 ### Security
 - `hushhound history . --output report.json`, with the flag after the path, passed the flag to git:
   the whole history was written to that file, secrets included, and hushhound reported "No
