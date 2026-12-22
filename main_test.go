@@ -322,14 +322,21 @@ func TestInstallHookKeepsAddedLines(t *testing.T) {
 	if err := os.Chmod(hook, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if runtime.GOOS != "windows" {
+		// its other lines may come from whoever packed the repository, so it is not made to run
+		code, _, errs := runCLI("install-hook", dir)
+		if info, _ := os.Stat(hook); code != exitError || !strings.Contains(errs, "not executable") || info.Mode()&0o111 != 0 {
+			t.Errorf("exit %d, mode %v, %s", code, info.Mode(), errs)
+		}
+	}
+	if err := os.Chmod(hook, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	if code, _, errs := runCLI("install-hook", dir); code != exitClean {
 		t.Fatal(errs)
 	}
 	if got, _ := os.ReadFile(hook); string(got) != mine {
 		t.Errorf("the hook was overwritten: %s", got)
-	}
-	if info, _ := os.Stat(hook); runtime.GOOS != "windows" && info.Mode()&0o100 == 0 {
-		t.Error("the hook is still not executable, so git would ignore it")
 	}
 }
 

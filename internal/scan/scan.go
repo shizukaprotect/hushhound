@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"math"
@@ -224,6 +225,7 @@ type Scanner struct {
 	MLAll bool
 
 	tooLarge atomic.Int64 // files not scanned because of their size
+	packed   atomic.Int64 // files compressed in a format hushhound cannot read
 	nested   atomic.Int64 // submodules and other repositories inside the scanned one
 	skipped  sync.Map     // paths left out because of allow.paths
 	silenced sync.Map     // values left out because of allow.regexes
@@ -476,11 +478,20 @@ func (s *Scanner) ScanReader(file string, r io.Reader) ([]Finding, error) {
 	defer func() { br.Reset(nil); readers.Put(br) }()
 	head, _ := br.Peek(8192)
 	if order := utf16Order(head); order != nil {
-		text, err := decodeUTF16(br, order, s.MaxFileSize)
-		if err != nil {
-			return nil, err
+		raw, rerr := io.ReadAll(io.LimitReader(br, s.MaxFileSize)) // what was read before an error counts
+		text := string(raw)
+		if bytes.IndexByte(raw, 0) >= 0 {
+			text = decodeUTF16(raw, order)
+		} else if len(raw) >= 2 {
+			// UTF-16 has NUL bytes in every line end and space. Without any, the byte order
+			// mark is a decoration on ordinary text.
+			text = text[2:]
 		}
-		return s.ScanReader(file, strings.NewReader(text))
+		fs, err := s.ScanReader(file, strings.NewReader(text))
+		if rerr != nil {
+			err = rerr
+		}
+		return fs, err
 	}
 	if bytes.IndexByte(head, 0) >= 0 {
 		return nil, nil
@@ -555,7 +566,7 @@ func (p *pemTracker) watch(base int, found []Finding, text string) {
 		if f.Encoding != "" {
 			// the whole key is on this line: base64 of a PEM file, as in a Kubernetes secret
 			k.fold(f, f.encoded)
-			continue
+			continue // the lines after it are not part of it
 		}
 		if f.start >= 0 {
 			// the whole key on one line, with \n for line ends, as in JSON, or so short that its
@@ -568,7 +579,9 @@ func (p *pemTracker) watch(base int, found []Finding, text string) {
 				continue
 			}
 		}
-		p.pending = append(p.pending, k)
+		// the lines that follow belong to the last header on this one; keeping every header
+		// would copy them once for each
+		p.pending = append(p.pending[:0], k)
 	}
 }
 
@@ -582,6 +595,7 @@ func (p *pemTracker) next(out []Finding, line string) {
 		return
 	}
 	line = strings.TrimSpace(line)
+	line = line[:min(len(line), 1024)] // enough to tell keys apart
 	kept := p.pending[:0]
 	for _, k := range p.pending {
 		k.seen++
@@ -660,18 +674,28 @@ func (s *Scanner) scanFile(path, display string) ([]Finding, error) {
 	defer f.Close()
 	head := make([]byte, 512)
 	n, _ := io.ReadFull(f, head)
+	var unreadable error
 	if kind := sniff(head[:n]); kind != notArchive && !s.NoArchives {
-		more, err := s.scanArchiveFile(path, filepath.ToSlash(display), kind)
-		return append(out, more...), err
+		more, opened, err := s.scanArchive(f, info.Size(), filepath.ToSlash(display), kind)
+		if opened {
+			return append(out, more...), err
+		}
+		// it only starts like an archive: read it as the text it may be, and say so
+		unreadable = fmt.Errorf("%s: %w", filepath.ToSlash(display), errUnreadable)
+	} else if kind == notArchive && packed(head[:n]) {
+		s.packed.Add(1) // and read on: text can start like this, and what is packed is binary
 	}
 	if info.Size() > s.MaxFileSize {
 		s.tooLarge.Add(1)
-		return out, nil
+		return out, unreadable
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
 		return out, err
 	}
 	more, err := s.ScanReader(filepath.ToSlash(display), f)
+	if err == nil {
+		err = unreadable
+	}
 	return append(out, more...), err
 }
 
@@ -688,9 +712,17 @@ func ListFiles(root string, useGit bool) ([]string, error) {
 
 // listFiles is ListFiles that also returns why some directories could not be read.
 func listFiles(root string, useGit bool) (files []string, errs []error) {
-	if useGit && IsGitRepo(root) {
-		if files, err := gitFiles(root); err == nil {
-			return files, nil
+	if useGit {
+		inside, problem := gitProblem(root)
+		if inside {
+			files, notes, err := gitFiles(root)
+			if err == nil {
+				return files, notes
+			}
+			problem = err
+		}
+		if problem != nil {
+			errs = append(errs, fmt.Errorf("git could not list the files (%w); walked the directory instead, without node_modules, .venv, .vscode and similar folders, even if they are tracked", problem))
 		}
 	}
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
@@ -743,7 +775,7 @@ func (s *Scanner) ScanDir(root string, useGit bool) ([]Finding, []error) {
 		}()
 	}
 	for _, f := range files {
-		if config.IsConfigFile(f) || s.excluded(f) {
+		if s.excluded(f) {
 			continue
 		}
 		jobs <- f
@@ -785,6 +817,10 @@ func asciiLower(s string) string {
 // TooLarge is how many files this scanner left out because they were larger than MaxFileSize
 // (or, for archives, MaxArchiveSize).
 func (s *Scanner) TooLarge() int64 { return s.tooLarge.Load() }
+
+// Packed is how many files were left out because they are compressed with xz, bzip2, zstd, 7-Zip
+// or RAR, which hushhound does not read.
+func (s *Scanner) Packed() int64 { return s.packed.Load() }
 
 // Nested is how many submodules and other repositories inside the scanned one were left out.
 func (s *Scanner) Nested() int64 { return s.nested.Load() }
@@ -856,13 +892,8 @@ func utf16Order(head []byte) func([]byte) uint16 {
 	return nil
 }
 
-// decodeUTF16 reads at most max bytes of UTF-16 and returns them as UTF-8, without a byte order
-// mark.
-func decodeUTF16(r io.Reader, order func([]byte) uint16, max int64) (string, error) {
-	raw, err := io.ReadAll(io.LimitReader(r, max))
-	if err != nil {
-		return "", err
-	}
+// decodeUTF16 returns UTF-16 as UTF-8, without a byte order mark.
+func decodeUTF16(raw []byte, order func([]byte) uint16) string {
 	units := make([]uint16, 0, len(raw)/2)
 	for i := 0; i+1 < len(raw); i += 2 {
 		units = append(units, order(raw[i:i+2]))
@@ -870,5 +901,5 @@ func decodeUTF16(r io.Reader, order func([]byte) uint16, max int64) (string, err
 	if len(units) > 0 && units[0] == 0xFEFF {
 		units = units[1:]
 	}
-	return string(utf16.Decode(units)), nil
+	return string(utf16.Decode(units))
 }

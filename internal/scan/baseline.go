@@ -20,11 +20,23 @@ type Baseline struct {
 	Fingerprints []string `json:"fingerprints"`
 }
 
+const maxBaselineSize = 32 << 20 // a million findings
+
 // LoadBaseline reads a baseline file.
 func LoadBaseline(path string) (map[string]bool, error) {
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
+	}
+	defer f.Close()
+	// a baseline is usually read from the scanned repository, which could have a link to an
+	// endless file in its place
+	data, err := io.ReadAll(io.LimitReader(f, maxBaselineSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxBaselineSize {
+		return nil, fmt.Errorf("%s: larger than %d MiB, which no baseline is", path, maxBaselineSize>>20)
 	}
 	var b Baseline
 	if err := json.Unmarshal(data, &b); err != nil {

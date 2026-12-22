@@ -14,6 +14,7 @@ import (
 // at the end of this one.
 type diffText struct {
 	order  binary.ByteOrder // set once the file is known to be UTF-16
+	bom    binary.ByteOrder // what a byte order mark says, until a NUL byte bears it out
 	peeked int              // bytes checked so far; ScanReader looks at binaryPeek too
 	nul    bool             // saw NULs that do not say yet whether this is UTF-16 or binary
 }
@@ -26,10 +27,16 @@ func (d *diffText) next(line string) (text string, isBinary bool) {
 		d.peeked += len(line) + 1
 		switch {
 		case first && strings.HasPrefix(line, "\xff\xfe"):
-			d.order = binary.LittleEndian
+			d.bom = binary.LittleEndian
 		case first && strings.HasPrefix(line, "\xfe\xff"):
-			d.order = binary.BigEndian
-		case strings.IndexByte(head, 0) >= 0:
+			d.bom = binary.BigEndian
+		}
+		switch {
+		case strings.IndexByte(head, 0) < 0:
+			// no NUL byte yet: ordinary text, whatever mark it starts with
+		case d.bom != nil:
+			d.order = d.bom
+		default:
 			if len(line) < 16 {
 				d.nul = true // too short to judge, and too short to hold a secret
 				return "", false

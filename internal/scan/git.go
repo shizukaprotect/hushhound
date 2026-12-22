@@ -3,11 +3,13 @@ package scan
 import (
 	"bufio"
 	"bytes"
+	"errors"
 	"fmt"
-	"github.com/shizukaprotect/hushhound/internal/config"
 	"io"
 	"os"
 	"os/exec"
+	"path"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,11 +23,14 @@ var gitOverrides = []string{
 	"core.fsmonitor=false",
 	"log.showSignature=false", // runs gpg.program
 	"core.hooksPath=" + os.DevNull,
+	"core.commitGraph=false", // a cache in .git that can claim a commit has no parents
 	// these would hide changes from the scan or change the format it parses
 	"core.quotePath=false",
 	"core.bigFileThreshold=512m",
 	"diff.noprefix=false",
 	"diff.mnemonicPrefix=false",
+	"diff.srcPrefix=a/", // git 2.45 and later
+	"diff.dstPrefix=b/",
 	"diff.relative=false",
 	"diff.submodule=short",
 	"diff.suppressBlankEmpty=false",
@@ -45,14 +50,36 @@ func gitCmd(dir string, args ...string) *exec.Cmd {
 	}
 	cmd := exec.Command("git", append(base, args...)...)
 	cmd.Env = append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "GIT_ALLOW_PROTOCOL=",
-		"GIT_NO_REPLACE_OBJECTS=1") // refs/replace can show a clean file in place of the real one
+		"GIT_NO_REPLACE_OBJECTS=1", // refs/replace can show a clean file in place of the real one
+		"GIT_GRAFT_FILE=/dev/null", // .git/info/grafts can cut commits off; git knows this name on Windows too
+		"LC_ALL=C")                 // messages are compared in gitProblem and gitError
 	return cmd
 }
 
-// IsGitRepo reports whether dir is inside a git work tree.
-func IsGitRepo(dir string) bool {
-	out, err := gitCmd(dir, "rev-parse", "--is-inside-work-tree").Output()
-	return err == nil && strings.TrimSpace(string(out)) == "true"
+// gitProblem reports whether dir is inside a git work tree. If there is a repository that git
+// cannot or will not read (another owner, a damaged one), it returns why.
+func gitProblem(dir string) (inside bool, problem error) {
+	var stderr bytes.Buffer
+	cmd := gitCmd(dir, "rev-parse", "--is-inside-work-tree")
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err == nil {
+		if strings.TrimSpace(string(out)) == "true" {
+			return true, nil
+		}
+		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+			return false, errors.New("its configuration says that the files here are not its work tree")
+		}
+		return false, nil // a bare repository
+	}
+	reason, _, _ := strings.Cut(strings.TrimPrefix(strings.TrimSpace(stderr.String()), "fatal: "), "\n")
+	if reason == "" {
+		reason = err.Error() // git is not installed
+	}
+	if _, serr := os.Lstat(filepath.Join(dir, ".git")); serr != nil && (stderr.Len() == 0 || strings.Contains(reason, "not a git repository")) {
+		return false, nil // a plain directory
+	}
+	return false, errors.New(reason)
 }
 
 // CheckRepo returns why git cannot read a repository at dir, bare ones included, or nil. A
@@ -118,20 +145,119 @@ func gitError(what string, err error, stderr string) error {
 	return fmt.Errorf("%s: %v: %s", what, err, stderr)
 }
 
-func gitFiles(root string) ([]string, error) {
-	out, err := gitCmd(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard").Output()
+// Note is an error of ScanDir that is worth knowing but may well be what the user wants.
+type Note string
+
+func (n Note) Error() string { return string(n) }
+
+// gitFiles lists the tracked files under root and the untracked ones that are not ignored.
+// notes says what was left out that nobody looking at the files would expect.
+func gitFiles(root string) (files []string, notes []error, err error) {
+	var stderr bytes.Buffer
+	cmd := gitCmd(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		return nil, err
+		return nil, nil, gitError("git ls-files", err, stderr.String())
 	}
-	var files []string
+	real, err := filepath.Abs(root) // so that links written as absolute paths compare with it
+	if err == nil {
+		real, err = filepath.EvalSymlinks(real)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
 	seen := map[string]bool{}
-	for _, f := range bytes.Split(out, []byte{0}) {
-		if len(f) > 0 && !seen[string(f)] {
-			seen[string(f)] = true
-			files = append(files, string(f))
+	inside := map[string]bool{".": true} // by directory
+	outside, example := 0, ""
+	for _, b := range bytes.Split(out, []byte{0}) {
+		f := string(b)
+		if len(f) == 0 || seen[f] {
+			continue
+		}
+		seen[f] = true
+		dir := path.Dir(f)
+		ok, known := inside[dir]
+		if !known {
+			ok = staysInside(real, dir)
+			inside[dir] = ok
+		}
+		if !ok {
+			outside, example = outside+1, f
+			continue
+		}
+		files = append(files, f)
+	}
+	if outside > 0 {
+		notes = append(notes, fmt.Errorf("%d path(s) lead out of the scanned directory, through a link or an edited index, and were not scanned (%s)", outside, example))
+	}
+	if n := hiddenLocally(root, seen); n > 0 {
+		notes = append(notes, Note(fmt.Sprintf("%d untracked file(s) were not scanned because this repository's .git/info/exclude or core.excludesFile hides them", n)))
+	}
+	return files, notes, nil
+}
+
+// staysInside reports whether dir, a slash-separated path git listed, is inside root once links
+// are followed. git lists d/key.txt also when d has since become a link to somewhere else.
+func staysInside(root, dir string) bool {
+	if strings.HasPrefix(dir, "..") && !filepath.IsLocal(filepath.FromSlash(dir)) {
+		return false
+	}
+	p, err := filepath.EvalSymlinks(filepath.Join(root, filepath.FromSlash(dir)))
+	if err != nil {
+		return true // not there; reading the file will say so
+	}
+	rel, err := filepath.Rel(root, p)
+	return err == nil && filepath.IsLocal(rel)
+}
+
+// hiddenLocally counts untracked files that are ignored by settings inside .git rather than by a
+// .gitignore everybody can see.
+func hiddenLocally(root string, shown map[string]bool) int {
+	excludes := false
+	set, _ := gitCmd(root, "config", "core.excludesFile").Output()
+	own, _ := gitCmd(root, "config", "--global", "--includes", "core.excludesFile").Output()
+	if len(set) > 0 && !bytes.Equal(set, own) {
+		excludes = true
+	} else if out, err := gitCmd(root, "rev-parse", "--git-path", "info/exclude").Output(); err == nil {
+		p := strings.TrimRight(string(out), "\r\n")
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(root, p)
+		}
+		if info, err := os.Stat(p); err == nil && info.Mode().IsRegular() && info.Size() < 1<<20 {
+			data, _ := os.ReadFile(p)
+			for _, l := range strings.Split(string(data), "\n") {
+				l = strings.TrimSpace(l)
+				excludes = excludes || l != "" && l[0] != '#'
+			}
+		} else if err == nil {
+			excludes = true
 		}
 	}
-	return files, nil
+	if !excludes {
+		return 0
+	}
+	out, err := gitCmd(root, "ls-files", "-z", "--others", "--exclude-per-directory=.gitignore").Output()
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, f := range bytes.Split(out, []byte{0}) {
+		if len(f) > 0 && !shown[string(f)] {
+			n++
+		}
+	}
+	return n
+}
+
+// olderStashes returns the stash entries --all does not reach: refs/stash names only the newest,
+// the others are in its reflog.
+func olderStashes(repo string) []string {
+	out, err := gitCmd(repo, "log", "-g", "-n", "1000", "--format=%H", "refs/stash", "--").Output()
+	if err != nil {
+		return nil // no stash
+	}
+	return strings.Fields(string(out))
 }
 
 // commitInfo is filled from the header line hushhound asks git log to print.
@@ -153,6 +279,7 @@ func (s *Scanner) ScanHistory(repo string, revs []string) ([]Finding, error) {
 		"--format=%x00hushhound-commit%x00%H%x00%an%x00%aI"}
 	if len(revs) == 0 {
 		args = append(args, "--all")
+		args = append(args, olderStashes(repo)...)
 	} else {
 		args = append(args, revs...)
 	}
@@ -196,7 +323,7 @@ func (s *Scanner) ScanHistory(repo string, revs []string) ([]Finding, error) {
 // ScanStaged scans what `git commit` is about to record: added lines in the index and the
 // names of files being added. This is what the pre-commit hook runs.
 func (s *Scanner) ScanStaged(repo string) ([]Finding, error) {
-	cmd := gitCmd(repo, "diff", "--cached", "--text", "-U2", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-filter=ACMR")
+	cmd := gitCmd(repo, "diff", "--cached", "--text", "-U2", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-filter=ACMRT")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.StdoutPipe()
@@ -214,7 +341,7 @@ func (s *Scanner) ScanStaged(repo string) ([]Finding, error) {
 	if perr != nil {
 		return nil, perr
 	}
-	names, err := gitCmd(repo, "diff", "--cached", "--name-only", "-z", "--diff-filter=ACR").Output()
+	names, err := gitCmd(repo, "diff", "--cached", "--name-only", "-z", "--diff-filter=ACRT").Output()
 	if err != nil {
 		return nil, err
 	}
@@ -268,18 +395,20 @@ const binaryPeek = 8192
 
 // readLine reads up to and including the next newline, keeping at most max bytes of the line,
 // so that a huge binary file printed by --text does not end up in memory.
-func readLine(br *bufio.Reader, max int) (string, error) {
+// cut reports that there was more.
+func readLine(br *bufio.Reader, max int) (line string, cut bool, err error) {
 	var long []byte
 	for {
 		part, err := br.ReadSlice('\n')
 		if err == nil && long == nil {
-			return string(part), nil
+			return string(part), false, nil
 		}
+		cut = cut || len(long)+len(part) > max
 		if room := max - len(long); room > 0 {
 			long = append(long, part[:min(len(part), room)]...)
 		}
 		if err != bufio.ErrBufferFull {
-			return string(long), err
+			return string(long), cut, err
 		}
 	}
 }
@@ -302,6 +431,9 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 		out      []Finding
 		text     diffText // decodes the current file's added lines
 		content  int      // index in out of the current file's first content finding
+		fromTop  bool     // the current hunk starts at the file's first line
+		nulTop   bool     // so did the one with the first NUL byte
+		mixed    bool     // the current file has NUL bytes, but not at its top
 	)
 	// dropContent removes what was found in a file that turned out to be binary; the finding on
 	// its name stays
@@ -320,14 +452,18 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 	endFile := func() {
 		endHunk()
 		if text.undecided() {
-			dropContent()
+			if nulTop {
+				dropContent()
+			} else {
+				out = append(out[:content], sureOnly(out[content:])...)
+			}
 		}
-		text = diffText{}
+		text, mixed = diffText{}, false
 		content = len(out)
 	}
 	maxLine := int(min(s.MaxFileSize, MaxArchiveSize))
 	for {
-		line, err := readLine(br, maxLine)
+		line, cut, err := readLine(br, maxLine)
 		if line == "" && err != nil {
 			endFile()
 			if err == io.EOF {
@@ -362,7 +498,7 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 				}
 			}
 			file = strings.TrimPrefix(p, "b/")
-			skip = s.excluded(file) || config.IsConfigFile(file)
+			skip = s.excluded(file)
 			inTest = !s.KeepTestSeverity && IsTestPath(file)
 			if !skip && withCommits {
 				for _, f := range s.ScanPath(file) {
@@ -372,14 +508,32 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 			content = len(out)
 		case strings.HasPrefix(line, "@@ "):
 			endHunk()
-			newLine, inHeader = hunkStart(line), false
+			newLine = hunkStart(line)
+			fromTop = inHeader && newLine <= 1
+			inHeader = false
 		case !inHeader && (strings.HasPrefix(line, "+") || strings.HasPrefix(line, " ")) && file != "" && !skip:
 			isNew := line[0] == '+'
+			hadNUL := text.nul
 			added, isBinary := text.next(line[1:])
-			if isBinary {
+			if text.nul && !hadNUL {
+				nulTop = fromTop
+			}
+			if isBinary && fromTop {
 				dropContent()
 				skip = true
 				break
+			}
+			if isBinary || mixed && strings.IndexByte(added, 0) >= 0 {
+				// The diff starts further down, so this may be a text file that has a NUL byte
+				// late in it, which a file scan reads. Leave out this line and unsure findings.
+				mixed = true
+				out = append(out[:content], sureOnly(out[content:])...)
+				pem.pending, key, prev = pem.pending[:0], diffKey{}, diffLine{}
+				newLine++
+				break
+			}
+			if cut && isNew {
+				s.tooLarge.Add(1)
 			}
 			added = strings.TrimRight(added, "\r")
 			pem.next(out, added)
@@ -400,6 +554,9 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 				setNames(prev.text, joined)
 				found = append(found, joined...)
 			}
+			if mixed {
+				found = sureOnly(found)
+			}
 			prev = diffLine{added, isNew, found}
 			pem.watch(len(out), found, added)
 			for _, f := range found {
@@ -412,6 +569,17 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 			return out, nil
 		}
 	}
+}
+
+// sureOnly keeps the findings that rest on a format of their own, not on a name nearby.
+func sureOnly(fs []Finding) []Finding {
+	var out []Finding
+	for _, f := range fs {
+		if f.RuleID != "generic-secret" && f.RuleID != MLRuleID {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // diffLine is the line before the current one in a hunk.

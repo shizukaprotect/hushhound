@@ -41,6 +41,12 @@ the [changelog](CHANGELOG.md) under **Security**.
 - It sends nothing over the network unless you pass `--verify`, and then each key only to its
   own provider's HTTPS API, without following redirects.
 - It writes only where you tell it to (`--output`, `--write-baseline`, `install-hook`), replacing
-  a symbolic link there instead of following it.
+  a symbolic link there instead of following it. That holds for the file itself: if one of the folders
+  in the path is a link, it is followed, so do not write reports into folders of a repository you do
+  not trust (the action refuses a `sarif-file` that leaves the workspace this way). `install-hook` refuses a hooks folder outside the
+  repository unless your own global git configuration names it, and never makes a hook with other
+  lines in it executable.
+- `scan` reads only files inside the directory you name. A `.hushhound.json` that is a link is an
+  error.
 - It does not promise to find every secret. On the Samsung CredData benchmark it finds 44% of
   labelled secrets by default and 60% with `--ml all`; see the README.

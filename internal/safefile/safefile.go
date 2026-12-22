@@ -12,14 +12,16 @@ import (
 )
 
 // Write creates or replaces the file at path with what write produces. The file appears whole
-// or not at all, and a link at path is replaced, not followed. Devices and pipes, such as
-// /dev/stdout, are written to directly. A private file can be read by its owner only.
+// or not at all, and a link at path is replaced, not followed, whatever it points to. Devices
+// and pipes named directly, such as /dev/stdout, are written to. A private file can be read by
+// its owner only.
 func Write(path string, private bool, write func(io.Writer) error) error {
 	mode := os.FileMode(0o666) // less the umask
 	if private {
 		mode = 0o600
 	}
-	if info, err := os.Stat(path); strings.HasPrefix(path, "/dev/") || err == nil && !info.Mode().IsRegular() {
+	info, err := os.Lstat(path)
+	if strings.HasPrefix(path, "/dev/") || err == nil && !info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0 {
 		f, err := os.OpenFile(path, os.O_WRONLY, 0)
 		if err != nil {
 			return err

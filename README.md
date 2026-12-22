@@ -326,8 +326,9 @@ pull request's, read it from there:
 ```
 
 This does not stop a pull request from silencing the scan in other ways: on `pull_request`, GitHub
-runs the workflow file as the pull request has it, and a `hushhound:allow` comment works on any
-line. Look for changes under `.github/workflows` and for new `hushhound:allow` comments in review.
+runs the workflow file as the pull request has it, a `hushhound:allow` comment works on any line,
+and a baseline in the repository can be added to. Look for changes under `.github/workflows`, in the
+baseline and for new `hushhound:allow` comments in review.
 
 </details>
 
@@ -597,12 +598,16 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
 <summary><b>Files, history, matching and testing</b></summary>
 
 - **Files:** in a git repository, `git ls-files` lists what to scan; elsewhere the directory is
-  walked, skipping `node_modules`, `.venv` and similar folders. UTF-16 files (with or without a byte order mark)
+  walked, skipping `node_modules`, `.venv` and similar folders. If git cannot read the repository, or
+  settings inside `.git` hide files, a warning says so. A tracked path that leads out of the
+  directory through a link is not read. UTF-16 files (with or without a byte order mark)
   are decoded and scanned. Binary files and files over 5 MiB (`max_file_size`) are skipped, with
   a warning that says how many were too large, symlinks are not followed, and files are scanned in parallel.
 - **History and staged changes:** hushhound reads `git log -p` and `git diff --cached` and
   scans only added lines, UTF-16 ones too, with two lines around them to recognize a private key
-  replaced under an unchanged header or a string continued on the next line; a merge is compared with its first parent. Git runs with external diff drivers, textconv, pagers, file system monitors and signature
+  replaced under an unchanged header or a string continued on the next line; a merge is compared with its first parent. Every stash is
+  read, and files in `.git` that rewrite the ancestry of commits (grafts, replacement refs, the
+  commit-graph cache) are not believed. Git runs with external diff drivers, textconv, pagers, file system monitors and signature
   checks switched off, and with no network transport allowed, so a partial clone's missing
   objects are an error rather than a download. These are the settings in a repository's own
   `.git/config` known to make git start a program during these commands, and a test checks each
@@ -624,8 +629,10 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
   string literals joined with `+` or `.` are scanned joined, on one line or across two. A
   decoded secret gets the same fingerprint as the plain one in the same file.
 - **Archives:** recognized by their first bytes, not their names, so `docker save` layers
-  count. Up to three levels deep, 1 GiB read and 4 GiB decompressed per archive, with a warning
-  when something is left out. Entries are streamed: an entry
+  count. Up to three levels deep; at most 1 GiB, or 200 times the archive's size if that is less (but
+  never less than 64 MiB), is scanned, and 4 GiB decompressed. A warning says when something is left
+  out: encrypted, damaged or overlapping entries, unknown compression. xz, bzip2, zstd, 7-Zip and RAR
+  files are counted, not read. Entries are streamed: an entry
   larger than `max_file_size` is skipped after a look at its first bytes unless it is itself an
   archive, and a nested zip over 32 MiB goes through a temporary file. A 400 KB zip bomb that
   expands to 400 MB used 19 MB of memory in our test (1.3 GB before 0.15).
