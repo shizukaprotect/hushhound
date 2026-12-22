@@ -7,7 +7,7 @@
 # hushhound
 
 hushhound; dosyalarınızı, git geçmişinizin her commit'ini ve yapmak üzere olduğunuz commit'i API
-anahtarları, token'lar, özel anahtarlar ve parolalar için tarar. 252 kural, kuralların
+anahtarları, token'lar, özel anahtarlar ve parolalar için tarar. 254 kural, kuralların
 yakalamadıkları için yerleşik bir sınıflandırıcı, tek bir program, ağ bağlantısı yok.
 
 Bu sayfa kurulumu ve temel kullanımı anlatır. Kurallar, yapılandırma ve karşılaştırmalı test
@@ -83,7 +83,7 @@ kereliğine atlamak için: `git commit --no-verify`.
 ```yaml
 repos:
   - repo: https://github.com/shizukaprotect/hushhound
-    rev: v0.13.0
+    rev: v0.14.0
     hooks:
       - id: hushhound
 ```
