@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+- Unencrypted OpenSSH private keys were all taken for the same key, because the first line of
+  their body is the same: two in one file were reported as one, and `history` that saw one took
+  the others for it. The same went for some keys written on one line, as in JSON, which were
+  instead split from their own repeats by whatever line followed them.
+
 ## [0.15.0] — 2026-12-22
 
 ### Security
