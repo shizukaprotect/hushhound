@@ -158,6 +158,7 @@ unchanged (0.847 / 0.441 by default).
 - A Turkish README (`README.tr.md`) with installation, quick start, the pre-commit hook and
   the GitHub Action.
 - `--format csv`: one row per finding for spreadsheets, secrets redacted as in every format.
+  First proposed and implemented by @lejeprince in #11.
   Cells that start with `=`, `+`, `-` or `@` get a leading apostrophe so a spreadsheet does not
   run them as formulas.
 - Rule `akamai-edgegrid-token`: Akamai EdgeGrid client and access tokens (`akab-…`) from `.edgerc`
