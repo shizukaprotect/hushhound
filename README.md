@@ -586,7 +586,10 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
   string literals joined with `+` or `.` are scanned joined, on one line or across two. A
   decoded secret keeps the plain secret's fingerprint, so baselines cover both.
 - **Archives:** recognized by their first bytes, not their names, so `docker save` layers
-  count. Up to three levels deep and 1 GiB read per archive; a zip bomb costs time, not memory.
+  count. Up to three levels deep and 1 GiB read per archive. Entries are streamed: an entry
+  larger than `max_file_size` is skipped after a look at its first bytes unless it is itself an
+  archive, and a nested zip over 32 MiB goes through a temporary file. A 400 KB zip bomb that
+  expands to 400 MB used 19 MB of memory in our test (1.3 GB before 0.15).
 - **Testing:** fake secrets are built at run time, so the repository never contains a
   real-looking one. Fuzz tests for the diff parser, line scanner, glob compiler and candidate
   parser run in CI.
