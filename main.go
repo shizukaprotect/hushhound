@@ -165,6 +165,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 			dir = filepath.Dir(target) // scanning one file: its folder holds the config
 		}
 		cfgPath = filepath.Join(dir, config.FileName)
+	} else if _, err := os.Stat(cfgPath); err != nil {
+		// a missing default config is normal; a config named on the command line must exist,
+		// or a typo would silently scan without its allowlist and rules
+		fmt.Fprintln(stderr, "hushhound: --config:", err)
+		return exitError
 	}
 	cfg, err := config.Load(cfgPath)
 	if err != nil {

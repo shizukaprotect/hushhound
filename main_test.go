@@ -231,3 +231,15 @@ func TestAWSPairs(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 }
+
+func TestMissingConfigIsAnError(t *testing.T) {
+	dir, _ := leakyDir(t)
+	code, _, errOut := runCLI("scan", "--no-git", "--config", filepath.Join(dir, "no-such.json"), dir)
+	if code != exitError || !strings.Contains(errOut, "--config") {
+		t.Fatalf("a missing --config file: code %d, stderr %q", code, errOut)
+	}
+	// without --config, a missing default config is fine
+	if code, _, _ := runCLI("scan", "--no-git", dir); code != exitFindings {
+		t.Fatalf("default config: code %d", code)
+	}
+}
