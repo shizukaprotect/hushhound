@@ -28,12 +28,17 @@
   them, but when there are more in a place than the baseline covers, all are reported.
 
 ### Changed
+- `history` and `staged` ask git for two lines of context around each change. git itself takes
+  about twice as long to produce that, so `history` takes 30% longer on express and 85% longer
+  on fastapi.
 - **Breaking:** baselines are version 3; versions 1 and 2 are refused with an explanation. Review
   the findings before writing a new one: 0.15.0 may have hidden some. SARIF uses
   `partialFingerprints` `hushhound/v3`, so GitHub code scanning shows existing alerts once more
   as new.
 
 ### Fixed
+- `staged` and `history` missed a private key that replaced another in the same file, because its
+  header line does not change, and tokens split over two lines, which `scan` found.
 - With a baseline, `staged` misjudged passwords in files whose name starts with a digit and a
   colon (`1:x.py`), which git took for a merge stage.
 - Two or more private keys on one line are told apart.
