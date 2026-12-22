@@ -1,12 +1,14 @@
-// Package report writes findings as text, JSON or SARIF 2.1.0 (for GitHub code scanning).
+// Package report writes findings as text, JSON, CSV or SARIF 2.1.0 (for GitHub code scanning).
 // Secrets are always redacted before they reach any of these unless the caller opts out.
 package report
 
 import (
+	"encoding/csv"
 	"encoding/json"
 	"fmt"
 	"io"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/shizukaprotect/hushhound/internal/rules"
@@ -74,6 +76,31 @@ func JSON(w io.Writer, findings []scan.Finding) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(findings)
+}
+
+// CSV writes a header and one row per finding, for opening in a spreadsheet.
+// Line and column are blank when a finding has no location (for example, a file-name rule).
+func CSV(w io.Writer, findings []scan.Finding) error {
+	cw := csv.NewWriter(w)
+	if err := cw.Write([]string{"rule", "severity", "file", "line", "column", "fingerprint", "secret"}); err != nil {
+		return err
+	}
+	for _, f := range findings {
+		line, column := "", ""
+		if f.Line > 0 {
+			line = strconv.Itoa(f.Line)
+		}
+		if f.Column > 0 {
+			column = strconv.Itoa(f.Column)
+		}
+		if err := cw.Write([]string{
+			f.RuleID, string(f.Severity), f.File, line, column, f.Fingerprint, f.Secret,
+		}); err != nil {
+			return err
+		}
+	}
+	cw.Flush()
+	return cw.Error()
 }
 
 // SARIF 2.1.0, the subset GitHub code scanning reads.

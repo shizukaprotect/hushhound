@@ -2,14 +2,15 @@ package main
 
 import (
 	"bytes"
+	"encoding/csv"
 	"encoding/json"
-	"github.com/shizukaprotect/hushhound/internal/scan"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/shizukaprotect/hushhound/internal/scan"
 	td "github.com/shizukaprotect/hushhound/internal/testdata"
 )
 
@@ -94,6 +95,54 @@ func TestJSONAndSARIF(t *testing.T) {
 	if sarif.Version != "2.1.0" || r.RuleID != "github-pat" || r.Level != "error" ||
 		r.Locations[0].PhysicalLocation.ArtifactLocation.URI != "deploy.sh" || r.Locations[0].PhysicalLocation.Region.StartLine != 1 {
 		t.Fatalf("sarif: %+v", sarif)
+	}
+}
+
+func TestCSV(t *testing.T) {
+	wantHeader := []string{"rule", "severity", "file", "line", "column", "fingerprint", "secret"}
+	dir, tok := leakyDir(t)
+	code, out, _ := runCLI("scan", "--no-git", "--format", "csv", dir)
+	if code != exitFindings {
+		t.Fatalf("exit %d, want %d", code, exitFindings)
+	}
+	rows, err := csv.NewReader(strings.NewReader(out)).ReadAll()
+	if err != nil {
+		t.Fatalf("csv: %v\n%s", err, out)
+	}
+	if len(rows) != 2 || strings.Join(rows[0], ",") != strings.Join(wantHeader, ",") {
+		t.Fatalf("csv header and rows: %v", rows)
+	}
+	row := rows[1]
+	if row[0] != "github-pat" || row[1] != "high" || row[2] != "deploy.sh" ||
+		row[3] != "1" || row[4] != "11" || len(row[5]) != 24 ||
+		!strings.HasPrefix(row[6], tok[:4]+"******") || strings.Contains(out, tok) {
+		t.Fatalf("csv row: %v", row)
+	}
+
+	_, out, _ = runCLI("scan", "--no-git", "--format", "csv", "--no-redact", dir)
+	rows, err = csv.NewReader(strings.NewReader(out)).ReadAll()
+	if err != nil || len(rows) != 2 || rows[1][6] != tok {
+		t.Fatalf("csv --no-redact: %v %v", err, rows)
+	}
+
+	_, out, _ = runCLI("scan", "--no-git", "--format", "csv", t.TempDir())
+	if out != strings.Join(wantHeader, ",")+"\n" {
+		t.Fatalf("csv with no findings: %q", out)
+	}
+
+	// A comma in a file name must stay in its cell, not split a column.
+	commaDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(commaDir, "a,b.sh"), []byte("export GH="+tok+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, out, _ = runCLI("scan", "--no-git", "--format", "csv", commaDir)
+	rows, err = csv.NewReader(strings.NewReader(out)).ReadAll()
+	if err != nil || len(rows) != 2 || rows[1][2] != "a,b.sh" || strings.Contains(out, tok) {
+		t.Fatalf("csv quoting: %v %v\n%s", err, rows, out)
+	}
+
+	if code, out, _ := runCLI("help"); code != exitClean || !strings.Contains(out, "csv") {
+		t.Fatalf("help must list csv: %d %s", code, out)
 	}
 }
 
