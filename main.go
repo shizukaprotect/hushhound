@@ -212,7 +212,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		var errs []error
 		findings, errs = sc.ScanDir(target, !o.noGit)
 		for _, e := range errs {
-			fmt.Fprintln(stderr, "hushhound: warning:", e)
+			fmt.Fprintln(stderr, "hushhound: warning:", report.Clean(e.Error()))
 		}
 	case "history":
 		if !scan.IsGitRepo(target) {
