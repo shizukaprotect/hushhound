@@ -67,9 +67,9 @@ Exit codes: `0` clean, `1` secrets found, `2` error.
 
 | System | 64-bit Intel / AMD | 64-bit ARM |
 | --- | --- | --- |
-| Linux | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.17.0/hushhound_0.17.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.17.0/hushhound_0.17.0_linux_arm64.tar.gz) |
-| macOS | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.17.0/hushhound_0.17.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.17.0/hushhound_0.17.0_darwin_arm64.tar.gz) |
-| Windows | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.17.0/hushhound_0.17.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.17.0/hushhound_0.17.0_windows_arm64.zip) |
+| Linux | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.18.0/hushhound_0.18.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.18.0/hushhound_0.18.0_linux_arm64.tar.gz) |
+| macOS | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.18.0/hushhound_0.18.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.18.0/hushhound_0.18.0_darwin_arm64.tar.gz) |
+| Windows | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.18.0/hushhound_0.18.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.18.0/hushhound_0.18.0_windows_arm64.zip) |
 
 **Homebrew** (macOS, Linux):
 
@@ -100,7 +100,7 @@ docker run --rm -v "$PWD:/repo" ghcr.io/shizukaprotect/hushhound history
 **Linux**
 
 ```sh
-VERSION=0.17.0
+VERSION=0.18.0
 ARCHIVE=hushhound_${VERSION}_linux_amd64       # or linux_arm64
 curl -fsSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -fsSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -112,7 +112,7 @@ sha256sum --check --ignore-missing SHA256SUMS &&
 **macOS**
 
 ```sh
-VERSION=0.17.0
+VERSION=0.18.0
 ARCHIVE=hushhound_${VERSION}_darwin_arm64      # or darwin_amd64 on Intel
 curl -fsSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -fsSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -124,7 +124,7 @@ shasum -a 256 --check --ignore-missing SHA256SUMS &&
 **Windows** (PowerShell)
 
 ```powershell
-$Version = "0.17.0"
+$Version = "0.18.0"
 $Archive = "hushhound_${Version}_windows_amd64"   # or windows_arm64
 Invoke-WebRequest "https://github.com/shizukaprotect/hushhound/releases/download/v$Version/$Archive.zip" -OutFile "$Archive.zip"
 (Get-FileHash "$Archive.zip" -Algorithm SHA256).Hash   # compare with the line in SHA256SUMS
@@ -135,7 +135,7 @@ Expand-Archive "$Archive.zip" -DestinationPath .
 **Build provenance:** every release file is attested by this repository's release workflow.
 
 ```sh
-gh attestation verify hushhound_0.17.0_linux_amd64.tar.gz --repo shizukaprotect/hushhound
+gh attestation verify hushhound_0.18.0_linux_amd64.tar.gz --repo shizukaprotect/hushhound
 ```
 
 </details>
@@ -242,7 +242,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/shizukaprotect/hushhound
-    rev: v0.17.0
+    rev: v0.18.0
     hooks:
       - id: hushhound
 ```
@@ -299,7 +299,7 @@ page, and, with the SARIF upload, as alerts in the **Security** tab.
 Output: `findings`, the number of findings.
 
 At a release tag the action downloads that release's binary and checks it against
-`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.17.0` stays on
+`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.18.0` stays on
 one version, and a commit SHA (the strongest pin) builds from source with `actions/setup-go`.
 
 </details>

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.18.0] — 2026-12-22
+
 From a full audit of 0.17.0. No format changes; see the first entry about existing baselines.
 
 ### Security
