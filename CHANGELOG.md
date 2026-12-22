@@ -3,6 +3,17 @@
 ## [Unreleased]
 
 ### Security
+- `hushhound history . --output report.json`, with the flag after the path, passed the flag to git:
+  the whole history was written to that file, secrets included, and hushhound reported "No
+  secrets found" with exit code 0. Options after the path that do not choose commits are now an
+  error, for every command.
+- Reports and baselines no longer follow a symbolic link at the output path. A repository with a
+  link named `hushhound.sarif`, the action's default, could have a file outside it overwritten.
+- `history` ignores replacement refs (`git replace`), which could show a clean file in place of the
+  real one, and git hooks are switched off.
+- Passwords are redacted whole. They used to show their first four characters and their length,
+  much of a short password. Generated keys still show four characters, to tell them apart.
+- At most 4 GiB is decompressed per archive; a 20 MB `tar.gz` could expand to any size.
 - File and author names are printed with control and invisible characters spelled out. Escape
   sequences in them could hide a finding on the terminal.
 - A line with thousands of findings could stall a scan: 0.15.0 took 9 seconds for 100 kB and

@@ -35,7 +35,8 @@ HIGH settings.py:4:17  GitHub personal access token (classic)
 ```
 
 Çıkış kodları: `0` temiz, `1` sır bulundu, `2` hata. Bulunan sırlar her raporda gizlenir
-(`ghp_******`); tamamını yalnızca `--no-redact` gösterir.
+(`ghp_******`, parolalarda yalnızca `******`); tamamını yalnızca `--no-redact` gösterir. Bayraklar
+yoldan önce yazılır: `hushhound history --format json .`
 
 ## Kurulum
 

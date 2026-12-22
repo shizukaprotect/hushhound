@@ -24,7 +24,10 @@ const (
 	maxArchiveTotal = 1 << 30
 	maxArchiveDepth = 3 // image.tar → layer.tar.gz → app.jar
 	maxEntries      = 100_000
-	zipInMemory     = 32 << 20
+	// maxUnpacked caps the bytes decompressed from one top-level archive. Skipping an entry of a
+	// compressed tar still means decompressing it, which maxArchiveTotal does not count.
+	maxUnpacked = 4 << 30
+	zipInMemory = 32 << 20
 )
 
 type archiveKind int
@@ -62,8 +65,26 @@ var errBudget = errors.New("archive too large or too deeply nested; the rest was
 type archiveWalk struct {
 	s        *Scanner
 	budget   archiveBudget
+	unpacked archiveBudget
 	out      []Finding
 	firstErr error
+}
+
+// unpack reads decompressed data until the archive's share is used up.
+type unpack struct {
+	w       *archiveWalk
+	r       io.Reader
+	display string
+}
+
+func (u *unpack) Read(p []byte) (int, error) {
+	n, err := u.r.Read(p)
+	if !u.w.unpacked.take(int64(n)) {
+		err = fmt.Errorf("%s: %w", u.display, errBudget)
+		u.w.fail(err)
+		return 0, err
+	}
+	return n, err
 }
 
 func (w *archiveWalk) fail(err error) {
@@ -84,7 +105,7 @@ func (s *Scanner) scanArchiveFile(path, display string, kind archiveKind) ([]Fin
 	if err != nil {
 		return nil, err
 	}
-	w := &archiveWalk{s: s, budget: archiveBudget{left: maxArchiveTotal}}
+	w := &archiveWalk{s: s, budget: archiveBudget{left: maxArchiveTotal}, unpacked: archiveBudget{left: maxUnpacked}}
 	if kind == zipArchive {
 		w.zip(f, info.Size(), display, 1)
 	} else {
@@ -124,7 +145,7 @@ func (w *archiveWalk) stream(r io.Reader, display string, kind archiveKind, dept
 			return
 		}
 		defer gz.Close()
-		br := bufio.NewReader(gz)
+		br := bufio.NewReader(&unpack{w, gz, display})
 		head, _ := br.Peek(512)
 		if sniff(head) == tarArchive {
 			walkTar(br, func(name string, rd io.Reader, n int64) { w.entry(display, name, rd, n, depth) })

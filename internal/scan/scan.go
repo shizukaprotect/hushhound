@@ -187,6 +187,16 @@ func Redact(s string) string {
 	return string(r[:4]) + strings.Repeat("*", 6) + " (" + itoa(len(r)) + " chars)"
 }
 
+// Redacted is the finding's secret as reports show it. The first characters of a generated key
+// say which key it is and nothing useful about the rest; of a password somebody chose they
+// give away a good part, and its length another.
+func (f *Finding) Redacted() string {
+	if f.Secret == "" || f.strong || f.RuleID == "private-key" || f.RuleID == "putty-private-key" {
+		return Redact(f.Secret)
+	}
+	return "******"
+}
+
 func itoa(n int) string {
 	if n == 0 {
 		return "0"

@@ -102,13 +102,13 @@ runs:
         fi
         set +e
         # GitHub annotations: each finding shows on its file and line in the pull request
-        "$HH" "$HH_MODE" --format github "${extra[@]}" "$HH_PATH" | tee "$RUNNER_TEMP/hushhound.txt"
+        "$HH" "$HH_MODE" --format github "${extra[@]}" -- "$HH_PATH" | tee "$RUNNER_TEMP/hushhound.txt"
         code=${PIPESTATUS[0]}
         set -e
         if [ "$code" -ge 2 ]; then exit "$code"; fi
-        "$HH" "$HH_MODE" --format markdown --exit-zero "${extra[@]}" "$HH_PATH" >> "$GITHUB_STEP_SUMMARY"
+        "$HH" "$HH_MODE" --format markdown --exit-zero "${extra[@]}" -- "$HH_PATH" >> "$GITHUB_STEP_SUMMARY"
         if [ -n "$HH_SARIF" ]; then
-          "$HH" "$HH_MODE" --format sarif --output "$HH_SARIF" --exit-zero "${extra[@]}" "$HH_PATH"
+          "$HH" "$HH_MODE" --format sarif --output "$HH_SARIF" --exit-zero "${extra[@]}" -- "$HH_PATH"
         fi
         n=$(grep -c '^::' "$RUNNER_TEMP/hushhound.txt" || true)
         echo "findings=$n" >> "$GITHUB_OUTPUT"
