@@ -1,6 +1,7 @@
 package scan_test
 
 import (
+	"encoding/base64"
 	"fmt"
 	"os"
 	"os/exec"
@@ -350,5 +351,52 @@ func TestClassifierFindsWhatNoRuleDescribes(t *testing.T) {
 	s2, _ := scan.New(&config.Config{Disable: []string{scan.MLRuleID}})
 	if s2.ML != nil || len(s2.ScanLine("app/settings.py", 1, line)) != 0 {
 		t.Error("disabled classifier still ran")
+	}
+}
+
+func pemKey(kind string, lines ...string) string {
+	return "-----BEGIN " + kind + "PRIVATE KEY-----\n" + strings.Join(lines, "\n") + "\n-----END " + kind + "PRIVATE KEY-----\n"
+}
+
+// Unencrypted OpenSSH keys share their whole first line.
+func TestOpenSSHKeysAreToldApart(t *testing.T) {
+	first := base64.StdEncoding.EncodeToString([]byte("openssh-key-v1\x00\x00\x00\x00\x04none\x00\x00\x00\x04none\x00\x00\x00\x00\x00\x00\x00\x01\x00\x00\x003\x00"))
+	key := func(seed int64) string {
+		return pemKey("OPENSSH ", first, td.Rand(seed, 70, td.Alnum), td.Rand(seed+100, 70, td.Alnum))
+	}
+	s := scanner(t, nil)
+	a, _ := s.ScanReader("k", strings.NewReader(key(1)))
+	both, _ := s.ScanReader("k", strings.NewReader(key(1)+key(2)))
+	if len(a) != 1 || len(both) != 2 {
+		t.Fatalf("got %d and %d findings, want 1 and 2", len(a), len(both))
+	}
+	if both[0].Line != 1 || both[1].Line != 6 {
+		t.Errorf("lines %d and %d, want 1 and 6", both[0].Line, both[1].Line)
+	}
+}
+
+// A key on one line, as in a service account's JSON file, is read from that line.
+func TestOneLinePrivateKeysAreToldApart(t *testing.T) {
+	line := func(seed int64) string {
+		return `"private_key": "` + strings.ReplaceAll(pemKey("", td.Rand(seed, 64, td.Alnum), td.Rand(seed+100, 64, td.Alnum)), "\n", `\n`) + "\"\n"
+	}
+	s := scanner(t, nil)
+	both, _ := s.ScanReader("k.json", strings.NewReader(line(1)+line(2)))
+	if len(both) != 2 {
+		t.Fatalf("two keys must be two findings: %v", rulesOf(both))
+	}
+	same, _ := s.ScanReader("k.json", strings.NewReader(line(1)+"x\n"+line(1)))
+	if len(same) != 1 || same[0].Occurrences != 2 {
+		t.Fatalf("one key twice must be one finding: %v", rulesOf(same))
+	}
+}
+
+// A key that ends on the line it starts on is that line: what follows it is not part of it.
+func TestShortOneLineKeysAreNotJoinedToTheNextLine(t *testing.T) {
+	key := "-----BEGIN " + "PRIVATE KEY-----" + td.Rand(5, 30, td.Alnum) + "-----END " + "PRIVATE KEY-----"
+	text := "a = \"" + key + "\"\nfirst()\nb = \"" + key + "\"\nsecond()\n"
+	fs, err := scanner(t, nil).ScanReader("keys.md", strings.NewReader(text))
+	if err != nil || len(fs) != 1 || fs[0].Occurrences != 2 {
+		t.Fatalf("one key twice must be one finding: %+v %v", fs, err)
 	}
 }

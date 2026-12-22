@@ -262,7 +262,7 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 			}
 			pem.next(out, line[1:])
 			found := s.scanLine(file, newLine, line[1:], inTest)
-			pem.watch(len(out), found)
+			pem.watch(len(out), found, line[1:])
 			for _, f := range found {
 				out = append(out, withCommit(f, cur))
 			}

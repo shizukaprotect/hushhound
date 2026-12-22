@@ -464,7 +464,7 @@ func (s *Scanner) ScanReader(file string, r io.Reader) ([]Finding, error) {
 				setNames(prev, joined)
 				found = append(found, joined...)
 			}
-			pem.watch(len(raw), found)
+			pem.watch(len(raw), found, text)
 			raw = append(raw, found...)
 			prev, prevFound = text, found
 		}
@@ -481,29 +481,78 @@ func (s *Scanner) ScanReader(file string, r io.Reader) ([]Finding, error) {
 	}
 }
 
-// Every PEM private key begins with the same line, so its header alone would give all keys one
-// fingerprint: a baseline accepting one key would accept every key, and history would report
-// them as one. pemTracker folds the first line of the key body into the fingerprint.
-type pemTracker struct{ pending []int }
+// Every PEM private key begins with the same line, so its header alone would make all keys one:
+// a baseline accepting one key would accept every key, and history would report them as one.
+// pemTracker folds the start of the key's body into the finding's key. The first line is not
+// enough: in an OpenSSH key it holds only the format and cipher names, the same in every
+// unencrypted key.
+type pemTracker struct{ pending []pemKey }
 
-// watch records the private-key findings among found, which will start at index base.
-func (p *pemTracker) watch(base int, found []Finding) {
-	for i, f := range found {
-		if f.RuleID == "private-key" {
-			p.pending = append(p.pending, base+i)
+type pemKey struct {
+	index int // of the finding
+	body  string
+	seen  int // lines looked at
+}
+
+const (
+	pemLines = 6 // lines looked at after the header, "Proc-Type:" and "DEK-Info:" included
+)
+
+var pemBase64 = regexp.MustCompile(`[A-Za-z0-9+/=]{40,}`)
+
+// watch records the private-key findings among found, which will start at index base; text is
+// the line they are on.
+func (p *pemTracker) watch(base int, found []Finding, text string) {
+	for i := range found {
+		f := &found[i]
+		if f.RuleID != "private-key" {
+			continue
 		}
+		k := pemKey{index: base + i}
+		if f.Encoding != "" {
+			// the whole key is on this line: base64 of a PEM file, as in a Kubernetes secret
+			k.fold(f, f.encoded)
+			continue
+		}
+		if at := strings.Index(text, f.Secret); at >= 0 {
+			// the whole key on one line, with \n for line ends, as in JSON, or so short that its
+			// end is on this line too: the lines after it are not part of it
+			if rest := text[at+len(f.Secret):]; pemBase64.MatchString(rest) || strings.Contains(rest, "-----END") {
+				k.fold(f, rest[:min(len(rest), 1024)])
+				continue
+			}
+		}
+		p.pending = append(p.pending, k)
 	}
 }
 
-// next gives the line after a header to the findings waiting for it.
+// next gives a line after a header to the findings waiting for it.
 func (p *pemTracker) next(out []Finding, line string) {
 	if len(p.pending) == 0 || strings.TrimSpace(line) == "" {
 		return
 	}
-	for _, i := range p.pending {
-		out[i].key = valueKey(out[i].RuleID, out[i].Secret+"\n"+strings.TrimSpace(line))
+	if strings.Contains(line, "-----") { // the end of the key, or another one
+		p.pending = p.pending[:0]
+		return
 	}
-	p.pending = p.pending[:0]
+	line = strings.TrimSpace(line)
+	kept := p.pending[:0]
+	for _, k := range p.pending {
+		k.seen++
+		if k.seen == 1 || pemBase64.MatchString(line) {
+			k.fold(&out[k.index], line)
+		}
+		if k.seen < pemLines {
+			kept = append(kept, k)
+		}
+	}
+	p.pending = kept
+}
+
+// fold adds text to the key's body and updates the finding.
+func (k *pemKey) fold(f *Finding, text string) {
+	k.body += "\n" + text
+	f.key = valueKey(f.RuleID, f.Secret+k.body)
 }
 
 // dedupeInFile reports a secret repeated in one file once, at its first line, with a count.
