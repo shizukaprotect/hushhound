@@ -11,10 +11,29 @@ import (
 	"strings"
 )
 
+// gitOverrides are settings a scanned repository's own .git/config must not decide. A clone
+// never carries that file, but an unpacked archive or a shared folder does.
+var gitOverrides = []string{
+	// this names a program that git would run
+	"diff.external=",
+	// these would hide changes from the scan or change the format it parses
+	"core.quotePath=false",
+	"core.bigFileThreshold=512m",
+	"diff.noprefix=false",
+	"diff.mnemonicPrefix=false",
+	"diff.relative=false",
+	"diff.submodule=short",
+	"log.showRoot=true",
+	"log.diffMerges=first-parent", // what -m means in ScanHistory; before git 2.32 it means every parent
+}
+
 // gitCmd runs git in dir with settings that keep its output machine-readable and stop it from
 // running anything configured in the repository (external diff drivers, pagers, textconv).
 func gitCmd(dir string, args ...string) *exec.Cmd {
-	base := []string{"-C", dir, "-c", "core.quotePath=false", "-c", "diff.external=", "--no-pager"}
+	base := []string{"-C", dir, "--no-pager"}
+	for _, o := range gitOverrides {
+		base = append(base, "-c", o)
+	}
 	cmd := exec.Command("git", append(base, args...)...)
 	cmd.Env = append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1")
 	return cmd
@@ -24,6 +43,11 @@ func gitCmd(dir string, args ...string) *exec.Cmd {
 func IsGitRepo(dir string) bool {
 	out, err := gitCmd(dir, "rev-parse", "--is-inside-work-tree").Output()
 	return err == nil && strings.TrimSpace(string(out)) == "true"
+}
+
+// gitError explains a failed git command.
+func gitError(what string, err error, stderr string) error {
+	return fmt.Errorf("%s: %v: %s", what, err, strings.TrimSpace(stderr))
 }
 
 func gitFiles(root string) ([]string, error) {
@@ -50,9 +74,11 @@ const header = "\x00hushhound-commit\x00"
 
 // ScanHistory scans the lines added by every commit reachable from the given revisions
 // (default: all branches and tags). Each secret is reported once, at the oldest commit that
-// added it, since that is where it leaked.
+// added it, since that is where it leaked. Merges are compared with their first parent, so a
+// secret added while resolving a conflict, or sitting in a stash, is found too. --text makes
+// git print files it takes for binary; scanDiff does its own check, like a file scan.
 func (s *Scanner) ScanHistory(repo string, revs []string) ([]Finding, error) {
-	args := []string{"log", "-p", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+	args := []string{"log", "-p", "-m", "--text", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
 		"--format=%x00hushhound-commit%x00%H%x00%an%x00%aI"}
 	if len(revs) == 0 {
 		args = append(args, "--all")
@@ -73,7 +99,7 @@ func (s *Scanner) ScanHistory(repo string, revs []string) ([]Finding, error) {
 	findings, perr := s.scanDiff(out, true)
 	_, _ = io.Copy(io.Discard, out)
 	if err := cmd.Wait(); err != nil {
-		return nil, fmt.Errorf("git log: %v: %s", err, strings.TrimSpace(stderr.String()))
+		return nil, gitError("git log", err, stderr.String())
 	}
 	if perr != nil {
 		return nil, perr
@@ -96,16 +122,23 @@ func (s *Scanner) ScanHistory(repo string, revs []string) ([]Finding, error) {
 // ScanStaged scans what `git commit` is about to record: added lines in the index and the
 // names of files being added. This is what the pre-commit hook runs.
 func (s *Scanner) ScanStaged(repo string) ([]Finding, error) {
-	cmd := gitCmd(repo, "diff", "--cached", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-filter=ACMR")
+	cmd := gitCmd(repo, "diff", "--cached", "--text", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--diff-filter=ACMR")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
-	out, err := cmd.Output()
-	if err != nil {
-		return nil, fmt.Errorf("git diff: %v: %s", err, strings.TrimSpace(stderr.String()))
-	}
-	findings, err := s.scanDiff(bytes.NewReader(out), false)
+	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err
+	}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	findings, perr := s.scanDiff(out, false)
+	_, _ = io.Copy(io.Discard, out)
+	if err := cmd.Wait(); err != nil {
+		return nil, gitError("git diff", err, stderr.String())
+	}
+	if perr != nil {
+		return nil, perr
 	}
 	names, err := gitCmd(repo, "diff", "--cached", "--name-only", "-z", "--diff-filter=A").Output()
 	if err != nil {
@@ -120,6 +153,28 @@ func (s *Scanner) ScanStaged(repo string) ([]Finding, error) {
 	return findings, nil
 }
 
+// binaryPeek is how much of a file's added content is checked for a NUL byte, which marks it
+// as binary; ScanReader looks at the same amount.
+const binaryPeek = 8192
+
+// readLine reads up to and including the next newline, keeping at most max bytes of the line,
+// so that a huge binary file printed by --text does not end up in memory.
+func readLine(br *bufio.Reader, max int) (string, error) {
+	var long []byte
+	for {
+		part, err := br.ReadSlice('\n')
+		if err == nil && long == nil {
+			return string(part), nil
+		}
+		if room := max - len(long); room > 0 {
+			long = append(long, part[:min(len(part), room)]...)
+		}
+		if err != bufio.ErrBufferFull {
+			return string(long), err
+		}
+	}
+}
+
 // scanDiff reads unified diff output (optionally with commit headers) and scans added lines.
 func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 	br := bufio.NewReaderSize(r, 256*1024)
@@ -132,9 +187,12 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 		inHeader bool // between "diff --git" and the first "@@": only here is "+++ " a file name
 		newLine  int
 		out      []Finding
+		peeked   int // bytes of the current file's added content checked for NUL so far
+		content  int // index in out of the current file's first content finding
 	)
+	maxLine := int(min(s.MaxFileSize, MaxArchiveSize))
 	for {
-		line, err := br.ReadString('\n')
+		line, err := readLine(br, maxLine)
 		if line == "" && err != nil {
 			if err == io.EOF {
 				return out, nil
@@ -154,7 +212,8 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 			file, skip, inHeader = "", true, true
 			pem.pending = pem.pending[:0]
 		case inHeader && strings.HasPrefix(line, "+++ "):
-			p := strings.TrimPrefix(line, "+++ ")
+			// git ends a name containing a space with a tab
+			p := strings.TrimSuffix(strings.TrimPrefix(line, "+++ "), "\t")
 			if p == "/dev/null" {
 				file, skip = "", true
 				break
@@ -172,9 +231,19 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 					out = append(out, withCommit(f, cur))
 				}
 			}
+			peeked, content = 0, len(out)
 		case strings.HasPrefix(line, "@@ "):
 			newLine, inHeader = hunkStart(line), false
 		case !inHeader && strings.HasPrefix(line, "+") && file != "" && !skip:
+			if peeked < binaryPeek {
+				if strings.IndexByte(line[1:min(len(line), 1+binaryPeek-peeked)], 0) >= 0 {
+					// binary: keep the finding on its name, drop those on its content
+					out, skip = out[:content], true
+					pem.pending = pem.pending[:0]
+					break
+				}
+				peeked += len(line)
+			}
 			pem.next(out, line[1:])
 			found := s.scanLine(file, newLine, line[1:], inTest)
 			pem.watch(len(out), found)

@@ -3,6 +3,11 @@
 ## [Unreleased]
 
 ### Fixed
+- `history` missed secrets added in a merge commit or kept in a stash; risky file names in a path
+  with a space (`my app/.env`) and binary key files (`*.p12`); and, like `staged`, files marked
+  `-diff` or `binary` in `.gitattributes`.
+- `log.showRoot=false`, `diff.relative=true` and similar settings in git's configuration hid
+  changes from `history`.
 - LICENSE pointed to a LICENSE-3RDPARTY file for Lua and zlib that hushhound neither has nor
   needs (it was copied from another project); the note is removed. hushhound has no bundled
   third-party code.
