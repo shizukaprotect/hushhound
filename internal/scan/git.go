@@ -122,13 +122,14 @@ func (s *Scanner) ScanHistory(repo string, revs []string) ([]Finding, error) {
 	byFP := map[string]int{}
 	var uniq []Finding
 	for _, f := range findings {
-		if i, ok := byFP[f.Fingerprint]; ok {
+		if i, ok := byFP[f.key]; ok {
 			uniq[i] = f
 			continue
 		}
-		byFP[f.Fingerprint] = len(uniq)
+		byFP[f.key] = len(uniq)
 		uniq = append(uniq, f)
 	}
+	assignFingerprints(uniq)
 	Sort(uniq)
 	return uniq, nil
 }
@@ -163,6 +164,7 @@ func (s *Scanner) ScanStaged(repo string) ([]Finding, error) {
 			findings = append(findings, s.ScanPath(string(n))...)
 		}
 	}
+	assignFingerprints(findings)
 	Sort(findings)
 	return findings, nil
 }

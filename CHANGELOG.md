@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Security
+- Fingerprints (in baselines, JSON, CSV and SARIF output) were a SHA-256 of the rule and the
+  secret, with no salt, so anyone who could read a committed baseline or an uploaded SARIF file
+  could test guesses against them and recover a weak password. A fingerprint now depends only on
+  where the finding is: rule, file, the name the value is assigned to, and its order among
+  findings with the same rule, file and name. Nothing written out is derived from the value.
+
+### Changed
+- **Breaking:** baselines are version 2. A version 1 baseline is refused with an explanation;
+  write a new one with `--write-baseline` and delete the old file from the repository (its
+  history keeps it, so treat any weak password it covered as exposed). A different secret in a
+  place the baseline covers is no longer reported. SARIF uses `partialFingerprints`
+  `hushhound/v2`, so GitHub code scanning shows existing alerts once more as new.
+
 ### Added
 - UTF-16 files, as PowerShell, regedit and many Windows tools write them, are decoded and
   scanned. Their NUL bytes made them look binary, so they were skipped.

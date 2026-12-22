@@ -35,8 +35,8 @@ func TestBase64EncodedSecrets(t *testing.T) {
 		if len(all) != 1 || len(got) != 1 || got[0].Encoding != "base64" || got[0].Secret != tok || got[0].Column != 10 {
 			t.Fatalf("%q: %+v", line, all)
 		}
-		if got[0].Fingerprint != scan.Fingerprint("github-pat", tok) {
-			t.Error("an encoded secret should share the plain secret's fingerprint")
+		if plain := onlyRule(s.ScanLine("k8s/secret.yaml", 4, "  token: "+tok), "github-pat"); plain[0].Fingerprint != got[0].Fingerprint {
+			t.Error("an encoded secret in the same place should share the plain secret's fingerprint")
 		}
 	}
 	// base64 of binary data and long identifiers are left alone

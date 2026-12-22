@@ -211,9 +211,47 @@ func TestBaseline(t *testing.T) {
 	if left := scan.Filter(fs, known); len(left) != 0 {
 		t.Fatalf("baseline did not filter: %v", left)
 	}
-	fresh := scanner(t, nil).ScanLine("f", 1, "t = "+td.ChecksumToken("ghp_", 6))
-	if left := scan.Filter(fresh, known); len(left) != 1 {
-		t.Fatal("a new secret must not be filtered")
+	// a secret somewhere else is new; the same place with another value is not (the price of
+	// fingerprints that say nothing about the value)
+	for _, line := range []string{"other = " + td.ChecksumToken("ghp_", 6)} {
+		if left := scan.Filter(scanner(t, nil).ScanLine("f", 1, line), known); len(left) != 1 {
+			t.Fatalf("%q: a new secret must not be filtered", line)
+		}
+	}
+	if left := scan.Filter(scanner(t, nil).ScanLine("g", 1, "t = "+td.ChecksumToken("ghp_", 5)), known); len(left) != 1 {
+		t.Fatal("the same secret in another file is new")
+	}
+}
+
+// A fingerprint must not let anyone test guesses for the secret: it may depend on where the
+// secret is, never on what it is.
+func TestFingerprintsSayNothingAboutTheValue(t *testing.T) {
+	s := scanner(t, nil)
+	a := s.ScanLine("app/settings.py", 3, `DB_PASSWORD = "`+td.Rand(31, 20, td.Alnum)+`"`)
+	b := s.ScanLine("app/settings.py", 9, `DB_PASSWORD = "`+td.Rand(32, 20, td.Alnum)+`"`)
+	if len(a) != 1 || len(b) != 1 {
+		t.Fatalf("want one finding each: %+v %+v", a, b)
+	}
+	if a[0].Fingerprint != b[0].Fingerprint {
+		t.Error("the fingerprint changed with the value")
+	}
+	if c := s.ScanLine("app/settings.py", 3, `API_PASSWORD = "`+td.Rand(31, 20, td.Alnum)+`"`); c[0].Fingerprint == a[0].Fingerprint {
+		t.Error("a different name is a different place")
+	}
+	// two values under one name in one file are told apart by order
+	two, _ := s.ScanReader("app/settings.py", strings.NewReader(`DB_PASSWORD = "`+td.Rand(31, 20, td.Alnum)+"\"\nDB_PASSWORD = \""+td.Rand(32, 20, td.Alnum)+"\"\n"))
+	if len(two) != 2 || two[0].Fingerprint == two[1].Fingerprint {
+		t.Errorf("two findings, two fingerprints: %+v", two)
+	}
+}
+
+func TestOldBaselineIsRefused(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "baseline.json")
+	if err := os.WriteFile(path, []byte(`{"version": 1, "fingerprints": ["6bb2686d58d8dbc3065050fb"]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := scan.LoadBaseline(path); err == nil || !strings.Contains(err.Error(), "--write-baseline") {
+		t.Fatalf("a version 1 baseline must be refused with a way forward: %v", err)
 	}
 }
 
