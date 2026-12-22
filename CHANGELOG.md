@@ -1,6 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## [0.14.0] — 2026-12-22
+
+254 rules in all (was 252). Recall and precision on CredData's held-out repositories are
+unchanged (0.847 / 0.441 by default).
 
 ### Added
 - A Turkish README (`README.tr.md`) with installation, quick start, the pre-commit hook and

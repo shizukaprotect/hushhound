@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="hushhound, a dog on a scent trail: secret scanner for code and git history. 252 rules plus a machine-learning classifier, finds 2.1 times as many secrets as gitleaks, no dependencies." width="100%">
+  <img src="docs/banner.svg" alt="hushhound, a dog on a scent trail: secret scanner for code and git history. 254 rules plus a machine-learning classifier, finds 2.1 times as many secrets as gitleaks, no dependencies." width="100%">
 </p>
 
 <p align="center"><b>English</b> · <a href="README.tr.md">Türkçe</a></p>
@@ -30,7 +30,7 @@
 
 ## Why hushhound
 
-- <img src="docs/icons/rules.svg" width="18" height="18" alt=""> **252 rules.** GitHub, AWS, Google, OpenAI, Anthropic, Stripe, Slack and 230+ more formats, private keys, passwords in URLs and headers, risky files.
+- <img src="docs/icons/rules.svg" width="18" height="18" alt=""> **254 rules.** GitHub, AWS, Google, OpenAI, Anthropic, Stripe, Slack and 230+ more formats, private keys, passwords in URLs and headers, risky files.
 - <img src="docs/icons/brain.svg" width="18" height="18" alt=""> **Finds what no pattern describes.** A small built-in classifier, trained on Samsung's labeled [CredData](#independent-samsung-creddata), judges values next to names like `password` or `apiKey`. On repositories it never saw it finds 2.1× as many credentials as the best of gitleaks, trufflehog, Nosey Parker and Kingfisher, at gitleaks' precision; 2.8× in audit mode.
 - <img src="docs/icons/target.svg" width="18" height="18" alt=""> **Few false alarms.** Checksum-verified tokens, placeholder and hash filters, and findings in test files marked `low`.
 - <img src="docs/icons/zap.svg" width="18" height="18" alt=""> **Fast.** One pass per line picks the rules that can match: 4× faster than gitleaks and 9× faster than trufflehog, classifier included.
@@ -67,9 +67,9 @@ Exit codes: `0` clean, `1` secrets found, `2` error.
 
 | System | 64-bit Intel / AMD | 64-bit ARM |
 | --- | --- | --- |
-| Linux | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.13.0/hushhound_0.13.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.13.0/hushhound_0.13.0_linux_arm64.tar.gz) |
-| macOS | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.13.0/hushhound_0.13.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.13.0/hushhound_0.13.0_darwin_arm64.tar.gz) |
-| Windows | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.13.0/hushhound_0.13.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.13.0/hushhound_0.13.0_windows_arm64.zip) |
+| Linux | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.14.0/hushhound_0.14.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.14.0/hushhound_0.14.0_linux_arm64.tar.gz) |
+| macOS | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.14.0/hushhound_0.14.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.14.0/hushhound_0.14.0_darwin_arm64.tar.gz) |
+| Windows | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.14.0/hushhound_0.14.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.14.0/hushhound_0.14.0_windows_arm64.zip) |
 
 **Homebrew** (macOS, Linux):
 
@@ -100,7 +100,7 @@ docker run --rm -v "$PWD:/repo" ghcr.io/shizukaprotect/hushhound history
 **Linux**
 
 ```sh
-VERSION=0.13.0
+VERSION=0.14.0
 ARCHIVE=hushhound_${VERSION}_linux_amd64       # or linux_arm64
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -112,7 +112,7 @@ sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
 **macOS**
 
 ```sh
-VERSION=0.13.0
+VERSION=0.14.0
 ARCHIVE=hushhound_${VERSION}_darwin_arm64      # or darwin_amd64 on Intel
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -124,7 +124,7 @@ sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
 **Windows** (PowerShell)
 
 ```powershell
-$Version = "0.13.0"
+$Version = "0.14.0"
 $Archive = "hushhound_${Version}_windows_amd64"   # or windows_arm64
 Invoke-WebRequest "https://github.com/shizukaprotect/hushhound/releases/download/v$Version/$Archive.zip" -OutFile "$Archive.zip"
 (Get-FileHash "$Archive.zip" -Algorithm SHA256).Hash   # compare with the line in SHA256SUMS
@@ -135,7 +135,7 @@ Expand-Archive "$Archive.zip" -DestinationPath .
 **Build provenance:** every release file is attested by this repository's release workflow.
 
 ```sh
-gh attestation verify hushhound_0.13.0_linux_amd64.tar.gz --repo shizukaprotect/hushhound
+gh attestation verify hushhound_0.14.0_linux_amd64.tar.gz --repo shizukaprotect/hushhound
 ```
 
 </details>
@@ -242,7 +242,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/shizukaprotect/hushhound
-    rev: v0.13.0
+    rev: v0.14.0
     hooks:
       - id: hushhound
 ```
@@ -299,7 +299,7 @@ page, and, with the SARIF upload, as alerts in the **Security** tab.
 Output: `findings`, the number of findings.
 
 At a release tag the action downloads that release's binary and checks it against
-`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.13.0` stays on
+`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.14.0` stays on
 one version, and a commit SHA (the strongest pin) builds from source with `actions/setup-go`.
 
 </details>
@@ -495,7 +495,7 @@ not precision; CredData above remains the held-out test.
 | Findings on code with no real secrets | 200 | 207 | 75 | 325 | **60** |
 | …of which outside test files | 41 | n/a | n/a | n/a | n/a |
 | Planted secrets found (of 36) | **36** | 34 | 23 | 29 | 30 |
-| Rules or detectors | 252 + classifier | ~220 | **~900** | 183 | ~610 |
+| Rules or detectors | 254 + classifier | ~220 | **~900** | 183 | ~610 |
 | Checks if a key is live (network) | opt-in, 21 providers | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> |
 | Redaction by default | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
 | File-name rules (`.env`, `id_rsa`) | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
