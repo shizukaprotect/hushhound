@@ -5,12 +5,13 @@ import (
 	"fmt"
 	"os"
 	"sort"
+
+	"github.com/shizukaprotect/hushhound/internal/rules"
 )
 
 // Baseline lists fingerprints of findings that are known and accepted (or already rotated),
 // so an existing repository can adopt hushhound and fail only on new secrets. It stores
-// fingerprints, which say where a finding is (rule, file, the name it is assigned to) and
-// nothing about the secret.
+// fingerprints, from which no secret can be recovered: see assignFingerprints.
 type Baseline struct {
 	Version      int      `json:"version"`
 	Fingerprints []string `json:"fingerprints"`
@@ -28,6 +29,9 @@ func LoadBaseline(path string) (map[string]bool, error) {
 	}
 	if b.Version == 1 {
 		return nil, fmt.Errorf("%s: this baseline was written by hushhound 0.14 or older, whose fingerprints are hashes of the secrets themselves and can be reversed for weak passwords; write a new one with --write-baseline and delete this one from the repository", path)
+	}
+	if b.Version == 2 {
+		return nil, fmt.Errorf("%s: this baseline was written by hushhound 0.15.0, whose fingerprints could hide a new secret next to a known one; review the current findings and write a new one with --write-baseline", path)
 	}
 	if b.Version != FingerprintVersion {
 		return nil, fmt.Errorf("%s: unsupported baseline version %d", path, b.Version)
@@ -57,16 +61,31 @@ func WriteBaseline(path string, findings []Finding) error {
 	return os.WriteFile(path, append(data, '\n'), 0o644)
 }
 
-// Filter drops findings whose fingerprint is in the baseline.
-func Filter(findings []Finding, baseline map[string]bool) []Finding {
+// Filter drops findings the baseline covers. min is the lowest severity being reported.
+//
+// A finding identified by its place, not its value, is covered only if every finding in that
+// place is. If there are more than the baseline knows, one of them is new but there is no
+// telling which, so all are reported; unsure counts those the baseline would have covered.
+func Filter(findings []Finding, baseline map[string]bool, min rules.Severity) (left []Finding, unsure int) {
 	if len(baseline) == 0 {
-		return findings
+		return findings, 0
 	}
-	out := findings[:0]
+	left = findings[:0]
 	for _, f := range findings {
 		if !baseline[f.Fingerprint] {
-			out = append(out, f)
+			left = append(left, f)
+			continue
+		}
+		if f.peers == nil {
+			continue
+		}
+		for _, p := range *f.peers {
+			if !baseline[p.fingerprint] && p.severity.Rank() >= min.Rank() {
+				left = append(left, f)
+				unsure++
+				break
+			}
 		}
 	}
-	return out
+	return left, unsure
 }

@@ -165,8 +165,42 @@ func (s *Scanner) ScanStaged(repo string) ([]Finding, error) {
 		}
 	}
 	assignFingerprints(findings)
+	s.placeInIndex(repo, findings)
 	Sort(findings)
 	return findings, nil
+}
+
+// placeInIndex corrects fingerprints that count findings from the top of the file. The staged
+// diff holds only added lines, so counting there would give a new password the number of a
+// known one. The files as they will be committed are scanned instead.
+func (s *Scanner) placeInIndex(repo string, findings []Finding) {
+	type id struct{ rule, key string }
+	files := map[string]map[id]Finding{}
+	for i := range findings {
+		f := &findings[i]
+		if f.strong || f.Secret == "" {
+			continue
+		}
+		whole, ok := files[f.File]
+		if !ok {
+			whole = map[id]Finding{}
+			files[f.File] = whole
+			cmd := gitCmd(repo, "cat-file", "blob", ":"+f.File)
+			out, err := cmd.StdoutPipe()
+			if err != nil || cmd.Start() != nil {
+				continue
+			}
+			fs, _ := s.ScanReader(f.File, out)
+			_, _ = io.Copy(io.Discard, out)
+			_ = cmd.Wait()
+			for _, w := range fs {
+				whole[id{w.RuleID, w.key}] = w
+			}
+		}
+		if w, ok := whole[id{f.RuleID, f.key}]; ok {
+			f.Fingerprint, f.peers = w.Fingerprint, w.peers
+		}
+	}
 }
 
 // binaryPeek is how much of a file's added content is checked for a NUL byte, which marks it

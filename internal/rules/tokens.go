@@ -148,7 +148,8 @@ func (t TokenFormat) Sample(seed int64) string {
 func (t TokenFormat) Rule() *Rule {
 	return &Rule{ID: t.ID, Description: t.Description, Severity: t.Severity,
 		Keywords: []string{t.keyword()}, Regex: regexp.MustCompile(t.regex()), Group: 1,
-		Glued: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"}
+		Generated: randomBits(t.Parts) >= minGeneratedBits,
+		Glued:     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"}
 }
 
 // TokenFormats lists the prefix-based provider tokens. Every format starts with a literal.

@@ -20,6 +20,17 @@ const (
 	Low    Severity = "low"
 )
 
+// Rank orders severities: low is 0, high is 2.
+func (s Severity) Rank() int {
+	switch s {
+	case High:
+		return 2
+	case Medium:
+		return 1
+	}
+	return 0
+}
+
 // Rule detects one kind of secret in a line of text.
 type Rule struct {
 	ID          string
@@ -47,6 +58,9 @@ type Rule struct {
 	// Verified marks rules whose matches pass a checksum: such a token is real wherever it
 	// appears, so a test file does not lower its severity.
 	Verified bool
+	// Generated marks rules whose matches a provider's machine made, with enough random
+	// characters that nobody can find one by guessing. See Unguessable.
+	Generated bool
 }
 
 // PathRule flags a file by its name alone: files that should never be committed.
@@ -314,6 +328,9 @@ func re(expr string) *regexp.Regexp { return regexp.MustCompile(expr) }
 // filter or extend the list.
 func Builtin() []*Rule {
 	out := core()
+	for _, r := range out {
+		r.Generated = !chosenByPeople[r.ID]
+	}
 	for _, t := range TokenFormats() {
 		out = append(out, t.Rule())
 	}
@@ -321,6 +338,17 @@ func Builtin() []*Rule {
 		out = append(out, c.Rule())
 	}
 	return out
+}
+
+// chosenByPeople lists the hand-written rules whose match may be a password someone thought
+// up, or may hold no secret material at all.
+var chosenByPeople = map[string]bool{
+	"sql-password": true, "sql-password-quoted": true, "url-credentials": true,
+	"curl-user-password": true, "basic-auth-header": true, "docker-config-auth": true,
+	"npmrc-auth": true, "generic-secret": true, "bearer-token-header": true,
+	"ntlm-authenticate": true,
+	"private-key":       true, // the match is the header; the scanner looks at the key's body
+	"putty-private-key": true, // the match is the file's first line, the same for every key
 }
 
 func core() []*Rule {
