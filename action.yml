@@ -72,7 +72,7 @@ runs:
     - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       if: steps.get.outputs.build == 'true'
       with:
-        go-version-file: ${{ github.action_path }}/go.mod
+        go-version: "1.27.x" # a Go release that still gets security fixes, not the minimum in go.mod
         cache: false
     - name: Build hushhound
       id: build

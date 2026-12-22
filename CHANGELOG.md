@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Security
+- Release binaries, the container image and the action's source build use Go 1.27 instead of
+  1.22, which no longer gets security fixes. go.mod still allows building with 1.22, and CI tests
+  both.
+
 ### Changed
 - `history` warns when the repository is a shallow clone, and the action adds an annotation.
 

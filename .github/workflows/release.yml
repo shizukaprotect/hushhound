@@ -41,7 +41,10 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: steps.v.outputs.skip != 'true'
         with:
-          go-version-file: go.mod
+          # go.mod names the oldest Go that can build hushhound; binaries are built with one that
+          # still gets security fixes. Raise this, ci.yml, action.yml and the Dockerfile together.
+          go-version: "1.27.x"
+          check-latest: true
       - name: Test
         if: steps.v.outputs.skip != 'true'
         run: go test ./...
