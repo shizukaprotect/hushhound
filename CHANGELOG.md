@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Added
+- A Turkish README (`README.tr.md`) with installation, quick start, the pre-commit hook and
+  the GitHub Action.
 - `--format csv`: one row per finding for spreadsheets, secrets redacted as in every format.
   Cells that start with `=`, `+`, `-` or `@` get a leading apostrophe so a spreadsheet does not
   run them as formulas.
