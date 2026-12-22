@@ -45,7 +45,9 @@ func Unguessable(v string) bool {
 		return false
 	}
 	if isHex(v) {
-		return true // LooksRandom asks for 32 digits
+		// 32 and 40 digits may be the MD5, NTLM or SHA-1 of a password, which a guess list
+		// reverses as easily as the password itself
+		return len(v) != 32 && len(v) != 40
 	}
 	if Entropy(v) < 4 || ClassChanges(v) < 0.4 {
 		return false

@@ -8,7 +8,8 @@
 - A baseline written by 0.15.0 could hide a new secret: fingerprints depended only on the place,
   so a new key next to or instead of a known one in the same file, under the same name, was not
   reported by `staged` or `scan`, or the known one was reported in its place. Provider tokens,
-  private keys and long random values are now identified by a hash of the value again. Values a
+  private keys and long random values are now identified by a hash of the value again (not 32 or
+  40 hex digits, which may be the MD5 or SHA-1 of a password). Values a
   person may have chosen are still identified by place, so a baseline does not help anyone guess
   them, but when there are more in a place than the baseline covers, all are reported.
 

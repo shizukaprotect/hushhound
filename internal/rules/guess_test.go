@@ -14,6 +14,8 @@ func TestUnguessable(t *testing.T) {
 		"Summer2026!", "S3cr3tP4ssw0rdF0rPr0d2026!!", "MyD4t4b4s3Xy9Kq2Lm7Zp4Rt8", "correct-Horse-battery-Staple-9",
 		b64([]byte("admin:Summer2026!!")), b64([]byte("deploy:Kx9-kedi-Balkon-77")), "abcdefabcdef",
 		td.Rand(1, 16, td.Alnum),
+		// 32 and 40 hex digits: may be the MD5 or SHA-1 of a password
+		td.Rand(2, 32, "0123456789abcdef"), td.Rand(3, 40, "0123456789abcdef"),
 	} {
 		if rules.Unguessable(v) {
 			t.Errorf("%q may have been chosen by a person", v)
@@ -25,7 +27,7 @@ func TestUnguessable(t *testing.T) {
 		if rules.Unguessable(td.Rand(seed, 32, td.Alnum)) {
 			alnum++
 		}
-		if rules.Unguessable(td.Rand(seed, 40, "0123456789abcdef")) {
+		if rules.Unguessable(td.Rand(seed, 64, "0123456789abcdef")) {
 			hex++
 		}
 	}
