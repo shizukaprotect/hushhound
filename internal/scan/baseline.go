@@ -3,11 +3,13 @@ package scan
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"sort"
 
 	"github.com/shizukaprotect/hushhound/internal/rules"
+	"github.com/shizukaprotect/hushhound/internal/safefile"
 )
 
 // Baseline lists fingerprints of findings that are known and accepted (or already rotated),
@@ -59,7 +61,10 @@ func WriteBaseline(path string, findings []Finding) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(data, '\n'), 0o644)
+	return safefile.Write(path, false, func(w io.Writer) error {
+		_, err := w.Write(append(data, '\n'))
+		return err
+	})
 }
 
 // Filter drops findings the baseline covers. min is the lowest severity being reported.

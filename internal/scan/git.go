@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"github.com/shizukaprotect/hushhound/internal/config"
 	"io"
+	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -18,6 +20,7 @@ var gitOverrides = []string{
 	"diff.external=",
 	"core.fsmonitor=false",
 	"log.showSignature=false", // runs gpg.program
+	"core.hooksPath=" + os.DevNull,
 	// these would hide changes from the scan or change the format it parses
 	"core.quotePath=false",
 	"core.bigFileThreshold=512m",
@@ -39,7 +42,8 @@ func gitCmd(dir string, args ...string) *exec.Cmd {
 		base = append(base, "-c", o)
 	}
 	cmd := exec.Command("git", append(base, args...)...)
-	cmd.Env = append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "GIT_ALLOW_PROTOCOL=")
+	cmd.Env = append(cmd.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "GIT_ALLOW_PROTOCOL=",
+		"GIT_NO_REPLACE_OBJECTS=1") // refs/replace can show a clean file in place of the real one
 	return cmd
 }
 
@@ -47,6 +51,30 @@ func gitCmd(dir string, args ...string) *exec.Cmd {
 func IsGitRepo(dir string) bool {
 	out, err := gitCmd(dir, "rev-parse", "--is-inside-work-tree").Output()
 	return err == nil && strings.TrimSpace(string(out)) == "true"
+}
+
+// revisionOptions are the git log options that choose commits. Any other could change the
+// output hushhound reads: --output=file would send it to a file and leave nothing to scan.
+var revisionOptions = map[string]bool{
+	"--all": true, "--branches": true, "--tags": true, "--remotes": true, "--glob": true,
+	"--exclude": true, "--not": true, "--reflog": true, "--since": true, "--after": true,
+	"--until": true, "--before": true, "--author": true, "--committer": true, "--grep": true,
+	"--max-count": true, "-n": true, "--skip": true, "--first-parent": true, "--merges": true,
+	"--no-merges": true,
+}
+
+// checkRevisions rejects options that do not choose commits.
+func checkRevisions(revs []string) error {
+	for _, r := range revs {
+		if r == "--" {
+			return nil // paths follow
+		}
+		name, _, _ := strings.Cut(r, "=")
+		if strings.HasPrefix(r, "-") && !revisionOptions[name] && strings.Trim(r, "-0123456789") != "" {
+			return fmt.Errorf("%s is not an option for choosing commits; hushhound's own flags go before the path: hushhound history [flags] [repo] [rev...]", name)
+		}
+	}
+	return nil
 }
 
 // IsShallow reports whether the repository is a shallow clone, whose older commits are missing.
@@ -92,6 +120,9 @@ const header = "\x00hushhound-commit\x00"
 // secret added while resolving a conflict, or sitting in a stash, is found too. --text makes
 // git print files it takes for binary; scanDiff does its own check, like a file scan.
 func (s *Scanner) ScanHistory(repo string, revs []string) ([]Finding, error) {
+	if err := checkRevisions(revs); err != nil {
+		return nil, err
+	}
 	args := []string{"log", "-p", "-m", "--text", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
 		"--format=%x00hushhound-commit%x00%H%x00%an%x00%aI"}
 	if len(revs) == 0 {
@@ -99,7 +130,9 @@ func (s *Scanner) ScanHistory(repo string, revs []string) ([]Finding, error) {
 	} else {
 		args = append(args, revs...)
 	}
-	args = append(args, "--")
+	if !slices.Contains(revs, "--") {
+		args = append(args, "--")
+	}
 	cmd := gitCmd(repo, args...)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

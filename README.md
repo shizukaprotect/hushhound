@@ -167,13 +167,13 @@ docker save myapp -o image.tar && hushhound scan image.tar   # every layer of an
 | Flag | Effect |
 | --- | --- |
 | `--format` | `text` (default), `json`, `sarif` for GitHub code scanning, `github` for Actions annotations, `markdown` for a summary table, `csv` for spreadsheets |
-| `--output FILE` | Write the report to a file instead of the terminal |
+| `--output FILE` | Write the report to a file instead of the terminal; a symbolic link there is replaced, not followed |
 | `--min-severity` | Hide findings below `low`, `medium` or `high` |
 | `--baseline FILE` | Ignore findings recorded in a baseline |
 | `--write-baseline FILE` | Record all current findings in a baseline and exit `0` |
 | `--config FILE` | Use this config file (default: `.hushhound.json` in the scanned path) |
 | `--exit-zero` | Report findings but exit `0` |
-| `--no-redact` | Show secrets in full; only on your own machine, never in CI logs |
+| `--no-redact` | Show secrets in full (by default a generated key shows its first four characters, a password nothing); only on your own machine, never in CI logs |
 | `--no-git` | `scan` only: walk the directory instead of asking git which files to scan |
 | `--no-color` | Plain text output (also when `NO_COLOR` is set) |
 | `--keep-test-severity` | Do not lower findings in test files to `low` |
@@ -222,7 +222,7 @@ MEDIUM .env  .env file (usually holds secrets)
     fingerprint: b706a7117ce22f4b45fab6a7
 
 HIGH .env:1:30  Password in a connection URL
-    secret:      NqVw****** (18 chars)
+    secret:      ******
     rule:        url-credentials
     fingerprint: 079f0beea259f802a4cfca13
 

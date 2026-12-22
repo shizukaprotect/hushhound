@@ -257,3 +257,18 @@ func TestTooLargeWarning(t *testing.T) {
 		t.Fatalf("stderr %q", errOut)
 	}
 }
+
+// Flags after the path used to reach git, or nobody.
+func TestFlagsAfterThePath(t *testing.T) {
+	dir, _ := leakyDir(t)
+	for _, args := range [][]string{{"scan", dir, "--format", "json"}, {"staged", dir, "--exit-zero"}, {"history", dir, "--output=x"}} {
+		if args[0] != "scan" {
+			if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil {
+				t.Skipf("git: %s", out)
+			}
+		}
+		if code, _, errs := runCLI(args...); code != exitError || !strings.Contains(errs, "before the path") {
+			t.Errorf("%v: exit %d, %s", args, code, errs)
+		}
+	}
+}

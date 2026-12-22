@@ -21,6 +21,7 @@ import (
 	"github.com/shizukaprotect/hushhound/internal/ml"
 	"github.com/shizukaprotect/hushhound/internal/report"
 	"github.com/shizukaprotect/hushhound/internal/rules"
+	"github.com/shizukaprotect/hushhound/internal/safefile"
 	"github.com/shizukaprotect/hushhound/internal/scan"
 	"github.com/shizukaprotect/hushhound/internal/verify"
 )
@@ -145,6 +146,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		revs = fs.Args()[1:]
 	}
 	if cmd != "history" && len(revs) > 0 {
+		for _, a := range revs {
+			if strings.HasPrefix(a, "-") {
+				fmt.Fprintf(stderr, "hushhound %s: flags go before the path: hushhound %s %s … %s\n", cmd, cmd, a, target)
+				return exitError
+			}
+		}
 		fmt.Fprintf(stderr, "hushhound %s: takes one path, got %d\n", cmd, fs.NArg())
 		return exitError
 	}
@@ -269,35 +276,31 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if !o.noRedact {
 		for i := range findings {
-			findings[i].Secret = scan.Redact(findings[i].Secret)
+			findings[i].Secret = findings[i].Redacted()
 		}
 	}
 
-	out := stdout
-	if o.output != "" {
-		f, err := os.Create(o.output)
-		if err != nil {
-			fmt.Fprintln(stderr, "hushhound:", err)
-			return exitError
-		}
-		defer f.Close()
-		out = f
-	}
 	color := !o.noColor && o.output == "" && os.Getenv("NO_COLOR") == "" && isTerminal(stdout)
 	ropts := report.Options{Color: color, Version: getVersion()}
-	switch o.format {
-	case "json":
-		err = report.JSON(out, findings)
-	case "sarif":
-		err = report.SARIF(out, findings, ropts)
-	case "github":
-		err = report.GitHub(out, findings)
-	case "markdown":
-		err = report.Markdown(out, findings)
-	case "csv":
-		err = report.CSV(out, findings)
-	default:
-		err = report.Text(out, findings, ropts)
+	write := func(out io.Writer) error {
+		switch o.format {
+		case "json":
+			return report.JSON(out, findings)
+		case "sarif":
+			return report.SARIF(out, findings, ropts)
+		case "github":
+			return report.GitHub(out, findings)
+		case "markdown":
+			return report.Markdown(out, findings)
+		case "csv":
+			return report.CSV(out, findings)
+		}
+		return report.Text(out, findings, ropts)
+	}
+	if o.output != "" {
+		err = safefile.Write(o.output, o.noRedact, write)
+	} else {
+		err = write(stdout)
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, "hushhound:", err)
