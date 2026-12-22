@@ -2,9 +2,12 @@ package scan_test
 
 import (
 	"encoding/base64"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/shizukaprotect/hushhound/internal/scan"
 	td "github.com/shizukaprotect/hushhound/internal/testdata"
 )
 
@@ -87,5 +90,66 @@ func TestSplitAcrossLinesInDiffs(t *testing.T) {
 	commit(t, dir, "two")
 	if fs := scanHistory(t, dir); len(fs) != 1 {
 		t.Errorf("history: %v", rulesOf(fs))
+	}
+}
+
+func TestLogEncodingDoesNotLoseTheCommit(t *testing.T) {
+	dir := newRepo(t)
+	write(t, dir, "a.py", secretLine(62))
+	commit(t, dir, "one")
+	git(t, dir, "config", "i18n.logOutputEncoding", "UTF-16")
+	if fs := scanHistory(t, dir); len(fs) != 1 || fs[0].Commit != git(t, dir, "rev-parse", "HEAD") {
+		t.Errorf("%+v", fs)
+	}
+}
+
+func TestBareRepository(t *testing.T) {
+	dir := newRepo(t)
+	write(t, dir, "a.py", secretLine(63))
+	commit(t, dir, "one")
+	bare := filepath.Join(t.TempDir(), "bare.git")
+	git(t, dir, "clone", "-q", "--bare", dir, bare)
+	if err := scan.CheckRepo(bare); err != nil {
+		t.Error(err)
+	}
+	if got := history(t, bare); got != "github-pat@a.py" {
+		t.Errorf("got %q", got)
+	}
+	if err := scan.CheckRepo(t.TempDir()); err == nil {
+		t.Error("a plain directory is not a repository")
+	}
+}
+
+func TestShortBase64WithoutDigits(t *testing.T) {
+	for seed := int64(0); ; seed++ {
+		enc := base64.StdEncoding.EncodeToString([]byte(awsID(seed)))
+		if strings.ContainsAny(enc, "0123456789") {
+			continue
+		}
+		if fs := scanner(t, nil).ScanLine("s.yaml", 1, "data: "+enc); len(fs) != 1 {
+			t.Errorf("%s: %v", enc, rulesOf(fs))
+		}
+		return
+	}
+}
+
+func TestWhatWasLeftOutIsCounted(t *testing.T) {
+	dir, sub := newRepo(t), newRepo(t)
+	write(t, sub, "a", "a\n")
+	commit(t, sub, "one")
+	git(t, dir, "-c", "protocol.file.allow=always", "submodule", "add", "-q", sub, "sub")
+	write(t, dir, "docs/a.py", secretLine(65))
+	write(t, dir, "gone.py", "x\n")
+	commit(t, dir, "one")
+	if err := os.Remove(filepath.Join(dir, "gone.py")); err != nil {
+		t.Fatal(err)
+	}
+	s := scanner(t, allowing(t, "docs/"))
+	fs, errs := s.ScanDir(dir, true)
+	if len(fs) != 0 || len(errs) != 0 {
+		t.Errorf("%v %v", rulesOf(fs), errs)
+	}
+	if s.Nested() != 1 || s.Excluded() != 1 {
+		t.Errorf("nested %d, excluded %d, want 1 and 1", s.Nested(), s.Excluded())
 	}
 }

@@ -122,6 +122,7 @@ func (w *archiveWalk) zip(r io.ReaderAt, size int64, display string, depth int) 
 	}
 	for i, zf := range zr.File {
 		if i >= maxEntries {
+			w.fail(fmt.Errorf("%s: %w", display, errBudget))
 			break
 		}
 		if zf.FileInfo().IsDir() {
@@ -148,13 +149,13 @@ func (w *archiveWalk) stream(r io.Reader, display string, kind archiveKind, dept
 		br := bufio.NewReader(&unpack{w, gz, display})
 		head, _ := br.Peek(512)
 		if sniff(head) == tarArchive {
-			walkTar(br, func(name string, rd io.Reader, n int64) { w.entry(display, name, rd, n, depth) })
+			w.tar(br, display, depth)
 		} else {
 			// a single compressed file, config.json.gz, whose size the header does not give
 			w.entry(display, trimGz(path.Base(display)), br, -1, depth)
 		}
 	case tarArchive:
-		walkTar(r, func(name string, rd io.Reader, n int64) { w.entry(display, name, rd, n, depth) })
+		w.tar(r, display, depth)
 	}
 }
 
@@ -162,7 +163,7 @@ func (w *archiveWalk) stream(r io.Reader, display string, kind archiveKind, dept
 func (w *archiveWalk) entry(display, name string, rd io.Reader, n int64, depth int) {
 	s := w.s
 	inner := display + "!" + name
-	if s.Config.AllowedPath(inner) || s.Config.AllowedPath(name) {
+	if s.excluded(inner) || s.Config.AllowedPath(name) {
 		return
 	}
 	w.out = append(w.out, s.ScanPath(inner)...)
@@ -191,7 +192,7 @@ func (w *archiveWalk) entry(display, name string, rd io.Reader, n int64, depth i
 		more, _ := s.ScanReader(inner, io.LimitReader(br, s.MaxFileSize))
 		w.out = append(w.out, more...)
 	case depth >= maxArchiveDepth:
-		return
+		w.fail(fmt.Errorf("%s: %w", inner, errBudget))
 	case kind == zipArchive:
 		w.nestedZip(br, inner, depth+1)
 	default:
@@ -231,15 +232,19 @@ func (w *archiveWalk) nestedZip(r io.Reader, display string, depth int) {
 	w.zip(tmp, info.Size(), display, depth)
 }
 
-func walkTar(r io.Reader, visit func(string, io.Reader, int64)) {
+func (w *archiveWalk) tar(r io.Reader, display string, depth int) {
 	tr := tar.NewReader(r)
-	for i := 0; i < maxEntries; i++ {
+	for i := 0; ; i++ {
 		h, err := tr.Next()
 		if err != nil {
 			return
 		}
+		if i >= maxEntries {
+			w.fail(fmt.Errorf("%s: %w", display, errBudget))
+			return
+		}
 		if h.Typeflag == tar.TypeReg {
-			visit(h.Name, tr, h.Size)
+			w.entry(display, h.Name, tr, h.Size, depth)
 		}
 	}
 }

@@ -315,8 +315,9 @@ TEST_KEY = "AKIAIOSFODNN7EXAMPLE"  # hushhound:allow
 <details>
 <summary><b><code>.hushhound.json</code> reference</b></summary>
 
-Put it in the repository root. Every field is optional; an unknown field is an error, so a
-typo cannot silently switch a setting off.
+Put it in the repository root. Every field is optional. An unknown field, rule ID or severity
+is an error, and so is a pattern that matches everything, so a typo cannot silently change what
+is scanned. `scan` and `history` say how many paths `allow.paths` left out.
 
 ```json
 {
@@ -595,7 +596,8 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
   string literals joined with `+` or `.` are scanned joined, on one line or across two. A
   decoded secret gets the same fingerprint as the plain one in the same file.
 - **Archives:** recognized by their first bytes, not their names, so `docker save` layers
-  count. Up to three levels deep and 1 GiB read per archive. Entries are streamed: an entry
+  count. Up to three levels deep, 1 GiB read and 4 GiB decompressed per archive, with a warning
+  when something is left out. Entries are streamed: an entry
   larger than `max_file_size` is skipped after a look at its first bytes unless it is itself an
   archive, and a nested zip over 32 MiB goes through a temporary file. A 400 KB zip bomb that
   expands to 400 MB used 19 MB of memory in our test (1.3 GB before 0.15).

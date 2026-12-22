@@ -2,11 +2,30 @@ package scan_test
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/shizukaprotect/hushhound/internal/config"
 )
+
+// allowing is a config whose allow.paths holds one glob.
+func allowing(t *testing.T, glob string) *config.Config {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "c.json")
+	if err := os.WriteFile(path, []byte(`{"allow": {"paths": ["`+glob+`"]}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	c, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
 
 func wantSkipped(t *testing.T, dir string) {
 	t.Helper()
@@ -14,6 +33,21 @@ func wantSkipped(t *testing.T, dir string) {
 	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "skipped") {
 		t.Errorf("want one warning about skipped content, got %v", errs)
 	}
+}
+
+func TestTooDeepArchiveIsReported(t *testing.T) {
+	data, name := []byte(secretLine(70)), "a.py"
+	for i := 0; i < 5; i++ {
+		var b bytes.Buffer
+		z := zip.NewWriter(&b)
+		w, _ := z.Create(name)
+		_, _ = w.Write(data)
+		z.Close()
+		data, name = b.Bytes(), "in.zip"
+	}
+	dir := t.TempDir()
+	write(t, dir, "deep.zip", string(data))
+	wantSkipped(t, dir)
 }
 
 // Skipping a huge entry of a compressed tar still decompresses it: 5 GiB of zeros here.

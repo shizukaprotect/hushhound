@@ -97,16 +97,16 @@ func specificOnly(fs []Finding) []Finding {
 	return out
 }
 
-// mixedCase skips runs that are words, paths or hex: base64 of text mixes cases and digits.
+// mixedCase skips runs that are words, paths or hex: base64 of text mixes cases. About
+// one in ten short tokens encodes to a run without digits, so none are asked for.
 func mixedCase(s string) bool {
-	var up, low, dig bool
+	var up, low bool
 	for i := 0; i < len(s); i++ {
 		c := s[i]
 		up = up || c >= 'A' && c <= 'Z'
 		low = low || c >= 'a' && c <= 'z'
-		dig = dig || c >= '0' && c <= '9'
 	}
-	return up && low && dig
+	return up && low
 }
 
 // decodeBase64 accepts standard and URL-safe base64, padded or not, and only text: binary

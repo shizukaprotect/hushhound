@@ -28,6 +28,13 @@
   them, but when there are more in a place than the baseline covers, all are reported.
 
 ### Changed
+- Mistakes in `.hushhound.json` that were ignored are errors: an unknown rule ID in `disable`, an
+  unknown severity, a rule ID that exists already, a negative `max_file_size`, text after the
+  closing brace, and patterns that match everything.
+- hushhound says what it left out: paths skipped by `allow.paths`, submodules, directories it could
+  not read, archives nested too deep or with too many entries.
+- SARIF and GitHub annotations give paths from the current directory, so the action's `path`
+  input no longer produces annotations on files that do not exist.
 - `history` and `staged` ask git for two lines of context around each change. git itself takes
   about twice as long to produce that, so `history` takes 30% longer on express and 85% longer
   on fastapi.
@@ -37,6 +44,17 @@
   as new.
 
 ### Fixed
+- SARIF paths are written as URIs: a finding in `a#1.py` was attributed to `a`.
+- `history` works in bare repositories, and passes on git's reason when it refuses to read one
+  (another owner, for example) instead of "not a git repository".
+- `history` lost the commit, author and date when `i18n.logOutputEncoding` was UTF-16.
+- Base64 without any digit was not decoded: about one in ten encoded AWS key IDs.
+- A `.hushhound.json` in a subdirectory, which has no effect, was not scanned.
+- `install-hook` overwrote lines added to its hook, and left a hook that was not executable as it
+  was, so git ignored it. It also says when `core.hooksPath` shares the hook with other
+  repositories.
+- Tracked files deleted from the work tree gave a warning each.
+- Memory on files with very many findings is down by about half.
 - `staged` and `history` missed a private key that replaced another in the same file, because its
   header line does not change, and tokens split over two lines, which `scan` found.
 - With a baseline, `staged` misjudged passwords in files whose name starts with a digit and a

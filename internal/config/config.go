@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"regexp"
@@ -17,8 +18,12 @@ import (
 // FileName is the config file hushhound looks for in the scanned directory.
 const FileName = ".hushhound.json"
 
-// IsConfigFile reports whether a base name is the config file.
-func IsConfigFile(base string) bool { return base == FileName }
+// IsConfigFile reports whether a path relative to the scanned directory is its config file,
+// whose rules may look like secrets. One in a subdirectory has no effect and is scanned.
+func IsConfigFile(path string) bool { return path == FileName }
+
+// classifierID is what turns the classifier off in "disable" (scan.MLRuleID).
+const classifierID = "ml-secret"
 
 // CustomRule is a rule written in the config file.
 type CustomRule struct {
@@ -58,22 +63,38 @@ func Load(path string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	dec := json.NewDecoder(strings.NewReader(string(data)))
+	text := strings.TrimPrefix(string(data), "\ufeff") // as Windows editors write it
+	dec := json.NewDecoder(strings.NewReader(text))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(c); err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
-	return c, c.compile()
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, fmt.Errorf("%s: something follows the closing brace", path)
+	}
+	if err := c.compile(); err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return c, nil
 }
 
 func (c *Config) compile() error {
+	if c.MaxFileSize < 0 {
+		return errors.New("max_file_size must not be negative")
+	}
 	for _, g := range c.Allow.Paths {
+		if strings.Trim(g, "./") == "" {
+			return fmt.Errorf("allow.paths: %q names no file", g)
+		}
 		c.allowPaths = append(c.allowPaths, Glob(g))
 	}
 	for _, r := range c.Allow.Regexes {
 		re, err := regexp.Compile(r)
 		if err != nil {
 			return fmt.Errorf("allow.regexes: %w", err)
+		}
+		if re.MatchString("") {
+			return fmt.Errorf("allow.regexes: %q matches everything, so no secret would ever be reported", r)
 		}
 		c.allowRes = append(c.allowRes, re)
 	}
@@ -102,12 +123,29 @@ func (c *Config) AllowedSecret(s string) bool {
 
 // Rules returns the built-in rules minus the disabled ones, plus the custom rules.
 func (c *Config) Rules() ([]*rules.Rule, []*rules.PathRule, error) {
+	builtin := rules.Builtin()
+	known := map[string]bool{classifierID: true}
+	for _, r := range builtin {
+		known[r.ID] = true
+	}
+	for _, r := range rules.BuiltinPaths() {
+		known[r.ID] = true
+	}
+	for _, cr := range c.Custom {
+		if known[cr.ID] {
+			return nil, nil, fmt.Errorf("rule %s: there is already a rule with this id", cr.ID)
+		}
+		known[cr.ID] = true
+	}
 	off := map[string]bool{}
 	for _, id := range c.Disable {
+		if !known[id] {
+			return nil, nil, fmt.Errorf("disable: there is no rule %q (see hushhound rules)", id)
+		}
 		off[id] = true
 	}
 	var content []*rules.Rule
-	for _, r := range rules.Builtin() {
+	for _, r := range builtin {
 		if !off[r.ID] {
 			content = append(content, r)
 		}
@@ -123,9 +161,16 @@ func (c *Config) Rules() ([]*rules.Rule, []*rules.PathRule, error) {
 		if cr.Group < 0 || cr.Group > re.NumSubexp() {
 			return nil, nil, fmt.Errorf("rule %s: group %d does not exist", cr.ID, cr.Group)
 		}
+		if re.MatchString("") {
+			return nil, nil, fmt.Errorf("rule %s: the regex matches an empty string", cr.ID)
+		}
 		sev := rules.Severity(strings.ToLower(cr.Severity))
-		if sev != rules.High && sev != rules.Low {
+		switch sev {
+		case "":
 			sev = rules.Medium
+		case rules.High, rules.Medium, rules.Low:
+		default:
+			return nil, nil, fmt.Errorf("rule %s: severity must be low, medium or high, not %q", cr.ID, cr.Severity)
 		}
 		kw := make([]string, len(cr.Keywords))
 		for i, k := range cr.Keywords {
