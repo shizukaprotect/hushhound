@@ -156,3 +156,18 @@ jobs:
           Step "bucket" { scoop bucket add hushhound "https://github.com/$env:GITHUB_REPOSITORY" }
           Step "install hushhound" { scoop install hushhound/hushhound }
           Step "run" { hushhound version }
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Build the image
+        run: docker build --build-arg VERSION=ci -t hushhound:ci .
+      - name: Scan this repository with it (files and git history)
+        run: |
+          docker run --rm hushhound:ci version
+          docker run --rm -v "$PWD:/repo" hushhound:ci scan --min-severity medium
+          docker run --rm -v "$PWD:/repo" hushhound:ci history --min-severity medium

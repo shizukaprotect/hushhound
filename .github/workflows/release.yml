@@ -19,6 +19,7 @@ jobs:
       contents: write      # create the tag and the release
       id-token: write      # sign the provenance attestation
       attestations: write
+      packages: write      # push the container image to ghcr.io
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -88,6 +89,28 @@ jobs:
           \`\`\`
           EOF
           gh release create "v$V" dist/* --target "$GITHUB_SHA" --title "hushhound v$V" --notes-file notes.md
+      - name: Container image
+        if: steps.v.outputs.skip != 'true'
+        id: image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx create --use --name multi
+          docker buildx build --platform linux/amd64,linux/arm64 --build-arg VERSION="v$V" \
+            -t "$image:$V" -t "$image:${V%%.*}" -t "$image:latest" \
+            --metadata-file meta.json --push .
+          echo "name=$image" >> "$GITHUB_OUTPUT"
+          echo "digest=$(python3 -c 'import json; print(json.load(open("meta.json"))["containerimage.digest"])')" >> "$GITHUB_OUTPUT"
+      - name: Attest the container image
+        if: steps.v.outputs.skip != 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-name: ${{ steps.image.outputs.name }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
       - name: Move the major version tag
         if: steps.v.outputs.skip != 'true'
         env:

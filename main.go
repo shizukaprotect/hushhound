@@ -390,6 +390,14 @@ func mlFeatures(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "hushhound:", err)
 		return exitError
 	}
+	// rules alone, to mark the candidates a rule already reports: the scanner never asks the
+	// classifier about those, so training should not either
+	rulesOnly, err := scan.New(nil)
+	if err != nil {
+		fmt.Fprintln(stderr, "hushhound:", err)
+		return exitError
+	}
+	rulesOnly.ML = nil
 	enc := json.NewEncoder(stdout)
 	for _, rel := range files {
 		if ml.SkipFile(rel) {
@@ -400,8 +408,17 @@ func mlFeatures(args []string, stdout, stderr io.Writer) int {
 			continue
 		}
 		for n, line := range strings.Split(string(data), "\n") {
-			for _, c := range ml.Candidates(strings.TrimRight(line, "\r")) {
-				_ = enc.Encode(map[string]any{"file": rel, "line": n + 1, "kind": c.Kind, "f": ml.Features(c, line, rel)})
+			cs := ml.Candidates(strings.TrimRight(line, "\r"))
+			if len(cs) == 0 {
+				continue
+			}
+			found := rulesOnly.ScanLine(rel, n+1, line)
+			for _, c := range cs {
+				covered := false
+				for _, f := range found {
+					covered = covered || strings.Contains(f.Secret, c.Value) || strings.Contains(c.Value, f.Secret)
+				}
+				_ = enc.Encode(map[string]any{"file": rel, "line": n + 1, "kind": c.Kind, "covered": covered, "f": ml.Features(c, line, rel)})
 			}
 		}
 	}

@@ -73,6 +73,10 @@ func headerKey(name string, extra ...string) func(string) http.Header {
 
 var github = check{method: "GET", url: "https://api.github.com/user", header: bearer}
 
+// Every endpoint below was last checked on 2026-12-22 to exist and to refuse a request with
+// no key or a made-up one (401, or Slack's {"ok":false}, Discord's 404 "Unknown Webhook",
+// Telegram's 401). Stripe and Anthropic could not be reached from that environment.
+//
 // checks maps rule IDs to their provider's check. Only APIs with a read-only identity or
 // listing endpoint are here; a key that needs a second value (an AWS secret key needs its key
 // ID, a Shopify token its shop) is not checked.
@@ -195,10 +199,18 @@ func (v *Verifier) Check(ctx context.Context, ruleID, key string) Result {
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	switch {
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:
+		// Every API here answers in JSON. A 200 with an HTML page is a captive portal or a
+		// proxy's login page, not the provider accepting the key.
+		if t := strings.TrimSpace(string(b)); !strings.HasPrefix(t, "{") && !strings.HasPrefix(t, "[") {
+			return Result{Status: Unknown, Host: u.Host, Detail: "not an API answer"}
+		}
 		if c.ok != nil && !c.ok(b) {
 			return Result{Status: Rejected, Host: u.Host, Detail: "refused"}
 		}
 		return Result{Status: Live, Host: u.Host, Detail: fmt.Sprintf("HTTP %d", resp.StatusCode)}
+	case resp.StatusCode == 400 && ruleID == "linear-api-key" && strings.Contains(string(b), "AUTHENTICATION"):
+		// Linear answers a bad key with 400 and a GraphQL authentication error
+		return Result{Status: Rejected, Host: u.Host, Detail: "HTTP 400"}
 	case resp.StatusCode == 401 || resp.StatusCode == 403 || (resp.StatusCode == 404 && c.endpoint != nil):
 		return Result{Status: Rejected, Host: u.Host, Detail: fmt.Sprintf("HTTP %d", resp.StatusCode)}
 	}

@@ -1,0 +1,8 @@
+.git
+_site
+dist
+build
+docs
+site
+*.md
+!README.md

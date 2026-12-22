@@ -106,7 +106,7 @@ func TestNeverFollowsRedirects(t *testing.T) {
 }
 
 func TestWebhookHostIsChecked(t *testing.T) {
-	v, f := newFake(t, func(w http.ResponseWriter, r *http.Request) {})
+	v, f := newFake(t, func(w http.ResponseWriter, r *http.Request) { w.Write([]byte(`{"id":"1"}`)) })
 	if r := v.Check(context.Background(), "discord-webhook", "https://evil.example/api/webhooks/1/x"); r.Status != Unknown {
 		t.Errorf("%+v", r)
 	}
@@ -162,5 +162,24 @@ func TestAWSPair(t *testing.T) {
 	}
 	if len(f.seen) != 2 || f.seen[0].Method != "POST" {
 		t.Errorf("%d requests", len(f.seen))
+	}
+}
+
+func TestHTMLIsNotLive(t *testing.T) {
+	v, _ := newFake(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("<html><body>Sign in to the corporate network</body></html>"))
+	})
+	if r := v.Check(context.Background(), "github-pat", "good"); r.Status != Unknown {
+		t.Errorf("captive portal page: %+v", r)
+	}
+}
+
+func TestLinearBadKey(t *testing.T) {
+	v, _ := newFake(t, func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(400)
+		w.Write([]byte(`{"errors":[{"message":"Authentication required, not authenticated","extensions":{"code":"AUTHENTICATION_ERROR"}}]}`))
+	})
+	if r := v.Check(context.Background(), "linear-api-key", "lin_api_x"); r.Status != Rejected {
+		t.Errorf("%+v", r)
 	}
 }
