@@ -5,6 +5,8 @@
 ## [0.18.0] — 2026-12-22
 
 From a full audit of 0.17.0. No format changes; see the first entry about existing baselines.
+The most serious problems are described in
+[GHSA-cpfm-83xf-5pc3](https://github.com/shizukaprotect/hushhound/security/advisories/GHSA-cpfm-83xf-5pc3).
 
 ### Security
 - **Write existing baselines again.** Fingerprints of values next to a provider's name
