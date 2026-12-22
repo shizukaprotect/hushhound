@@ -257,6 +257,7 @@ def install_tabs(version):
         ("Linux", f"curl -sSL https://github.com/shizukaprotect/hushhound/releases/download/v{v}/hushhound_{v}_linux_amd64.tar.gz | tar -xz\nsudo install hushhound_{v}_linux_amd64/hushhound /usr/local/bin/"),
         ("Windows", "scoop bucket add hushhound https://github.com/shizukaprotect/hushhound\nscoop install hushhound"),
         ("Go", "go install github.com/shizukaprotect/hushhound@latest"),
+        ("Docker", 'docker run --rm -v "$PWD:/repo" ghcr.io/shizukaprotect/hushhound history'),
         ("GitHub Action", "- uses: actions/checkout@v7\n  with:\n    fetch-depth: 0\n- uses: shizukaprotect/hushhound@v0\n  with:\n    mode: history"),
     ]
     btns = "".join(f'<button role="tab" type="button" aria-selected="{"true" if i == 0 else "false"}" aria-controls="tab-{i}" id="tabbtn-{i}" tabindex="{0 if i == 0 else -1}">{n}</button>' for i, (n, _) in enumerate(tabs))
@@ -303,7 +304,7 @@ def index_page(secs, link, version, bench):
 <section class="band split">
   <div>
     <h2>Finds the most credentials</h2>
-    <p>On 106 repositories of Samsung's hand-labeled <a href="benchmark.html#independent-samsung-creddata">CredData benchmark</a> that its classifier never saw, hushhound finds 1.8 times as many credentials as the next scanner at the same precision, and 2.8 times as many in audit mode (<code>--ml all</code>).</p>
+    <p>On 106 repositories of Samsung's hand-labeled <a href="benchmark.html#independent-samsung-creddata">CredData benchmark</a> that its classifier never saw, hushhound finds 1.9 times as many credentials as the next scanner at the same precision, and 2.9 times as many in audit mode (<code>--ml all</code>).</p>
     <p><a class="btn" href="benchmark.html">Full benchmark</a></p>
   </div>
   <div>{recall_chart(bench)}</div>

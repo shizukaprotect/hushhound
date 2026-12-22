@@ -4,8 +4,9 @@ Copyright (c) 2026 shizukaprotect. Released under the MIT License (see LICENSE).
 The classifier in internal/ml/model.json was trained on labels from Samsung CredData
 (https://github.com/Samsung/CredData), licensed under the Apache License 2.0. The model
 contains decision thresholds learned from those labels, not the data itself.
-It was also trained on classifier candidates from MIT-licensed open-source projects with no
-real secrets, listed with their commits in ml/negatives.txt; their code is not included.
+ml/train.py can also train on classifier candidates from MIT-licensed open-source projects
+with no real secrets, listed with their commits in ml/negatives.txt; their code is not
+included, and the shipped model (0.11.0) gives them weight 0.
 
 The service names and key formats of some rules in internal/rules/context.go and
 internal/rules/tokens.go were cross-checked against the rule set of gitleaks

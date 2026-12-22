@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.11.0] — 2026-12-22
+
+### Added
+- Container image: `ghcr.io/shizukaprotect/hushhound` for Linux amd64 and arm64, with git, so
+  GitLab CI, Jenkins and other systems can run `history` without installing anything. Built
+  from the `Dockerfile` in the release workflow, with a provenance attestation, and tested in
+  CI by scanning this repository's files and history from inside the container.
+
+### Changed
+- The classifier's settings are chosen by cross-validation over 235 repositories, grouped by
+  repository and with each one's weight capped, instead of one validation slice of 36 that a
+  single repository could decide. It is now fitted on all development repositories (70%, was
+  60%). On CredData's held-out repositories: default mode precision 0.847, recall 0.398 (was
+  0.833 and 0.376); `--ml all` 0.731 and 0.606 (was 0.722 and 0.587).
+- The search also tried the MIT-licensed negatives and chose weight 0, so the shipped model
+  does not use them. `--ml all` reports more on code with no secrets than 0.10.0 did (190
+  findings on fastapi and rails, was 142); the default mode is unchanged there.
+- `--verify`: every endpoint was checked against the live API. A 2xx answer that is not JSON
+  (a captive portal or a proxy's login page) is now unknown instead of live, and Linear's 400
+  authentication error counts as rejected.
+
 ## [0.10.0] — 2026-12-22
 
 ### Added
