@@ -214,6 +214,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "hushhound: %s is not a git repository\n", target)
 			return exitError
 		}
+		if scan.IsShallow(target) {
+			fmt.Fprintln(stderr, "hushhound: warning: this is a shallow clone, so older commits are missing and were not scanned; run \"git fetch --unshallow\" first (in GitHub Actions: fetch-depth: 0)")
+		}
 		findings, err = sc.ScanHistory(target, revs)
 	case "staged":
 		findings, err = sc.ScanStaged(target)

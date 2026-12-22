@@ -565,6 +565,7 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
 - **History and staged changes:** hushhound reads `git log -p` and `git diff --cached` and
   scans only added lines; a merge is compared with its first parent. Git runs with external diff drivers and textconv switched off, so an
   untrusted repository cannot make hushhound run anything.
+  A shallow clone gets a warning, since its older commits cannot be scanned.
 - **Matching:** one Aho–Corasick pass over a line, case-insensitive and with a compact table,
   finds which rule keywords occur; only those rules' regular expressions run. Go's RE2 engine
   runs in linear time.
