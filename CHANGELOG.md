@@ -5,6 +5,9 @@
 ### Security
 - File and author names are printed with control and invisible characters spelled out. Escape
   sequences in them could hide a finding on the terminal.
+- A line with thousands of findings could stall a scan: 0.15.0 took 9 seconds for 100 kB and
+  over two minutes for 400 kB. The time now grows with the length of the line, 1 second for
+  1 MB; versions before 0.15.0 were affected too, less badly.
 - A baseline written by 0.15.0 could hide a new secret: fingerprints depended only on the place,
   so a new key next to or instead of a known one in the same file, under the same name, was not
   reported by `staged` or `scan`, or the known one was reported in its place. Provider tokens,
@@ -22,6 +25,7 @@
 ### Fixed
 - With a baseline, `staged` misjudged passwords in files whose name starts with a digit and a
   colon (`1:x.py`), which git took for a merge stage.
+- Two or more private keys on one line are told apart.
 - `staged` (the pre-commit hook) and `history` skipped UTF-16 files as binary; only `scan` read
   them.
 - Unencrypted OpenSSH private keys were all taken for the same key, because the first line of

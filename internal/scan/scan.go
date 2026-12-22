@@ -66,6 +66,7 @@ type Finding struct {
 	Verification string  `json:"verification,omitempty"`
 	VerifiedBy   string  `json:"verified_by,omitempty"`
 	encoded      string  // the text as it appears on the line, when Encoding is set
+	start        int     // byte offset on the line, or -1 if the value is not there as such
 	key          string  // a hash of the value, for telling repeats apart; never written out
 	strong       bool    // nobody can guess the value, so its hash may be its fingerprint
 	peers        *[]peer // if not strong: all findings in the same place, this one included
@@ -139,49 +140,42 @@ func fingerprint(parts ...string) string {
 // identifier is a name such as API_KEY, db.password or x-api-key.
 var identifier = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_.\-]*$`)
 
+// nameWindow is how far before a value its name may start: a name has at most 64 characters.
+const nameWindow = 128
+
 // nameBefore returns the name assigned the value starting at byte start of line: the word
 // before it, past quotes and operators (API_KEY = "…", "password": "…", --token …). A word
-// that looks random could be a secret itself, so it is left out.
-func nameBefore(line string, start int, found []Finding) string {
-	prefix := strings.TrimRight(line[:start], " \t\"'`=:,([{<>$&|;")
+// that looks random could be a secret itself, so it is left out, as is one that has to do with
+// another value on the line.
+func nameBefore(line string, start int, found *spanSet) string {
+	from := max(0, start-nameWindow)
+	prefix := strings.TrimRight(line[from:start], " \t\"'`=:,([{<>$&|;")
 	name := identifier.FindString(prefix)
 	if len(name) == 0 || len(name) > 64 || rules.LooksRandom(name) {
 		return ""
 	}
-	for _, f := range found {
-		if f.Secret != "" && (strings.Contains(f.Secret, name) || strings.Contains(name, f.Secret)) {
+	end := from + len(prefix)
+	if found.exact != nil {
+		if found.exact[name] || found.touches(end-len(name), end) {
 			return ""
 		}
+	} else if found.related(name, end-len(name)) {
+		return ""
 	}
 	return name
 }
 
 // setNames records, for findings on line, the name each value is assigned to.
 func setNames(line string, fs []Finding) {
+	if len(fs) == 0 {
+		return
+	}
+	found := newSpanSet(fs)
 	for i := range fs {
-		start := columnByte(line, fs[i].Column)
-		if start >= 0 {
-			fs[i].name = nameBefore(line, start, fs)
+		if start := fs[i].start; start >= 0 && start <= len(line) {
+			fs[i].name = nameBefore(line, start, found)
 		}
 	}
-}
-
-// columnByte turns a 1-based column in runes into a byte offset, or -1.
-func columnByte(line string, col int) int {
-	if col < 1 {
-		return -1
-	}
-	n := 1
-	for i := range line {
-		if n == col {
-			return i
-		}
-		n++
-	}
-	if n == col {
-		return len(line)
-	}
-	return -1
 }
 
 // Redact keeps the first four characters and the length.
@@ -299,13 +293,14 @@ func (s *Scanner) ruleFindings(file string, lineNo int, text string, inTest bool
 			mlHit = true
 			continue
 		}
+		cols := columnCounter{text: text}
 		for _, m := range r.MatchLong(text, lower) {
 			if s.Config.AllowedSecret(m.Secret) {
 				continue
 			}
 			f := Finding{
 				RuleID: r.ID, Description: r.Description, Severity: r.Severity,
-				File: file, Line: lineNo, Column: utf8.RuneCountInString(text[:m.Start]) + 1,
+				File: file, Line: lineNo, Column: cols.next(m.Start), start: m.Start,
 				Secret: m.Secret, key: valueKey(r.ID, m.Secret),
 				strong: r.Generated && len(m.Secret) >= 20 || r.ID != "private-key" && rules.Unguessable(m.Secret),
 			}
@@ -349,7 +344,7 @@ func (s *Scanner) classify(file string, lineNo int, line string, inTest bool, ou
 		f := Finding{
 			RuleID: MLRuleID, Description: "Secret-looking value (machine-learning classifier)",
 			Severity: rules.Low, File: file, Line: lineNo,
-			Column: utf8.RuneCountInString(line[:c.Start]) + 1, Secret: c.Value,
+			Column: utf8.RuneCountInString(line[:c.Start]) + 1, start: c.Start, Secret: c.Value,
 			key: valueKey(MLRuleID, c.Value), strong: rules.Unguessable(c.Value), Confidence: math.Round(p*100) / 100,
 		}
 		// Medium only for values that look machine-generated, outside docs and comments:
@@ -405,15 +400,10 @@ func dedupeOverlaps(fs []Finding) []Finding {
 	if len(fs) < 2 {
 		return fs
 	}
-	specific := map[string]bool{}
-	for _, f := range fs {
-		if f.RuleID != "generic-secret" {
-			specific[f.Secret] = true
-		}
-	}
+	specific := newSpanSet(specificOnly(fs))
 	out := fs[:0]
 	for _, f := range fs {
-		if f.RuleID == "generic-secret" && containsAny(f.Secret, specific) {
+		if f.RuleID == "generic-secret" && specific.within(f.Secret, f.start) {
 			continue
 		}
 		out = append(out, f)
@@ -546,11 +536,14 @@ func (p *pemTracker) watch(base int, found []Finding, text string) {
 			k.fold(f, f.encoded)
 			continue
 		}
-		if at := strings.Index(text, f.Secret); at >= 0 {
+		if f.start >= 0 {
 			// the whole key on one line, with \n for line ends, as in JSON, or so short that its
 			// end is on this line too: the lines after it are not part of it
-			if rest := text[at+len(f.Secret):]; pemBase64.MatchString(rest) || strings.Contains(rest, "-----END") {
-				k.fold(f, rest[:min(len(rest), 1024)])
+			rest := text[f.start+len(f.Secret):]
+			rest = rest[:min(len(rest), 1024)]
+			body, _, ends := strings.Cut(rest, "-----")
+			if ends || pemBase64.MatchString(body) {
+				k.fold(f, body)
 				continue
 			}
 		}
