@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="hushhound, a K9 guard dog in a shield: secret scanner for code and git history. 252 rules plus a machine-learning classifier, finds 2.1 times as many secrets as gitleaks, no dependencies." width="100%">
+  <img src="docs/banner.svg" alt="hushhound, a dog on a scent trail: secret scanner for code and git history. 252 rules plus a machine-learning classifier, finds 2.1 times as many secrets as gitleaks, no dependencies." width="100%">
 </p>
 
 <p align="center">
@@ -602,5 +602,5 @@ or encoded can get through.
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="LICENSE">MIT License</a> ·
   <a href="NOTICE">Notice</a><br>
-  <sub>Icons: <a href="https://lucide.dev">Lucide</a> (ISC License, see <a href="docs/icons/LICENSE">docs/icons/LICENSE</a>).</sub>
+  <sub>Icons: <a href="https://lucide.dev">Lucide</a> (ISC License, see <a href="docs/icons/LICENSE">docs/icons/LICENSE</a>). Banner dog: "Sniffing dog" by <a href="https://game-icons.net/1x1/delapouite/sniffing-dog.html">Delapouite</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, recolored.</sub>
 </p>
