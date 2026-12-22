@@ -283,7 +283,7 @@ def index_page(secs, link, version, bench):
 <section class="hero">
   <p class="eyebrow">Open-source secret scanner · v{version}</p>
   <h1>Find leaked keys <span>before anyone else does.</span></h1>
-  <p class="lead">hushhound scans your files, every commit of your git history and the commit you are about to make for API keys, tokens, private keys and passwords. 254 rules, a built-in classifier for the rest, one binary, no network.</p>
+  <p class="lead">hushhound scans your files, every commit of your git history and the commit you are about to make for API keys, tokens, private keys and passwords. 254 rules, a built-in classifier for the rest, one binary. It uses the network only when you ask it to check keys with <code>--verify</code>.</p>
   <div class="cta">
     <a class="btn primary" href="#install">Install</a>
     <a class="btn" href="docs.html">Read the docs</a>

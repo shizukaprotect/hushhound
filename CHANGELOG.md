@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+- LICENSE pointed to a LICENSE-3RDPARTY file for Lua and zlib that hushhound neither has nor
+  needs (it was copied from another project); the note is removed. hushhound has no bundled
+  third-party code.
+- README: the Rules section said 220 content rules; it is 251 (254 rules with the three
+  file-name rules). "Nothing leaves your machine" and the Turkish "no network" now say "unless
+  you use `--verify`", which sends each key to its provider.
+
 ## [0.14.0] — 2026-12-22
 
 254 rules in all (was 252). Recall and precision on CredData's held-out repositories are
