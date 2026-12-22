@@ -29,7 +29,8 @@ def rel(p):
     return p[2:] if p.startswith("./") else p
 def hh(mode):
     out=subprocess.run([os.environ["HUSHHOUND"],"scan","--no-git","--exit-zero","--format","json","--ml",mode,S],capture_output=True,text=True).stdout
-    return {(rel(f["file"]),f.get("line",0)) for f in json.loads(out)}
+    # a secret repeated in one file is one finding listing all its lines
+    return {(rel(f["file"]),n) for f in json.loads(out) for n in (f.get("lines") or [f.get("line",0)])}
 def gl():
     subprocess.run([os.environ["GITLEAKS"],"dir",S,"--no-banner","--exit-code","0","-r",TMP+"/gl.json","-f","json","--log-level","error"],capture_output=True)
     return {(rel(f["File"]),f["StartLine"]) for f in json.load(open(TMP+"/gl.json"))}

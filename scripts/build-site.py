@@ -282,7 +282,7 @@ def index_page(secs, link, version, bench):
 <section class="hero">
   <p class="eyebrow">Open-source secret scanner · v{version}</p>
   <h1>Find leaked keys <span>before anyone else does.</span></h1>
-  <p class="lead">hushhound scans your files, every commit of your git history and the commit you are about to make for API keys, tokens, private keys and passwords. 223 rules, a built-in classifier for the rest, one binary, no network.</p>
+  <p class="lead">hushhound scans your files, every commit of your git history and the commit you are about to make for API keys, tokens, private keys and passwords. 252 rules, a built-in classifier for the rest, one binary, no network.</p>
   <div class="cta">
     <a class="btn primary" href="#install">Install</a>
     <a class="btn" href="docs.html">Read the docs</a>
@@ -304,7 +304,7 @@ def index_page(secs, link, version, bench):
 <section class="band split">
   <div>
     <h2>Finds the most credentials</h2>
-    <p>On 106 repositories of Samsung's hand-labeled <a href="benchmark.html#independent-samsung-creddata">CredData benchmark</a> that its classifier never saw, hushhound finds 1.9 times as many credentials as the next scanner at the same precision, and 2.9 times as many in audit mode (<code>--ml all</code>).</p>
+    <p>On 106 repositories of Samsung's hand-labeled <a href="benchmark.html#independent-samsung-creddata">CredData benchmark</a> that its classifier never saw, hushhound finds 2.1 times as many credentials as the next scanner at the same precision, and 2.8 times as many in audit mode (<code>--ml all</code>).</p>
     <p><a class="btn" href="benchmark.html">Full benchmark</a></p>
   </div>
   <div>{recall_chart(bench)}</div>
@@ -373,7 +373,7 @@ def main():
         shutil.copy(ROOT / "site" / f, out / f)
     (out / ".nojekyll").write_text("")
 
-    desc = "Fast open-source secret scanner for code, git history and commits: 223 rules, a machine-learning classifier, key verification, one binary."
+    desc = "Fast open-source secret scanner for code, git history and commits: 252 rules, a machine-learning classifier, key verification, one binary."
     pages = {
         "index.html": ("hushhound: find leaked keys before anyone else does", index_page(secs, make_link("index.html", where), version, bench), ""),
     }

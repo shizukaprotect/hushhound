@@ -224,6 +224,10 @@ func (s *Scanner) classify(file string, lineNo int, line string, inTest bool, ou
 		if containsAny(c.Value, found) || s.Config.AllowedSecret(c.Value) || overlapsFound(c.Value, found) {
 			continue
 		}
+		// "secret", "changeme", "xxxx" in a test or a tutorial: examples, even in --ml all
+		if (inTest || docsFile(file)) && rules.IsPlaceholder(c.Value) {
+			continue
+		}
 		p := s.ML.Score(ml.Features(c, line, file))
 		if p < s.ML.Threshold {
 			continue
@@ -236,7 +240,8 @@ func (s *Scanner) classify(file string, lineNo int, line string, inTest bool, ou
 		}
 		// Medium only for values that look machine-generated, outside docs and comments:
 		// password: "secret" in a tutorial is worth a look, not a failed build.
-		if p >= s.ML.Medium && rules.LooksRandom(c.Value) && !rules.IsPlaceholder(c.Value) && !uuid.MatchString(c.Value) && !docsFile(file) && !commentLine(line) {
+		strong := p >= s.ML.Medium && rules.LooksRandom(c.Value) || p >= pwThr && rules.StrongPassword(c.Value)
+		if strong && !rules.IsPlaceholder(c.Value) && !uuid.MatchString(c.Value) && !docsFile(file) && !commentLine(line) {
 			f.Severity = rules.Medium
 		} else if !s.MLAll {
 			continue
@@ -249,6 +254,11 @@ func (s *Scanner) classify(file string, lineNo int, line string, inTest bool, ou
 	}
 	return out
 }
+
+// pwThr is the classifier score above which a value that looks like a chosen password (see
+// rules.StrongPassword) is reported by default even though it is too short to look random.
+// On CredData's development repositories 0.6 to 0.9 scored alike; 0.9 is the cautious end.
+const pwThr = 0.9
 
 // uuid values are mostly record IDs; they stay in --ml all, at low severity.
 var uuid = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -331,8 +341,14 @@ func (s *Scanner) ScanPath(file string) []Finding {
 }
 
 // ScanReader scans text line by line. Binary content (a NUL byte in the first 8 KiB) is skipped.
+// readers are reused across files: a fresh 64 kB buffer per file was most of the memory a
+// scan allocated.
+var readers = sync.Pool{New: func() any { return bufio.NewReaderSize(nil, 64*1024) }}
+
 func (s *Scanner) ScanReader(file string, r io.Reader) ([]Finding, error) {
-	br := bufio.NewReaderSize(r, 64*1024)
+	br := readers.Get().(*bufio.Reader)
+	br.Reset(r)
+	defer func() { br.Reset(nil); readers.Put(br) }()
 	head, _ := br.Peek(8192)
 	if bytes.IndexByte(head, 0) >= 0 {
 		return nil, nil

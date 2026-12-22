@@ -67,6 +67,9 @@ func TestIgnoresLookalikes(t *testing.T) {
 		`token = os.environ["GITHUB_TOKEN"]`,
 		`password: "aaaaaaaaaaaaaaaaaaaa"`,
 		"postgres://user:password@localhost/db",
+		"Each attribute is identified by `attr_name`, a string.",
+		"ALTER USER 'app'@'%' PASSWORD EXPIRE INTERVAL 90 DAY;",
+		"CREATE USER app WITH PASSWORD '$APP_PASSWORD';",
 		"redis://default:" + td.Rand(34, 16, td.Alnum) + "@localhost",
 		"amqp://guest:" + td.Rand(35, 16, td.Alnum) + "@127.0.0.1",
 		`// "Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==" returns ("Aladdin", "open sesame", true).`,
@@ -187,7 +190,12 @@ func TestMoreCoreRules(t *testing.T) {
 		"twitter-bearer-token":      strings.Repeat("A", 21) + td.Rand(67, 20, A) + "%2B" + td.Rand(68, 60, A) + "%3D" + td.Rand(69, 20, A),
 		"mapbox-secret-token":       td.J("sk.", "eyJ", td.Rand(68, 60, A), ".", td.Rand(69, 22, A)),
 		"facebook-access-token":     td.J("EA", "A", td.Rand(70, 120, A)),
-		"onepassword-service-token": td.J("ops_", "eyJ", td.Rand(71, 260, A)),
+		"onepassword-service-token": td.J("ops_", "eyJ", td.Rand(71, 260, A+"_-")),
+		"sql-password":              "CREATE USER 'app'@'%' IDENTIFIED BY '" + td.Rand(72, 14, A) + "';",
+		"sql-password-quoted":       "ALTER ROLE app PASSWORD '" + td.Rand(73, 14, A) + "';",
+		"paseto":                    td.J("v4.", "local.", td.Rand(74, 80, A+"_-")),
+		"nats-nkey-seed":            td.J("SU", "A", td.Rand(75, 55, "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")),
+		"paserk-secret-key":         td.J("k4.", "secret.", td.Rand(76, 86, A+"_-")),
 		"putty-private-key":         td.J("PuTTY-User-", "Key-File-3: ssh-ed25519"),
 	}
 	for id, line := range cases {

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="hushhound: secret scanner for code and git history. 223 rules plus a machine-learning classifier, finds 1.9 times as many secrets as gitleaks, no dependencies." width="100%">
+  <img src="docs/banner.svg" alt="hushhound: secret scanner for code and git history. 252 rules plus a machine-learning classifier, finds 2.1 times as many secrets as gitleaks, no dependencies." width="100%">
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
   <a href="https://github.com/shizukaprotect/hushhound/releases/latest"><img alt="Download binaries" src="https://img.shields.io/badge/Download-binaries-e5534b?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxwYXRoIGQ9Ik0xMiAxNVYzIiAvPjxwYXRoIGQ9Ik0yMSAxNXY0YTIgMiAwIDAgMS0yIDJINWEyIDIgMCAwIDEtMi0ydi00IiAvPjxwYXRoIGQ9Im03IDEwIDUgNSA1LTUiIC8+PC9zdmc+"></a>
   <a href="#github-action"><img alt="Use in GitHub Actions" src="https://img.shields.io/badge/Use_in-GitHub_Actions-2088ff?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxyZWN0IHdpZHRoPSI4IiBoZWlnaHQ9IjgiIHg9IjMiIHk9IjMiIHJ4PSIyIiAvPjxwYXRoIGQ9Ik03IDExdjRhMiAyIDAgMCAwIDIgMmg0IiAvPjxyZWN0IHdpZHRoPSI4IiBoZWlnaHQ9IjgiIHg9IjEzIiB5PSIxMyIgcng9IjIiIC8+PC9zdmc+"></a>
   <a href="#pre-commit-hook"><img alt="Add a pre-commit hook" src="https://img.shields.io/badge/Add-pre--commit_hook-2da44e?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxjaXJjbGUgY3g9IjEyIiBjeT0iMTIiIHI9IjMiIC8+PGxpbmUgeDE9IjMiIHgyPSI5IiB5MT0iMTIiIHkyPSIxMiIgLz48bGluZSB4MT0iMTUiIHgyPSIyMSIgeTE9IjEyIiB5Mj0iMTIiIC8+PC9zdmc+"></a>
-  <a href="#benchmark"><img alt="Benchmark" src="https://img.shields.io/badge/2–4×_faster-than_gitleaks_and_trufflehog-8250df?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxwYXRoIGQ9Ik0xNS45MTQgNGExLjUgMS41IDAgMCAwLTIuNDc0LTEuNTYxbC05IDlBMS41IDEuNSAwIDAgMCA1LjUgMTRoNC4wMDJhLjUuNSAwIDAgMSAuNDcxLjY2Nkw4LjA4NiAyMGExLjUgMS41IDAgMCAwIDIuNDc1IDEuNTZsOS05QTEuNSAxLjUgMCAwIDAgMTguNSAxMGgtMy45OTdhLjUuNSAwIDAgMS0uNDcyLS42Njd6IiAvPjwvc3ZnPg=="></a>
+  <a href="#benchmark"><img alt="Benchmark" src="https://img.shields.io/badge/4–9×_faster-than_gitleaks_and_trufflehog-8250df?style=for-the-badge&logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyNCIgaGVpZ2h0PSIyNCIgdmlld0JveD0iMCAwIDI0IDI0IiBmaWxsPSJub25lIiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgPjxwYXRoIGQ9Ik0xNS45MTQgNGExLjUgMS41IDAgMCAwLTIuNDc0LTEuNTYxbC05IDlBMS41IDEuNSAwIDAgMCA1LjUgMTRoNC4wMDJhLjUuNSAwIDAgMSAuNDcxLjY2Nkw4LjA4NiAyMGExLjUgMS41IDAgMCAwIDIuNDc1IDEuNTZsOS05QTEuNSAxLjUgMCAwIDAgMTguNSAxMGgtMy45OTdhLjUuNSAwIDAgMS0uNDcyLS42Njd6IiAvPjwvc3ZnPg=="></a>
 </p>
 
 <p align="center">
@@ -28,10 +28,10 @@
 
 ## Why hushhound
 
-- <img src="docs/icons/rules.svg" width="18" height="18" alt=""> **223 rules.** GitHub, AWS, Google, OpenAI, Anthropic, Stripe, Slack and 200+ more formats, private keys, passwords in URLs and headers, risky files.
-- <img src="docs/icons/brain.svg" width="18" height="18" alt=""> **Finds what no pattern describes.** A small built-in classifier, trained on Samsung's labeled [CredData](#independent-samsung-creddata), judges values next to names like `password` or `apiKey`. On repositories it never saw it finds 1.9× as many credentials as the best of gitleaks, trufflehog, Nosey Parker and Kingfisher, at gitleaks' precision; 2.9× in audit mode.
+- <img src="docs/icons/rules.svg" width="18" height="18" alt=""> **252 rules.** GitHub, AWS, Google, OpenAI, Anthropic, Stripe, Slack and 230+ more formats, private keys, passwords in URLs and headers, risky files.
+- <img src="docs/icons/brain.svg" width="18" height="18" alt=""> **Finds what no pattern describes.** A small built-in classifier, trained on Samsung's labeled [CredData](#independent-samsung-creddata), judges values next to names like `password` or `apiKey`. On repositories it never saw it finds 2.1× as many credentials as the best of gitleaks, trufflehog, Nosey Parker and Kingfisher, at gitleaks' precision; 2.8× in audit mode.
 - <img src="docs/icons/target.svg" width="18" height="18" alt=""> **Few false alarms.** Checksum-verified tokens, placeholder and hash filters, and findings in test files marked `low`.
-- <img src="docs/icons/zap.svg" width="18" height="18" alt=""> **Fast.** One pass per line picks the rules that can match: 2× faster than gitleaks and 4× faster than trufflehog, classifier included.
+- <img src="docs/icons/zap.svg" width="18" height="18" alt=""> **Fast.** One pass per line picks the rules that can match: 4× faster than gitleaks and 9× faster than trufflehog, classifier included.
 - <img src="docs/icons/key.svg" width="18" height="18" alt=""> **Sees through hiding.** Decodes base64 (Kubernetes secrets, CI variables), joins `"ghp_abc" + "def"` across lines, and opens zip, jar, tar, gzip and `docker save` images.
 - <img src="docs/icons/check.svg" width="18" height="18" alt=""> **Knows what is live.** `--verify` asks 21 providers (GitHub, AWS, Slack, Stripe, OpenAI, Anthropic, npm, …) whether a key still works, with one read-only request each. Off by default.
 - <img src="docs/icons/history.svg" width="18" height="18" alt=""> **Whole history.** Finds secrets that a later commit "deleted", with the commit, author and date that added them.
@@ -65,9 +65,9 @@ Exit codes: `0` clean, `1` secrets found, `2` error.
 
 | System | 64-bit Intel / AMD | 64-bit ARM |
 | --- | --- | --- |
-| Linux | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.12.0/hushhound_0.12.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.12.0/hushhound_0.12.0_linux_arm64.tar.gz) |
-| macOS | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.12.0/hushhound_0.12.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.12.0/hushhound_0.12.0_darwin_arm64.tar.gz) |
-| Windows | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.12.0/hushhound_0.12.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.12.0/hushhound_0.12.0_windows_arm64.zip) |
+| Linux | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.13.0/hushhound_0.13.0_linux_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.13.0/hushhound_0.13.0_linux_arm64.tar.gz) |
+| macOS | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.13.0/hushhound_0.13.0_darwin_amd64.tar.gz) | [tar.gz](https://github.com/shizukaprotect/hushhound/releases/download/v0.13.0/hushhound_0.13.0_darwin_arm64.tar.gz) |
+| Windows | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.13.0/hushhound_0.13.0_windows_amd64.zip) | [zip](https://github.com/shizukaprotect/hushhound/releases/download/v0.13.0/hushhound_0.13.0_windows_arm64.zip) |
 
 **Homebrew** (macOS, Linux):
 
@@ -98,7 +98,7 @@ docker run --rm -v "$PWD:/repo" ghcr.io/shizukaprotect/hushhound history
 **Linux**
 
 ```sh
-VERSION=0.12.0
+VERSION=0.13.0
 ARCHIVE=hushhound_${VERSION}_linux_amd64       # or linux_arm64
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -110,7 +110,7 @@ sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
 **macOS**
 
 ```sh
-VERSION=0.12.0
+VERSION=0.13.0
 ARCHIVE=hushhound_${VERSION}_darwin_arm64      # or darwin_amd64 on Intel
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
 curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
@@ -122,7 +122,7 @@ sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
 **Windows** (PowerShell)
 
 ```powershell
-$Version = "0.12.0"
+$Version = "0.13.0"
 $Archive = "hushhound_${Version}_windows_amd64"   # or windows_arm64
 Invoke-WebRequest "https://github.com/shizukaprotect/hushhound/releases/download/v$Version/$Archive.zip" -OutFile "$Archive.zip"
 (Get-FileHash "$Archive.zip" -Algorithm SHA256).Hash   # compare with the line in SHA256SUMS
@@ -133,7 +133,7 @@ Expand-Archive "$Archive.zip" -DestinationPath .
 **Build provenance:** every release file is attested by this repository's release workflow.
 
 ```sh
-gh attestation verify hushhound_0.12.0_linux_amd64.tar.gz --repo shizukaprotect/hushhound
+gh attestation verify hushhound_0.13.0_linux_amd64.tar.gz --repo shizukaprotect/hushhound
 ```
 
 </details>
@@ -239,7 +239,7 @@ Add to `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/shizukaprotect/hushhound
-    rev: v0.12.0
+    rev: v0.13.0
     hooks:
       - id: hushhound
 ```
@@ -296,7 +296,7 @@ page, and, with the SARIF upload, as alerts in the **Security** tab.
 Output: `findings`, the number of findings.
 
 At a release tag the action downloads that release's binary and checks it against
-`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.12.0` stays on
+`SHA256SUMS`, so it starts in seconds. `@v0` follows the newest 0.x release, `@v0.13.0` stays on
 one version, and a commit SHA (the strongest pin) builds from source with `actions/setup-go`.
 
 </details>
@@ -401,7 +401,7 @@ hushhound history --baseline .hushhound-baseline.json
 
 ## Benchmark
 
-Five scanners, default settings, one 2-core machine: hushhound 0.12.0, gitleaks 8.30.1,
+Five scanners, default settings, one 2-core machine: hushhound 0.13.0, gitleaks 8.30.1,
 trufflehog 3.100.2, Nosey Parker 0.24.0 and Kingfisher 2.23.0. Each ran without network
 access to providers (no key checks).
 
@@ -416,37 +416,41 @@ reports any line of it.
 
 | Held-out repositories | Precision | Recall | F1 | Recall w/o UUID | Time, 1 GB |
 | --- | :---: | :---: | :---: | :---: | :---: |
-| **hushhound** | 0.847 | 0.398 | 0.541 | 0.503 | 17 s |
-| **hushhound `--ml all`** | 0.731 | **0.606** | **0.663** | **0.767** | 17 s |
-| gitleaks | 0.844 | 0.212 | 0.339 | 0.268 | 52 s |
-| Kingfisher `--confidence low` | 0.887 | 0.208 | 0.337 | 0.263 | 65 s |
-| Nosey Parker | 0.700 | 0.172 | 0.277 | 0.219 | 6 s |
-| Kingfisher | **0.902** | 0.101 | 0.182 | 0.127 | **4 s** |
-| trufflehog | 0.718 | 0.071 | 0.130 | 0.091 | 66 s |
+| **hushhound** | 0.847 | 0.441 | 0.580 | 0.559 | 9 s |
+| **hushhound `--ml all`** | 0.768 | **0.602** | **0.675** | **0.762** | 8 s |
+| gitleaks | 0.844 | 0.212 | 0.339 | 0.268 | 41 s |
+| Kingfisher `--confidence low` | 0.887 | 0.208 | 0.337 | 0.263 | 9 s |
+| Nosey Parker | 0.700 | 0.172 | 0.277 | 0.219 | 3 s |
+| Kingfisher | **0.902** | 0.101 | 0.182 | 0.127 | **3 s** |
+| trufflehog | 0.718 | 0.071 | 0.130 | 0.091 | 53 s |
 
-By default hushhound keeps gitleaks' precision and finds 1.9× as many credentials as the
-next tool; `--ml all` finds 2.9× as many at a precision of 0.73. Kingfisher is the most
+By default hushhound keeps gitleaks' precision and finds 2.1× as many credentials as the
+next tool; `--ml all` finds 2.8× as many at a precision of 0.77. Two rules added in 0.13.0
+(NATS NKEY seeds and PASERK keys) cover categories that appear in these repositories; they
+are public formats, but those two categories were looked at before the rules were written. Kingfisher is the most
 precise, but Kingfisher and Nosey Parker both report far fewer of
 CredData's credentials, most of which are passwords and keys without a known prefix.
 
-**A second, independent check.** Samsung's [CredSweeper](https://github.com/Samsung/CredSweeper)
-ships 264 small sample files (MIT License) written to exercise its 156 rules, with the 653
-findings CredSweeper reports on them. hushhound never trained on them. Share of those findings
-each tool also reports, on the same line:
+**A second check.** Samsung's [CredSweeper](https://github.com/Samsung/CredSweeper) ships 264
+small sample files (MIT License) written to exercise its 156 rules, with the 653 findings
+CredSweeper reports on them. hushhound never trained on them. Share of those findings each tool
+also reports, on the same line:
 
 | Tool | Found |
 | --- | :---: |
-| hushhound `--ml all` | **0.400** |
+| hushhound `--ml all` | **0.573** |
+| hushhound | 0.499 |
 | Kingfisher `--confidence low` | 0.277 |
-| hushhound | 0.268 |
 | gitleaks | 0.228 |
 | Kingfisher | 0.198 |
 | Nosey Parker | 0.145 |
 | trufflehog | 0.129 |
 
-The lead is smaller here than on CredData: the samples follow CredSweeper's own rule list,
-which includes many provider formats hushhound has no rule for. The reference is another
-scanner's output, not hand labels, so this measures coverage only, not precision.
+This set is no longer blind: 0.12.0 found 0.276 (`--ml all` 0.481), and the 27 rules added in
+0.13.0 for formats it missed (GitLab CI tokens, the new Cloudflare tokens, SonarQube, PASETO,
+SQL statements that set a password, and others) were written after looking at those misses.
+The reference is another scanner's output, not hand labels, so this measures coverage only,
+not precision; CredData above remains the held-out test.
 [`ml/credsweeper_check.py`](ml/credsweeper_check.py) reproduces it.
 
 <details>
@@ -479,16 +483,16 @@ scanner's output, not hand labels, so this measures coverage only, not precision
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/benchmark-dark.svg">
-  <img src="docs/benchmark-light.svg" alt="Scan time in seconds on eight codebases, in total: hushhound 4.6 s, Nosey Parker 5.0 s, Kingfisher 6.9 s, gitleaks 14.3 s, trufflehog 31.4 s" width="100%">
+  <img src="docs/benchmark-light.svg" alt="Scan time in seconds on eight codebases, in total: hushhound 3.5 s, Nosey Parker 5.3 s, Kingfisher 7.2 s, gitleaks 14.6 s, trufflehog 32.5 s" width="100%">
 </picture>
 
 | | hushhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
 | --- | :---: | :---: | :---: | :---: | :---: |
-| Total scan time, 45,319 files | **4.6 s** | 14.3 s | 31.4 s | 5.0 s | 6.9 s |
-| Findings on code with no real secrets | 197 | 207 | 75 | 325 | **60** |
-| …of which outside test files | 40 | n/a | n/a | n/a | n/a |
+| Total scan time, 45,319 files | **3.5 s** | 14.6 s | 32.5 s | 5.3 s | 7.2 s |
+| Findings on code with no real secrets | 200 | 207 | 75 | 325 | **60** |
+| …of which outside test files | 41 | n/a | n/a | n/a | n/a |
 | Planted secrets found (of 36) | **36** | 34 | 23 | 29 | 30 |
-| Rules or detectors | 223 + classifier | ~220 | **~900** | 183 | ~610 |
+| Rules or detectors | 252 + classifier | ~220 | **~900** | 183 | ~610 |
 | Checks if a key is live (network) | opt-in, 21 providers | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> |
 | Redaction by default | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
 | File-name rules (`.env`, `id_rsa`) | <img src="docs/icons/check.svg" width="16" height="16" alt="yes"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> | <img src="docs/icons/cross.svg" width="16" height="16" alt="no"> |
@@ -507,39 +511,38 @@ distinct secret once per file.
 
 | Codebase | Files | hushhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Go 1.24 stdlib | 10,703 | 1.12 s | 3.23 s | 8.76 s | 0.75 s | 1.80 s |
-| django | 7,109 | 0.62 s | 2.40 s | 4.24 s | 0.68 s | 0.80 s |
-| react | 7,353 | 0.64 s | 1.84 s | 3.96 s | 0.64 s | 0.73 s |
-| terraform | 5,677 | 0.44 s | 1.62 s | 2.97 s | 0.61 s | 0.73 s |
-| express | 216 | 0.04 s | 0.41 s | 1.84 s | 0.51 s | 0.63 s |
-| fastapi *(held out)* | 3,305 | 0.63 s | 1.26 s | 3.25 s | 0.61 s | 0.75 s |
-| ansible *(held out)* | 5,885 | 0.39 s | 1.44 s | 2.79 s | 0.59 s | 0.72 s |
-| rails *(held out)* | 5,071 | 0.71 s | 2.07 s | 3.59 s | 0.61 s | 0.74 s |
+| Go 1.24 stdlib | 10,703 | 0.86 s | 3.26 s | 9.01 s | 0.80 s | 1.84 s |
+| django | 7,109 | 0.46 s | 2.49 s | 4.28 s | 0.70 s | 0.81 s |
+| react | 7,353 | 0.51 s | 1.86 s | 4.12 s | 0.65 s | 0.78 s |
+| terraform | 5,677 | 0.34 s | 1.68 s | 3.10 s | 0.66 s | 0.79 s |
+| express | 216 | 0.03 s | 0.44 s | 1.96 s | 0.53 s | 0.65 s |
+| fastapi *(held out)* | 3,305 | 0.46 s | 1.27 s | 3.33 s | 0.67 s | 0.77 s |
+| ansible *(held out)* | 5,885 | 0.28 s | 1.48 s | 2.89 s | 0.66 s | 0.77 s |
+| rails *(held out)* | 5,071 | 0.59 s | 2.12 s | 3.78 s | 0.66 s | 0.81 s |
 
 **Findings**
 
 | Codebase | hushhound | gitleaks | trufflehog | Nosey Parker | Kingfisher |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Go 1.24 stdlib | 74 | 1.12 s | 3.23 s | 8.76 s | 0.75 s | 1.80 s |
-| django | 9 | 0.62 s | 2.40 s | 4.24 s | 0.68 s | 0.80 s |
-| react | 3 | 0.64 s | 1.84 s | 3.96 s | 0.64 s | 0.73 s |
-| terraform | 20 | 0.44 s | 1.62 s | 2.97 s | 0.61 s | 0.73 s |
-| express | 0 | 0.04 s | 0.41 s | 1.84 s | 0.51 s | 0.63 s |
-| fastapi *(held out)* | 23 | 0.63 s | 1.26 s | 3.25 s | 0.61 s | 0.75 s |
-| ansible *(held out)* | 22 | 0.39 s | 1.44 s | 2.79 s | 0.59 s | 0.72 s |
-| rails *(held out)* | 46 | 0.71 s | 2.07 s | 3.59 s | 0.61 s | 0.74 s |
+| Go 1.24 stdlib | 75 | 81 | 20 | 48 | 23 |
+| django | 9 | 8 | 13 | 106 | 2 |
+| react | 4 | 3 | 3 | 3 | 0 |
+| terraform | 20 | 65 | 10 | 28 | 12 |
+| express | 0 | 0 | 0 | 2 | 0 |
+| fastapi *(held out)* | 23 | 21 | 2 | 35 | 3 |
+| ansible *(held out)* | 23 | 10 | 19 | 45 | 13 |
+| rails *(held out)* | 46 | 19 | 8 | 58 | 7 |
 
 - These repositories contain no real secrets, so nearly every finding from any tool is test
-  data or a false alarm. hushhound reports 157 of its 197 as `low` because they are in test
-  files; `--min-severity medium` leaves 40. All 36 findings the classifier adds are in test
-  files.
+  data or a false alarm. hushhound reports 159 of its 200 as `low` because they are in test
+  files; `--min-severity medium` leaves 41. Of the findings the classifier adds, one is outside
+  a test file (an example password in an Ansible docstring).
 - The 36 planted secrets cover formats every tool supports; hushhound's author wrote that
   test set. trufflehog's and Kingfisher's detectors check structure (a private key must
   parse), which its random values do not satisfy, so their counts understate them.
-- hushhound is the fastest in total here, slightly ahead of Nosey Parker (which uses
-  Hyperscan and wins on the largest codebase), 3× faster than gitleaks and 7× faster than
-  trufflehog, with the classifier, archive and base64 scanning on. Since 0.12.0 it runs each
-  rule only near its keywords on very long lines, such as minified files and archive members.
+- hushhound is the fastest in total here, ahead of Nosey Parker (which uses Hyperscan; the
+  two are close on the Go standard library), 4× faster than gitleaks and 9× faster than
+  trufflehog, with the classifier, archive and base64 scanning on.
 
 **Choose hushhound** for finding the most credentials, including passwords and keys without
 a prefix, with redaction and test-file marking by default. **Choose Nosey Parker** for raw

@@ -108,9 +108,9 @@ func eachPart(name string, f func([]byte)) {
 	flush()
 }
 
-// hashPrefix marks package checksums and password hashes (pbkdf2, bcrypt, argon2, crypt, LDAP),
+// hashPrefix marks package checksums and password hashes (pbkdf2, bcrypt, argon2, yescrypt, scrypt, crypt, LDAP),
 // which sit next to names like key and password but are not themselves secrets.
-var hashPrefix = regexp.MustCompile(`^(?:(?:sha1|sha224|sha256|sha384|sha512|md5|h1|blake2b?)[:\-]|pbkdf2|\$(?:2[aby]|argon2i?d?|[156]|apr1)\$|\{S?SHA)`)
+var hashPrefix = regexp.MustCompile(`^(?:(?:sha1|sha224|sha256|sha384|sha512|md5|h1|blake2b?)[:\-]|pbkdf2|\$(?:2[aby]|argon2i?d?|[1567]|apr1|y|gy|sha1|md5)\$|\{S?SHA)`)
 
 // lockFiles are generated dependency manifests full of checksums and never hold secrets.
 var lockFiles = map[string]bool{"package-lock.json": true, "yarn.lock": true, "pnpm-lock.yaml": true,

@@ -94,7 +94,7 @@ func ContextFormats() []ContextFormat {
 		{"confluent-secret-key", "Confluent secret key", High, []string{"confluent"}, []Part{Cls(`a-z0-9`, 64, 64)}, 0},
 		{"contentful-delivery-api-token", "Contentful delivery API token", High, []string{"contentful"}, []Part{Cls(`a-z0-9=_\-`, 43, 43)}, 0},
 		{"datadog-access-token", "Datadog access token", High, []string{"datadog"}, []Part{Cls(`a-z0-9`, 40, 40)}, 0},
-		{"defined-networking-api-token", "Defined Networking API token", High, []string{"dnkey"}, []Part{Lit("dnkey-"), Cls(`a-z0-9=_\-`, 26, 26), Lit("-"), Cls(`a-z0-9=_\-`, 52, 52)}, 0},
+		{"defined-networking-api-token", "Defined Networking API token", High, []string{"dnkey"}, []Part{Lit("dnkey-"), Cls(`A-Za-z0-9=_\-`, 26, 26), Lit("-"), Cls(`A-Za-z0-9=_\-`, 52, 52)}, 0},
 		{"discord-api-token", "Discord API token", High, []string{"discord"}, []Part{Cls(`a-f0-9`, 64, 64)}, 0},
 		{"discord-client-id", "Discord client ID", Medium, []string{"discord"}, []Part{Cls(`0-9`, 18, 18)}, 2},
 		{"discord-client-secret", "Discord client secret", High, []string{"discord"}, []Part{Cls(`a-z0-9=_\-`, 32, 32)}, 2},

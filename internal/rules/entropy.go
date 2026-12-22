@@ -152,3 +152,13 @@ var testPathish = regexp.MustCompile(`(^|/)(tests?|__tests__|specs?|testdata|tes
 
 // IsTestPathish reports whether a lowercase slash-separated path looks like test code or data.
 func IsTestPathish(lowerPath string) bool { return testPathish.MatchString(lowerPath) }
+
+// StrongPassword reports whether v looks like a chosen password rather than a word, a
+// placeholder or an identifier: 8 to 64 characters drawn from at least three of lowercase,
+// uppercase, digits and symbols, with no spaces.
+func StrongPassword(v string) bool {
+	if len(v) < 8 || len(v) > 64 || strings.ContainsAny(v, " \t") || IsPlaceholder(v) {
+		return false
+	}
+	return charClasses(v) >= 3 && Entropy(v) >= 2.5
+}

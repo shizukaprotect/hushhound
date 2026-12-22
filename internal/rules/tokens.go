@@ -109,7 +109,8 @@ func (t TokenFormat) regex() string {
 	if last.class != "" {
 		tail = last.class
 	}
-	return `(?:^|[^A-Za-z0-9_\-])(` + b.String() + `)(?:$|[^` + tail + `])`
+	// the leading boundary is checked by Rule.Glued, so the regex starts with the literal
+	return `(` + b.String() + `)(?:$|[^` + tail + `])`
 }
 
 // keyword is the longest literal, lowercased: the prefilter only runs the regex on lines that
@@ -146,7 +147,8 @@ func (t TokenFormat) Sample(seed int64) string {
 // Rule turns the format into a Rule.
 func (t TokenFormat) Rule() *Rule {
 	return &Rule{ID: t.ID, Description: t.Description, Severity: t.Severity,
-		Keywords: []string{t.keyword()}, Regex: regexp.MustCompile(t.regex()), Group: 1}
+		Keywords: []string{t.keyword()}, Regex: regexp.MustCompile(t.regex()), Group: 1,
+		Glued: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-"}
 }
 
 // TokenFormats lists the prefix-based provider tokens. Every format starts with a literal.
@@ -263,6 +265,32 @@ func TokenFormats() []TokenFormat {
 		{"dropbox-short-lived-token", "Dropbox short-lived access token", h, []Part{Lit("sl."), Run("url", 130, 140)}},
 		{"yandex-api-key", "Yandex API key", h, []Part{Lit("AQVN"), Run("url", 35, 38)}},
 		{"zapier-webhook", "Zapier webhook URL", Medium, []Part{Lit("https://hooks.zapier.com/hooks/catch/"), Run("digit", 5, 12), Lit("/"), Run("lower", 5, 10)}},
+		// 0.13.0: formats found missing against Samsung CredSweeper's samples, each checked
+		// against the provider's documentation.
+		{"gitlab-ci-build-token", "GitLab CI/CD job token", h, []Part{Lit("glcbt-"), Run("url", 20, 64)}},
+		{"gitlab-runner-registered-token", "GitLab runner token created by registration", h, []Part{Lit("glrtr-"), Run("url", 20, 30)}},
+		{"cloudflare-account-token", "Cloudflare account API token", h, []Part{Lit("cfat_"), N("alnum", 40), N("hex", 8)}},
+		{"cloudflare-user-token", "Cloudflare user API token", h, []Part{Lit("cfut_"), N("alnum", 40), N("hex", 8)}},
+		{"cloudflare-api-key-cfk", "Cloudflare API key (new format)", h, []Part{Lit("cfk_"), N("alnum", 40), N("hex", 8)}},
+		{"new-relic-license-key", "New Relic ingest license key", h, []Part{Cls("a-z0-9", 36, 36), Lit("NRAL")}},
+		{"sourcegraph-token-legacy", "Sourcegraph access token", h, []Part{Lit("sgp_"), N("hex", 40)}},
+		{"sourcegraph-local-token", "Sourcegraph instance access token", h, []Part{Lit("sgp_local_"), N("hex", 40)}},
+		{"elastic-service-token", "Elasticsearch service account token", h, []Part{Lit("essu_"), Run("b64", 40, 160)}},
+		{"grafana-api-key-legacy", "Grafana API key (legacy)", h, []Part{Lit("eyJrIjoi"), Run("b64", 40, 160)}},
+		{"heroku-api-key-uuid", "Heroku API key", h, []Part{Lit("HRKU-"), N("hex", 8), Lit("-"), N("hex", 4), Lit("-"), N("hex", 4), Lit("-"), N("hex", 4), Lit("-"), N("hex", 12)}},
+		{"llamacloud-api-key", "LlamaCloud API key", h, []Part{Lit("llx-"), Run("url", 40, 64)}},
+		{"sonarqube-user-token", "SonarQube user token", h, []Part{Lit("squ_"), N("hex", 40)}},
+		{"sonarqube-project-token", "SonarQube project analysis token", h, []Part{Lit("sqp_"), N("hex", 40)}},
+		{"sonarqube-global-token", "SonarQube global analysis token", h, []Part{Lit("sqa_"), N("hex", 40)}},
+		{"together-api-key", "Together AI API key", h, []Part{Lit("tgp_v1_"), N("url", 43)}},
+		{"xendit-production-key", "Xendit production secret key", h, []Part{Lit("xnd_production_"), Run("alnum", 40, 100)}},
+		{"xendit-development-key", "Xendit development secret key", Medium, []Part{Lit("xnd_development_"), Run("alnum", 40, 100)}},
+		{"daytona-api-key", "Daytona API key", h, []Part{Lit("dtn_"), N("hex", 64)}},
+		{"docker-hub-org-token", "Docker Hub organization access token", h, []Part{Lit("dckr_oat_"), Run("url", 27, 32)}},
+		{"docker-swarm-join-token", "Docker Swarm join token", h, []Part{Lit("SWMTKN-1-"), N("lower", 50), Lit("-"), N("lower", 25)}},
+		{"docker-swarm-unlock-key", "Docker Swarm unlock key", h, []Part{Lit("SWMKEY-1-"), N("b64", 43)}},
+		{"toss-payments-secret-key", "Toss Payments live secret key", h, []Part{Lit("live_sk_"), Run("alnum", 20, 64)}},
+		{"toss-payments-widget-secret-key", "Toss Payments live widget secret key", h, []Part{Lit("live_gsk_"), Run("alnum", 20, 80)}},
 		{"sidekiq-pro-url", "Sidekiq Pro or Enterprise credentials in a URL", h, []Part{Lit("https://"), N("hex", 8), Lit(":"), N("hex", 8), Lit("@enterprise.contribsys.com")}},
 	}
 }

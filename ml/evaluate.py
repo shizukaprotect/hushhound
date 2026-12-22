@@ -24,11 +24,11 @@ ap.add_argument("--hushhound", action="append", default=[], help="NAME=FILE or F
 ap.add_argument("--gitleaks"); ap.add_argument("--trufflehog")
 ap.add_argument("--noseyparker", help="noseyparker report -f json output")
 ap.add_argument("--kingfisher", help="kingfisher scan -f jsonl output")
-ap.add_argument("--split", default="test", choices=["test", "validation", "all"])
+ap.add_argument("--split", default="test", choices=["test", "validation", "development", "all"])
 a = ap.parse_args()
 
 def bucket(p): return int(hashlib.sha256(p.split("/")[0].encode()).hexdigest(), 16) % 10
-parts = {"test": {7, 8, 9}, "validation": {6}, "all": set(range(10))}[a.split]
+parts = {"test": {7, 8, 9}, "validation": {6}, "development": set(range(7)), "all": set(range(10))}[a.split]
 data = os.path.abspath(a.data) + "/"
 
 rows, by_file = [], collections.defaultdict(list)
