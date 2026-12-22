@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="hushhound, a guard dog in a shield: secret scanner for code and git history. 252 rules plus a machine-learning classifier, finds 2.1 times as many secrets as gitleaks, no dependencies." width="100%">
+  <img src="docs/banner.svg" alt="hushhound, a K9 guard dog in a shield: secret scanner for code and git history. 252 rules plus a machine-learning classifier, finds 2.1 times as many secrets as gitleaks, no dependencies." width="100%">
 </p>
 
 <p align="center">
