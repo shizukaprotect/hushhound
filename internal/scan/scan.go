@@ -66,16 +66,96 @@ type Finding struct {
 	Verification string `json:"verification,omitempty"`
 	VerifiedBy   string `json:"verified_by,omitempty"`
 	encoded      string // the text as it appears on the line, when Encoding is set
+	key          string // a hash of the value, for telling repeats apart; never written out
+	name         string // the name the value is assigned to, such as API_KEY, if it has one
 	Commit       string `json:"commit,omitempty"`
 	Author       string `json:"author,omitempty"`
 	Date         string `json:"date,omitempty"`
 }
 
-// Fingerprint identifies a secret for baselines without storing it: SHA-256 over the rule
-// and the value, so it survives the file moving or the line shifting.
-func Fingerprint(ruleID, secret string) string {
+// valueKey identifies a value so that repeats of it are reported once. It stays in memory:
+// a hash of a weak password can be reversed by trying guesses, so nothing written out (output,
+// baselines, SARIF) is derived from the value.
+func valueKey(ruleID, secret string) string {
 	sum := sha256.Sum256([]byte(ruleID + "\x00" + secret))
-	return hex.EncodeToString(sum[:12])
+	return string(sum[:16])
+}
+
+// FingerprintVersion is the scheme of Finding.Fingerprint and of baseline files.
+const FingerprintVersion = 2
+
+// assignFingerprints gives each finding its Fingerprint, which says where it is and nothing
+// about its value: the rule, the file, the name the value is assigned to, and which finding
+// with that rule, file and name it is, counted from the top. It survives lines shifting; a
+// different value in the same place keeps the fingerprint.
+func assignFingerprints(fs []Finding) {
+	order := make([]int, len(fs))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		x, y := fs[order[a]], fs[order[b]]
+		if x.Line != y.Line {
+			return x.Line < y.Line
+		}
+		return x.Column < y.Column
+	})
+	seen := map[string]int{}
+	for _, i := range order {
+		f := &fs[i]
+		place := f.RuleID + "\x00" + f.File + "\x00" + f.name
+		seen[place]++
+		sum := sha256.Sum256([]byte("hushhound/2\x00" + place + "\x00" + itoa(seen[place])))
+		f.Fingerprint = hex.EncodeToString(sum[:12])
+	}
+}
+
+// identifier is a name such as API_KEY, db.password or x-api-key.
+var identifier = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_.\-]*$`)
+
+// nameBefore returns the name assigned the value starting at byte start of line: the word
+// before it, past quotes and operators (API_KEY = "…", "password": "…", --token …). A word
+// that looks random could be a secret itself, so it is left out.
+func nameBefore(line string, start int, found []Finding) string {
+	prefix := strings.TrimRight(line[:start], " \t\"'`=:,([{<>$&|;")
+	name := identifier.FindString(prefix)
+	if len(name) == 0 || len(name) > 64 || rules.LooksRandom(name) {
+		return ""
+	}
+	for _, f := range found {
+		if f.Secret != "" && (strings.Contains(f.Secret, name) || strings.Contains(name, f.Secret)) {
+			return ""
+		}
+	}
+	return name
+}
+
+// setNames records, for findings on line, the name each value is assigned to.
+func setNames(line string, fs []Finding) {
+	for i := range fs {
+		start := columnByte(line, fs[i].Column)
+		if start >= 0 {
+			fs[i].name = nameBefore(line, start, fs)
+		}
+	}
+}
+
+// columnByte turns a 1-based column in runes into a byte offset, or -1.
+func columnByte(line string, col int) int {
+	if col < 1 {
+		return -1
+	}
+	n := 1
+	for i := range line {
+		if n == col {
+			return i
+		}
+		n++
+	}
+	if n == col {
+		return len(line)
+	}
+	return -1
 }
 
 // Redact keeps the first four characters and the length.
@@ -155,7 +235,9 @@ var skipDirs = map[string]bool{
 
 // ScanLine returns the findings on one line of text.
 func (s *Scanner) ScanLine(file string, lineNo int, line string) []Finding {
-	return s.scanLine(file, lineNo, line, !s.KeepTestSeverity && IsTestPath(file))
+	fs := s.scanLine(file, lineNo, line, !s.KeepTestSeverity && IsTestPath(file))
+	assignFingerprints(fs)
+	return fs
 }
 
 // scanLine is ScanLine with the test-file decision already made, once per file.
@@ -170,6 +252,7 @@ func (s *Scanner) scanLine(file string, lineNo int, line string, inTest bool) []
 	if s.ML != nil && mlHit {
 		out = s.classify(file, lineNo, line, inTest, out)
 	}
+	setNames(line, out)
 	return out
 }
 
@@ -197,7 +280,7 @@ func (s *Scanner) ruleFindings(file string, lineNo int, text string, inTest bool
 			f := Finding{
 				RuleID: r.ID, Description: r.Description, Severity: r.Severity,
 				File: file, Line: lineNo, Column: utf8.RuneCountInString(text[:m.Start]) + 1,
-				Secret: m.Secret, Fingerprint: Fingerprint(r.ID, m.Secret),
+				Secret: m.Secret, key: valueKey(r.ID, m.Secret),
 			}
 			if inTest && !r.Verified {
 				f.Severity, f.InTest = rules.Low, true
@@ -240,7 +323,7 @@ func (s *Scanner) classify(file string, lineNo int, line string, inTest bool, ou
 			RuleID: MLRuleID, Description: "Secret-looking value (machine-learning classifier)",
 			Severity: rules.Low, File: file, Line: lineNo,
 			Column: utf8.RuneCountInString(line[:c.Start]) + 1, Secret: c.Value,
-			Fingerprint: Fingerprint(MLRuleID, c.Value), Confidence: math.Round(p*100) / 100,
+			key: valueKey(MLRuleID, c.Value), Confidence: math.Round(p*100) / 100,
 		}
 		// Medium only for values that look machine-generated, outside docs and comments:
 		// password: "secret" in a tutorial is worth a look, not a failed build.
@@ -337,7 +420,7 @@ func (s *Scanner) ScanPath(file string) []Finding {
 		if r.Pattern.MatchString(slash) && (r.Except == nil || !r.Except.MatchString(slash)) {
 			out = append(out, Finding{
 				RuleID: r.ID, Description: r.Description, Severity: r.Severity, File: slash,
-				Secret: "", Fingerprint: Fingerprint(r.ID, slash),
+				Secret: "", key: valueKey(r.ID, slash),
 			})
 		}
 	}
@@ -377,17 +460,23 @@ func (s *Scanner) ScanReader(file string, r io.Reader) ([]Finding, error) {
 			// "abc" +
 			//     "def": a string literal split across two lines
 			if continued(prev) && startsQuoted(text) && !allowed(text) {
-				found = append(found, s.joinedFindings(file, n-1, prev, text, inTest, append(prevFound, found...))...)
+				joined := s.joinedFindings(file, n-1, prev, text, inTest, append(prevFound, found...))
+				setNames(prev, joined)
+				found = append(found, joined...)
 			}
 			pem.watch(len(raw), found)
 			raw = append(raw, found...)
 			prev, prevFound = text, found
 		}
 		if errors.Is(err, io.EOF) {
-			return dedupeInFile(raw), nil
+			out := dedupeInFile(raw)
+			assignFingerprints(out)
+			return out, nil
 		}
 		if err != nil {
-			return dedupeInFile(raw), err
+			out := dedupeInFile(raw)
+			assignFingerprints(out)
+			return out, err
 		}
 	}
 }
@@ -412,7 +501,7 @@ func (p *pemTracker) next(out []Finding, line string) {
 		return
 	}
 	for _, i := range p.pending {
-		out[i].Fingerprint = Fingerprint(out[i].RuleID, out[i].Secret+"\n"+strings.TrimSpace(line))
+		out[i].key = valueKey(out[i].RuleID, out[i].Secret+"\n"+strings.TrimSpace(line))
 	}
 	p.pending = p.pending[:0]
 }
@@ -422,7 +511,7 @@ func dedupeInFile(raw []Finding) []Finding {
 	var out []Finding
 	first := map[string]int{}
 	for _, f := range raw {
-		if i, ok := first[f.Fingerprint]; ok {
+		if i, ok := first[f.key]; ok {
 			if out[i].Occurrences == 0 {
 				out[i].Occurrences = 1
 				out[i].Lines = []int{out[i].Line}
@@ -433,7 +522,7 @@ func dedupeInFile(raw []Finding) []Finding {
 			}
 			continue
 		}
-		first[f.Fingerprint] = len(out)
+		first[f.key] = len(out)
 		out = append(out, f)
 	}
 	return out
@@ -441,6 +530,12 @@ func dedupeInFile(raw []Finding) []Finding {
 
 // ScanFile scans one file on disk; display is the path shown in findings.
 func (s *Scanner) ScanFile(path, display string) ([]Finding, error) {
+	fs, err := s.scanFile(path, display)
+	assignFingerprints(fs)
+	return fs, err
+}
+
+func (s *Scanner) scanFile(path, display string) ([]Finding, error) {
 	out := s.ScanPath(display)
 	info, err := os.Lstat(path)
 	if err != nil {

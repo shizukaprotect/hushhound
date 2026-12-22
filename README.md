@@ -353,7 +353,12 @@ typo cannot silently switch a setting off.
 <summary><b>Baseline for an existing repository</b></summary>
 
 Record findings you have already dealt with (rotated keys, test fixtures) and fail only on
-new secrets. The baseline stores fingerprints, never the secrets.
+new secrets. A fingerprint says where a finding is and nothing about the secret: the rule, the
+file, the name the value is assigned to (`API_KEY`, `password`) and which such finding it is,
+counted from the top. It survives lines moving. The price: a different secret pasted into a
+place the baseline already covers is not reported, so write a new baseline after rotating.
+Baselines from 0.14 and older hashed the secret itself, which a guess list can reverse for weak
+passwords; they are refused, so write a new one and remove the old file from the repository.
 
 ```sh
 hushhound history --write-baseline .hushhound-baseline.json
@@ -584,7 +589,7 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
   refuses to load. Values a rule already reported are skipped.
 - **Hidden secrets:** runs of 20+ base64 characters that decode to text are scanned again;
   string literals joined with `+` or `.` are scanned joined, on one line or across two. A
-  decoded secret keeps the plain secret's fingerprint, so baselines cover both.
+  decoded secret in the same place as a plain one gets the same fingerprint.
 - **Archives:** recognized by their first bytes, not their names, so `docker save` layers
   count. Up to three levels deep and 1 GiB read per archive. Entries are streamed: an entry
   larger than `max_file_size` is skipped after a look at its first bytes unless it is itself an
