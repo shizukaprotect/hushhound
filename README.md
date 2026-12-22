@@ -37,7 +37,7 @@
 - <img src="docs/icons/key.svg" width="18" height="18" alt=""> **Sees through hiding.** Decodes base64 (Kubernetes secrets, CI variables), joins `"ghp_abc" + "def"` across lines, and opens zip, jar, tar, gzip and `docker save` images.
 - <img src="docs/icons/check.svg" width="18" height="18" alt=""> **Knows what is live.** `--verify` asks 21 providers (GitHub, AWS, Slack, Stripe, OpenAI, Anthropic, npm, …) whether a key still works, with one read-only request each. Off by default.
 - <img src="docs/icons/history.svg" width="18" height="18" alt=""> **Whole history.** Finds secrets that a later commit "deleted", with the commit, author and date that added them.
-- <img src="docs/icons/shield.svg" width="18" height="18" alt=""> **Safe by default.** Secrets are redacted in every report, nothing leaves your machine, and an untrusted repository cannot make it run code.
+- <img src="docs/icons/shield.svg" width="18" height="18" alt=""> **Safe by default.** Secrets are redacted in every report, nothing leaves your machine unless you ask for `--verify`, and an untrusted repository cannot make it run code.
 - <img src="docs/icons/package.svg" width="18" height="18" alt=""> **One binary.** No dependencies. CLI, pre-commit hook and GitHub Action, on Linux, macOS and Windows.
 
 ## Quick start
@@ -365,7 +365,7 @@ hushhound history --baseline .hushhound-baseline.json
 
 ## Rules
 
-**220 content rules and 3 file-name rules.** Run `hushhound rules` for the full list.
+**251 content rules and 3 file-name rules**, plus the classifier. Run `hushhound rules` for the full list.
 
 | Area | Covers |
 | --- | --- |
