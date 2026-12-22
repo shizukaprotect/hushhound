@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.15.0] — 2026-12-22
+
 ### Security
 - Fingerprints (in baselines, JSON, CSV and SARIF output) were a SHA-256 of the rule and the
   secret, with no salt, so anyone who could read a committed baseline or an uploaded SARIF file
