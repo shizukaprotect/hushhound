@@ -218,7 +218,7 @@ func SARIF(w io.Writer, findings []scan.Finding, o Options) error {
 		}
 		results = append(results, sarifResult{
 			RuleID: f.RuleID, Level: level(f.Severity), Message: sarifText{msg},
-			Locations: []sarifLocation{loc}, PartialFingerprints: map[string]string{"hushhound/v2": f.Fingerprint},
+			Locations: []sarifLocation{loc}, PartialFingerprints: map[string]string{"hushhound/v3": f.Fingerprint},
 		})
 	}
 	sort.Slice(srules, func(i, j int) bool { return srules[i].ID < srules[j].ID })

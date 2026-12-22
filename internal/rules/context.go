@@ -51,7 +51,7 @@ func (c ContextFormat) regex() string {
 func (c ContextFormat) Rule() *Rule {
 	min := c.MinEntropy
 	return &Rule{ID: c.ID, Description: c.Description, Severity: c.Severity, Keywords: c.Names,
-		Regex: regexp.MustCompile(c.regex()), Group: 1,
+		Regex: regexp.MustCompile(c.regex()), Group: 1, Generated: randomBits(c.Value) >= minGeneratedBits,
 		Check: func(v string) bool { return !IsPlaceholder(v) && Entropy(v) >= min }}
 }
 

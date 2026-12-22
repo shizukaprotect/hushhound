@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Security
+- A baseline written by 0.15.0 could hide a new secret: fingerprints depended only on the place,
+  so a new key next to or instead of a known one in the same file, under the same name, was not
+  reported by `staged` or `scan`, or the known one was reported in its place. Provider tokens,
+  private keys and long random values are now identified by a hash of the value again. Values a
+  person may have chosen are still identified by place, so a baseline does not help anyone guess
+  them, but when there are more in a place than the baseline covers, all are reported.
+
+### Changed
+- **Breaking:** baselines are version 3; versions 1 and 2 are refused with an explanation. Review
+  the findings before writing a new one: 0.15.0 may have hidden some. SARIF uses
+  `partialFingerprints` `hushhound/v3`, so GitHub code scanning shows existing alerts once more
+  as new.
+
 ### Fixed
 - `staged` (the pre-commit hook) and `history` skipped UTF-16 files as binary; only `scan` read
   them.

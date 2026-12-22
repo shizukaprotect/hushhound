@@ -63,31 +63,38 @@ type Finding struct {
 	// Encoding says how the secret was hidden: base64, or split for "abc" + "def".
 	Encoding string `json:"encoding,omitempty"`
 	// Verification is the provider's answer with --verify: live, rejected or unknown.
-	Verification string `json:"verification,omitempty"`
-	VerifiedBy   string `json:"verified_by,omitempty"`
-	encoded      string // the text as it appears on the line, when Encoding is set
-	key          string // a hash of the value, for telling repeats apart; never written out
-	name         string // the name the value is assigned to, such as API_KEY, if it has one
-	Commit       string `json:"commit,omitempty"`
-	Author       string `json:"author,omitempty"`
-	Date         string `json:"date,omitempty"`
+	Verification string  `json:"verification,omitempty"`
+	VerifiedBy   string  `json:"verified_by,omitempty"`
+	encoded      string  // the text as it appears on the line, when Encoding is set
+	key          string  // a hash of the value, for telling repeats apart; never written out
+	strong       bool    // nobody can guess the value, so its hash may be its fingerprint
+	peers        *[]peer // if not strong: all findings in the same place, this one included
+	name         string  // the name the value is assigned to, such as API_KEY, if it has one
+	Commit       string  `json:"commit,omitempty"`
+	Author       string  `json:"author,omitempty"`
+	Date         string  `json:"date,omitempty"`
 }
 
 // valueKey identifies a value so that repeats of it are reported once. It stays in memory:
-// a hash of a weak password can be reversed by trying guesses, so nothing written out (output,
-// baselines, SARIF) is derived from the value.
+// a hash of a weak password can be reversed by trying guesses, so what is written out (output,
+// baselines, SARIF) depends on it only for values nobody can guess; see assignFingerprints.
 func valueKey(ruleID, secret string) string {
 	sum := sha256.Sum256([]byte(ruleID + "\x00" + secret))
 	return string(sum[:16])
 }
 
 // FingerprintVersion is the scheme of Finding.Fingerprint and of baseline files.
-const FingerprintVersion = 2
+const FingerprintVersion = 3
 
-// assignFingerprints gives each finding its Fingerprint, which says where it is and nothing
-// about its value: the rule, the file, the name the value is assigned to, and which finding
-// with that rule, file and name it is, counted from the top. It survives lines shifting; a
-// different value in the same place keeps the fingerprint.
+// assignFingerprints gives each finding its Fingerprint. There are two kinds:
+//
+//   - A generated value (a provider's token, a private key, a long random string) is
+//     identified by a hash of the rule, the file and the value. Nobody can guess such a value,
+//     so the hash gives nothing away, and another value is always another finding.
+//   - A value a person may have chosen is identified by where it is, since a hash of it could be
+//     reversed by trying likely passwords: the rule, the file, the name it is assigned to, and
+//     which finding with those it is, counted from the top. Findings that share a place know
+//     each other as peers, for Filter.
 func assignFingerprints(fs []Finding) {
 	order := make([]int, len(fs))
 	for i := range order {
@@ -100,14 +107,33 @@ func assignFingerprints(fs []Finding) {
 		}
 		return x.Column < y.Column
 	})
-	seen := map[string]int{}
+	places := map[string]*[]peer{}
 	for _, i := range order {
 		f := &fs[i]
+		f.peers = nil
+		if f.strong {
+			f.Fingerprint = fingerprint("value", f.RuleID, f.File, f.key)
+			continue
+		}
 		place := f.RuleID + "\x00" + f.File + "\x00" + f.name
-		seen[place]++
-		sum := sha256.Sum256([]byte("hushhound/2\x00" + place + "\x00" + itoa(seen[place])))
-		f.Fingerprint = hex.EncodeToString(sum[:12])
+		if places[place] == nil {
+			places[place] = &[]peer{}
+		}
+		f.peers = places[place]
+		f.Fingerprint = fingerprint("place", place, itoa(len(*f.peers)+1))
+		*f.peers = append(*f.peers, peer{f.Fingerprint, f.Severity})
 	}
+}
+
+// peer is a finding that shares a place with another.
+type peer struct {
+	fingerprint string
+	severity    rules.Severity
+}
+
+func fingerprint(parts ...string) string {
+	sum := sha256.Sum256([]byte("hushhound/3\x00" + strings.Join(parts, "\x00")))
+	return hex.EncodeToString(sum[:12])
 }
 
 // identifier is a name such as API_KEY, db.password or x-api-key.
@@ -281,6 +307,7 @@ func (s *Scanner) ruleFindings(file string, lineNo int, text string, inTest bool
 				RuleID: r.ID, Description: r.Description, Severity: r.Severity,
 				File: file, Line: lineNo, Column: utf8.RuneCountInString(text[:m.Start]) + 1,
 				Secret: m.Secret, key: valueKey(r.ID, m.Secret),
+				strong: r.Generated && len(m.Secret) >= 20 || r.ID != "private-key" && rules.Unguessable(m.Secret),
 			}
 			if inTest && !r.Verified {
 				f.Severity, f.InTest = rules.Low, true
@@ -323,7 +350,7 @@ func (s *Scanner) classify(file string, lineNo int, line string, inTest bool, ou
 			RuleID: MLRuleID, Description: "Secret-looking value (machine-learning classifier)",
 			Severity: rules.Low, File: file, Line: lineNo,
 			Column: utf8.RuneCountInString(line[:c.Start]) + 1, Secret: c.Value,
-			key: valueKey(MLRuleID, c.Value), Confidence: math.Round(p*100) / 100,
+			key: valueKey(MLRuleID, c.Value), strong: rules.Unguessable(c.Value), Confidence: math.Round(p*100) / 100,
 		}
 		// Medium only for values that look machine-generated, outside docs and comments:
 		// password: "secret" in a tutorial is worth a look, not a failed build.
@@ -492,10 +519,15 @@ type pemKey struct {
 	index int // of the finding
 	body  string
 	seen  int // lines looked at
+	data  int // base64 characters among them
 }
 
 const (
 	pemLines = 6 // lines looked at after the header, "Proc-Type:" and "DEK-Info:" included
+	pemData  = 60
+	// an OpenSSH key's body starts with this and has its key material only on the second line
+	opensshMagic = "b3BlbnNzaC1rZXktdjE"
+	opensshData  = 128
 )
 
 var pemBase64 = regexp.MustCompile(`[A-Za-z0-9+/=]{40,}`)
@@ -552,7 +584,14 @@ func (p *pemTracker) next(out []Finding, line string) {
 // fold adds text to the key's body and updates the finding.
 func (k *pemKey) fold(f *Finding, text string) {
 	k.body += "\n" + text
-	f.key = valueKey(f.RuleID, f.Secret+k.body)
+	for _, run := range pemBase64.FindAllString(text, -1) {
+		k.data += len(run)
+	}
+	need := pemData
+	if strings.Contains(k.body, opensshMagic) {
+		need = opensshData
+	}
+	f.key, f.strong = valueKey(f.RuleID, f.Secret+k.body), k.data >= need
 }
 
 // dedupeInFile reports a secret repeated in one file once, at its first line, with a count.

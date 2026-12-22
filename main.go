@@ -261,7 +261,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "hushhound:", err)
 			return exitError
 		}
-		findings = scan.Filter(findings, known)
+		var unsure int
+		findings, unsure = scan.Filter(findings, known, rules.Severity(o.minSeverity))
+		if unsure > 0 {
+			fmt.Fprintf(stderr, "hushhound: note: %d finding(s) shown are in the baseline, but there are now more passwords in the same place than it covers, and hushhound cannot tell which one is new\n", unsure)
+		}
 	}
 	if !o.noRedact {
 		for i := range findings {
