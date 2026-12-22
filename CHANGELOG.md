@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.17.0] — 2026-12-22
+
 ### Security
 - The Markdown report, which the action writes to the step summary, showed a custom rule's
   description as Markdown: a pull request from a fork could put links, images or HTML in the

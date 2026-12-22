@@ -84,7 +84,7 @@ kereliğine atlamak için: `git commit --no-verify`.
 ```yaml
 repos:
   - repo: https://github.com/shizukaprotect/hushhound
-    rev: v0.16.0
+    rev: v0.17.0
     hooks:
       - id: hushhound
 ```
