@@ -77,6 +77,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: The action's own script
+        run: python3 scripts/test_action.py
       # test files hold fake secrets on purpose; they are reported as low
       - name: Working tree
         uses: ./

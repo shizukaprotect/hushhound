@@ -102,11 +102,11 @@ docker run --rm -v "$PWD:/repo" ghcr.io/shizukaprotect/hushhound history
 ```sh
 VERSION=0.17.0
 ARCHIVE=hushhound_${VERSION}_linux_amd64       # or linux_arm64
-curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
-curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
-sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf "${ARCHIVE}.tar.gz"
-sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
+curl -fsSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
+curl -fsSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
+sha256sum --check --ignore-missing SHA256SUMS &&
+  tar -xzf "${ARCHIVE}.tar.gz" &&
+  sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
 ```
 
 **macOS**
@@ -114,11 +114,11 @@ sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
 ```sh
 VERSION=0.17.0
 ARCHIVE=hushhound_${VERSION}_darwin_arm64      # or darwin_amd64 on Intel
-curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
-curl -sSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
-shasum -a 256 --check --ignore-missing SHA256SUMS
-tar -xzf "${ARCHIVE}.tar.gz"
-sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
+curl -fsSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/${ARCHIVE}.tar.gz"
+curl -fsSLO "https://github.com/shizukaprotect/hushhound/releases/download/v${VERSION}/SHA256SUMS"
+shasum -a 256 --check --ignore-missing SHA256SUMS &&
+  tar -xzf "${ARCHIVE}.tar.gz" &&
+  sudo install "${ARCHIVE}/hushhound" /usr/local/bin/
 ```
 
 **Windows** (PowerShell)
@@ -294,7 +294,7 @@ page, and, with the SARIF upload, as alerts in the **Security** tab.
 | `path` | `.` | Directory to scan |
 | `sarif-file` | `hushhound.sarif` | Where to write the SARIF report; empty to skip |
 | `fail-on-findings` | `true` | Fail the step when secrets are found |
-| `args` | | Extra flags, e.g. `--min-severity high --baseline .hushhound-baseline.json` |
+| `args` | | Extra flags, on one line or several, e.g. `--min-severity high --baseline .hushhound-baseline.json` |
 
 Output: `findings`, the number of findings.
 
