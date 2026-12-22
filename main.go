@@ -186,12 +186,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
-		fmt.Fprintln(stderr, "hushhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 		return exitError
 	}
 	sc, err := scan.New(cfg)
 	if err != nil {
-		fmt.Fprintln(stderr, "hushhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 		return exitError
 	}
 	sc.KeepTestSeverity = o.keepTestSeverity
@@ -212,12 +212,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch cmd {
 	case "scan":
 		if info, err := os.Stat(target); err != nil {
-			fmt.Fprintln(stderr, "hushhound:", err)
+			fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 			return exitError
 		} else if !info.IsDir() {
 			findings, err = sc.ScanFile(target, filepath.ToSlash(target))
 			if err != nil {
-				fmt.Fprintln(stderr, "hushhound:", err)
+				fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 				return exitError
 			}
 			break
@@ -268,7 +268,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	if o.writeBaseline != "" {
 		if err := scan.WriteBaseline(o.writeBaseline, findings); err != nil {
-			fmt.Fprintln(stderr, "hushhound:", err)
+			fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 			return exitError
 		}
 		fmt.Fprintf(stderr, "hushhound: wrote %d fingerprint(s) to %s\n", len(findings), o.writeBaseline)
@@ -277,7 +277,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if o.baseline != "" {
 		known, err := scan.LoadBaseline(o.baseline)
 		if err != nil {
-			fmt.Fprintln(stderr, "hushhound:", err)
+			fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 			return exitError
 		}
 		var unsure int
@@ -323,7 +323,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = write(stdout)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "hushhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 		return exitError
 	}
 	if cmd == "staged" && len(findings) > 0 && !o.exitZero {
@@ -461,7 +461,7 @@ func installHook(args []string, stdout, stderr io.Writer) int {
 				return exitError
 			}
 			if err := os.Chmod(path, info.Mode().Perm()|0o111); err != nil {
-				fmt.Fprintln(stderr, "hushhound:", err)
+				fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 				return exitError
 			}
 			fmt.Fprintf(stdout, "%s already runs hushhound; left as it is\n", path)
@@ -469,7 +469,7 @@ func installHook(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		fmt.Fprintln(stderr, "hushhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 		return exitError
 	}
 	err = os.WriteFile(path, []byte(script), 0o755)
@@ -477,7 +477,7 @@ func installHook(args []string, stdout, stderr io.Writer) int {
 		err = os.Chmod(path, 0o755) // git ignores a hook that is not executable, and WriteFile keeps an old file's mode
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "hushhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 		return exitError
 	}
 	fmt.Fprintf(stdout, "Installed %s\n", path)
@@ -496,14 +496,14 @@ func mlFeatures(args []string, stdout, stderr io.Writer) int {
 	}
 	files, err := scan.ListFiles(args[0], false)
 	if err != nil {
-		fmt.Fprintln(stderr, "hushhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 		return exitError
 	}
 	// rules alone, to mark the candidates a rule already reports: the scanner never asks the
 	// classifier about those, so training should not either
 	rulesOnly, err := scan.New(nil)
 	if err != nil {
-		fmt.Fprintln(stderr, "hushhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 		return exitError
 	}
 	rulesOnly.ML = nil

@@ -86,7 +86,11 @@ func (c *Config) compile() error {
 		if strings.Trim(g, "./") == "" {
 			return fmt.Errorf("allow.paths: %q names no file", g)
 		}
-		c.allowPaths = append(c.allowPaths, Glob(g))
+		re := Glob(g)
+		if everyFile(re) {
+			return fmt.Errorf("allow.paths: %q matches every file, so nothing would be scanned", g)
+		}
+		c.allowPaths = append(c.allowPaths, re)
 	}
 	for _, r := range c.Allow.Regexes {
 		re, err := regexp.Compile(r)
@@ -132,6 +136,9 @@ func (c *Config) Rules() ([]*rules.Rule, []*rules.PathRule, error) {
 		known[r.ID] = true
 	}
 	for _, cr := range c.Custom {
+		if !ruleID.MatchString(cr.ID) {
+			return nil, nil, fmt.Errorf("rule %q: an id has letters, digits, dots, dashes and underscores, at most 64", cr.ID)
+		}
 		if known[cr.ID] {
 			return nil, nil, fmt.Errorf("rule %s: there is already a rule with this id", cr.ID)
 		}
@@ -234,4 +241,18 @@ func Glob(g string) *regexp.Regexp {
 	}
 	b.WriteString("$")
 	return regexp.MustCompile(b.String())
+}
+
+// ruleID is what a custom rule's id may be. It is printed in every report format, Markdown and
+// terminal included, and comes from the scanned repository.
+var ruleID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
+
+// everyFile reports a glob that leaves nothing to scan, such as ** or *.
+func everyFile(re *regexp.Regexp) bool {
+	for _, p := range []string{"a", "main.go", "src/app/settings.py", ".env", "deploy/.aws/credentials"} {
+		if !re.MatchString(p) {
+			return false
+		}
+	}
+	return true
 }

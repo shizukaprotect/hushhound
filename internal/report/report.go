@@ -297,7 +297,7 @@ func Markdown(w io.Writer, findings []scan.Finding) error {
 	for _, f := range findings {
 		counts[f.Severity]++
 	}
-	cell := func(s string) string { return strings.NewReplacer("|", "\\|", "\n", " ", "`", "'").Replace(s) }
+	cell := codeText
 	fmt.Fprintf(w, "### hushhound: %d finding(s)\n\n**%d high, %d medium, %d low.** Rotate a leaked secret at its provider first: deleting it from the code does not remove it from git history.\n\n",
 		len(findings), counts[rules.High], counts[rules.Medium], counts[rules.Low])
 	fmt.Fprintln(w, "| Severity | Location | Finding | Secret | Commit |")
@@ -320,7 +320,7 @@ func Markdown(w io.Writer, findings []scan.Finding) error {
 			desc += ", " + verification(f)
 		}
 		if _, err := fmt.Fprintf(w, "| %s | `%s` | %s (`%s`) | %s | %s |\n",
-			strings.ToUpper(string(f.Severity)), cell(loc), cell(desc), f.RuleID, secret, commit); err != nil {
+			strings.ToUpper(string(f.Severity)), cell(loc), markdownText(desc), cell(f.RuleID), secret, commit); err != nil {
 			return err
 		}
 	}
@@ -353,3 +353,21 @@ func verification(f scan.Finding) string {
 	}
 	return "could not check (" + f.VerifiedBy + ")"
 }
+
+// codeText makes text safe inside a Markdown code span in a table cell: it cannot end the span,
+// the cell or the line.
+func codeText(s string) string {
+	return strings.NewReplacer("|", "\\|", "\n", " ", "\r", " ", "`", "'").Replace(s)
+}
+
+// markdownText makes text from a scanned repository plain in Markdown: a custom rule's
+// description comes from the repository's own .hushhound.json, and the step summary of a pull
+// request from a fork must not show its links, images or HTML.
+var markdownText = strings.NewReplacer(
+	"&", "&amp;", "<", "&lt;", ">", "&gt;",
+	"\\", "\\\\", "`", "\\`", "*", "\\*", "_", "\\_", "[", "\\[", "]", "\\]",
+	"!", "\\!", "|", "\\|", "~", "\\~", "#", "\\#",
+	// GitHub turns bare addresses into links
+	"://", ":\\/\\/", "www.", "www\\.",
+	"\n", " ", "\r", " ",
+).Replace

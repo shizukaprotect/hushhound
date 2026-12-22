@@ -332,3 +332,16 @@ func TestInstallHookKeepsAddedLines(t *testing.T) {
 		t.Error("the hook is still not executable, so git would ignore it")
 	}
 }
+
+// Error messages quote the scanned repository's config, which may hold escape sequences.
+func TestErrorsFromConfigAreCleaned(t *testing.T) {
+	dir := t.TempDir()
+	cfg := `{"rules": [{"id": "a", "regex": "\u001b[2K\u001b[8m("}]}`
+	if err := os.WriteFile(filepath.Join(dir, ".hushhound.json"), []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errOut := runCLI("scan", "--no-git", dir)
+	if code != exitError || strings.Contains(errOut, "\x1b") || !strings.Contains(errOut, `\x1b`) {
+		t.Errorf("exit %d, stderr %q", code, errOut)
+	}
+}
