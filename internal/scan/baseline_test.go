@@ -1,7 +1,10 @@
 package scan_test
 
 import (
+	"crypto/sha1"
+	"crypto/sha256"
 	"encoding/base64"
+	"fmt"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -203,5 +206,41 @@ func TestStagedBaselineWithAnOddFileName(t *testing.T) {
 	write(t, dir, name, urlLine("Zeytin-Dali.77")+urlLine("Kirmizi-Balkon.31"))
 	if got := left(t, scanStaged(t, dir), known); got != "Kirmizi-Balkon.31" {
 		t.Errorf("got %q", got)
+	}
+}
+
+// What is published about a value must not let anybody test guesses, whichever rule found it.
+func TestFingerprintsOfGuessableValuesUnderProviderRules(t *testing.T) {
+	sum := func(pw string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(pw))) }
+	s := scanner(t, nil)
+	for name, line := range map[string]func(pw string) string{
+		"sha256":        func(pw string) string { return `ADMIN_PASSWORD_SHA256 = "` + sum(pw) + `"` },
+		"sentry sha256": func(pw string) string { return `sentry_password = "` + sum(pw) + `"` },
+		"facebook md5":  func(pw string) string { return `facebook_password = "` + sum(pw)[:32] + `"` },
+		"discord":       func(pw string) string { return `discord_password = "` + pw + `-discord-bot-prod-main"` },
+		"aws sha1": func(pw string) string {
+			return `aws_secret_password = "` + fmt.Sprintf("%x", sha1.Sum([]byte(pw))) + `"`
+		},
+		"slack": func(pw string) string { return `bot_id = "xoxb-` + pw + `-dev-workspace"` },
+	} {
+		a, b := s.ScanLine("a.py", 1, line("summer2024")), s.ScanLine("a.py", 1, line("winter2025"))
+		if len(a) != 1 || len(b) != 1 {
+			t.Logf("%s: not found by one rule (%v, %v)", name, rulesOf(a), rulesOf(b))
+			continue
+		}
+		if a[0].Fingerprint != b[0].Fingerprint {
+			t.Errorf("%s (%s): the fingerprint depends on the password", name, a[0].RuleID)
+		}
+		if got := a[0].Redacted(); got != "******" {
+			t.Errorf("%s: shown as %s", name, got)
+		}
+	}
+	// Slack's own tokens end in enough randomness to be told apart
+	real := func(seed int64) string {
+		return "t = xoxb-" + td.Rand(seed, 12, "0123456789") + "-" + td.Rand(seed+9, 24, td.Alnum)
+	}
+	x, y := s.ScanLine("a.py", 1, real(1)), s.ScanLine("a.py", 1, real(2))
+	if len(x) != 1 || len(y) != 1 || x[0].Fingerprint == y[0].Fingerprint {
+		t.Errorf("two Slack tokens: %v %v", rulesOf(x), rulesOf(y))
 	}
 }

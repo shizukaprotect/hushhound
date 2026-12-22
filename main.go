@@ -323,9 +323,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if !o.noRedact {
-		for i := range findings {
-			findings[i].Secret = findings[i].Redacted()
-		}
+		scan.RedactAll(findings)
 	}
 
 	if o.format == "sarif" || o.format == "github" {
@@ -646,6 +644,10 @@ func mlFeatures(args []string, stdout, stderr io.Writer) int {
 	return exitClean
 }
 
+// maxChecksPerRule bounds how many keys one provider is asked about, so that a repository full
+// of made-up keys neither hides a real one behind them nor makes this machine flood a provider.
+const maxChecksPerRule = 100
+
 // verifyFindings checks the keys whose provider has a read-only check, and marks the
 // findings. A live key becomes high severity wherever it is, test files included.
 func verifyFindings(findings []scan.Finding, stderr io.Writer) {
@@ -661,10 +663,7 @@ func verifyFindings(findings []scan.Finding, stderr io.Writer) {
 	if len(jobs) == 0 {
 		return
 	}
-	var list []verify.Job
-	for _, j := range jobs {
-		list = append(list, j)
-	}
+	list, left := chooseChecks(findings, jobs)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	results := verify.New(getVersion()).CheckAll(ctx, list)
@@ -680,7 +679,52 @@ func verifyFindings(findings []scan.Finding, stderr io.Writer) {
 			live++
 		}
 	}
-	fmt.Fprintf(stderr, "hushhound: checked %d key(s) with their providers: %d finding(s) live\n", len(results), live)
+	unanswered := 0
+	for _, r := range results {
+		if r.Status == verify.Unknown {
+			unanswered++
+		}
+	}
+	fmt.Fprintf(stderr, "hushhound: checked %d key(s) with their providers: %d finding(s) live\n", len(results)-unanswered, live)
+	if unanswered > 0 {
+		fmt.Fprintf(stderr, "hushhound: warning: %d key(s) got no clear answer; they may be live\n", unanswered)
+	}
+	if left > 0 {
+		fmt.Fprintf(stderr, "hushhound: warning: %d key(s) were not checked, since at most %d are per provider key type; they may be live\n", left, maxChecksPerRule)
+	}
+}
+
+// chooseChecks returns the distinct jobs to run, the likeliest real keys first (not in a test
+// file, higher severity), and how many the limit left out.
+func chooseChecks(findings []scan.Finding, jobs map[int]verify.Job) (list []verify.Job, left int) {
+	var order []int
+	for i := range jobs {
+		order = append(order, i)
+	}
+	sort.Slice(order, func(a, b int) bool {
+		x, y := findings[order[a]], findings[order[b]]
+		if x.InTest != y.InTest {
+			return !x.InTest
+		}
+		if x.Severity != y.Severity {
+			return x.Severity.Rank() > y.Severity.Rank()
+		}
+		return order[a] < order[b]
+	})
+	seen, count := map[verify.Job]bool{}, map[string]int{}
+	for _, i := range order {
+		j := jobs[i]
+		if seen[j] {
+			continue
+		}
+		seen[j] = true
+		if count[j.RuleID]++; count[j.RuleID] > maxChecksPerRule {
+			left++
+			continue
+		}
+		list = append(list, j)
+	}
+	return list, left
 }
 
 // awsPairs matches each AWS access key ID with the nearest secret access key in the same
