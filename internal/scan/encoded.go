@@ -2,7 +2,7 @@ package scan
 
 import (
 	"encoding/base64"
-	"slices"
+	"sort"
 	"strings"
 	"unicode/utf8"
 )
@@ -30,9 +30,9 @@ var base64Set = func() (t [256]bool) {
 // finding on the encoded run itself gives way to the decoded, specific one.
 func (s *Scanner) encodedFindings(file string, lineNo int, line string, inTest bool, found []Finding) []Finding {
 	var out []Finding
-	var runs []string
-	var specific []Finding
-	specificDone := false
+	var specific *spanSet
+	runSpans := &spanSet{}
+	cols := columnCounter{text: line}
 	for i := 0; i < len(line); {
 		if !base64Byte(line[i]) {
 			i++
@@ -51,10 +51,10 @@ func (s *Scanner) encodedFindings(file string, lineNo int, line string, inTest b
 		if len(run) < minBase64 || len(run) > maxBase64 || !mixedCase(run) {
 			continue
 		}
-		if !specificDone {
-			specific, specificDone = specificOnly(found), true
+		if specific == nil {
+			specific = newSpanSet(specificOnly(found))
 		}
-		if insideFound(run, specific) {
+		if specific.related(run, start) {
 			continue
 		}
 		text, ok := decodeBase64(run)
@@ -68,18 +68,18 @@ func (s *Scanner) encodedFindings(file string, lineNo int, line string, inTest b
 			}
 			f.Description += " (base64-encoded)"
 			f.Encoding, f.encoded = "base64", run
-			f.Column = utf8.RuneCountInString(line[:start]) + 1
+			f.Column, f.start = cols.next(start), start
 			out = append(out, f)
-			runs = append(runs, run)
+			runSpans.add(run, start, start+len(run))
 		}
 	}
-	if len(runs) == 0 {
+	if len(out) == 0 {
 		return found
 	}
+	runSpans.done()
 	kept := found[:0:0]
 	for _, f := range found {
-		generic := f.RuleID == "generic-secret"
-		if generic && slices.ContainsFunc(runs, func(r string) bool { return strings.Contains(f.Secret, r) }) {
+		if f.RuleID == "generic-secret" && runSpans.within(f.Secret, f.start) {
 			continue
 		}
 		kept = append(kept, f)
@@ -146,20 +146,16 @@ func printable(b []byte) bool {
 	return true
 }
 
-func insideFound(v string, found []Finding) bool {
-	for _, f := range found {
-		if f.Secret != "" && (strings.Contains(f.Secret, v) || strings.Contains(v, f.Secret)) {
-			return true
-		}
-	}
-	return false
-}
+// cut is a join removed by joinLiterals: joined text from offset at on was removed bytes
+// further along before.
+type cut struct{ at, removed int }
 
 // joinLiterals removes the joins between adjacent string literals: "abc" + "def",
-// 'abc'+'def', "abc" . "def". It reports false when there are none. A byte loop rather than a
+// 'abc'+'def', "abc" . "def". It returns no cuts when there are none. A byte loop rather than a
 // regular expression: it runs on every line with a quote and a plus sign.
-func joinLiterals(text string) (string, bool) {
+func joinLiterals(text string) (string, []cut) {
 	var b []byte
+	var cuts []cut
 	last := 0
 	for i := 0; i < len(text); i++ {
 		q := text[i]
@@ -182,12 +178,24 @@ func joinLiterals(text string) (string, bool) {
 		}
 		b = append(b, text[last:i]...)
 		last = j + 1
+		cuts = append(cuts, cut{len(b), last - len(b)})
 		i = j
 	}
-	if b == nil {
-		return text, false
+	if cuts == nil {
+		return text, nil
 	}
-	return string(append(b, text[last:]...)), true
+	return string(append(b, text[last:]...)), cuts
+}
+
+// before returns the offset in the original text of an offset in the joined one, and whether
+// a join was cut out between it and the n bytes that follow.
+func before(cuts []cut, offset, n int) (original int, split bool) {
+	i := sort.Search(len(cuts), func(i int) bool { return cuts[i].at > offset })
+	original = offset
+	if i > 0 {
+		original += cuts[i-1].removed
+	}
+	return original, i < len(cuts) && cuts[i].at < offset+n
 }
 
 // joinedFindings scans line (and next, the following line, if not empty) with adjacent
@@ -199,20 +207,30 @@ func (s *Scanner) joinedFindings(file string, lineNo int, line, next string, inT
 	} else if !strings.ContainsAny(line, "+.") || strings.Count(line, `"`)+strings.Count(line, "'") < 4 {
 		return nil
 	}
-	joined, ok := joinLiterals(text)
-	if !ok {
+	joined, cuts := joinLiterals(text)
+	if cuts == nil {
 		return nil
 	}
 	fs, _ := s.ruleFindings(file, lineNo, joined, inTest)
+	fs = dedupeOverlaps(fs)
+	known := newSpanSet(found)
+	cols := columnCounter{text: line}
 	var out []Finding
-	for _, f := range dedupeOverlaps(fs) {
-		if strings.Contains(line, f.Secret) || strings.Contains(next, f.Secret) || insideFound(f.Secret, found) {
+	for _, f := range fs {
+		start, split := before(cuts, f.start, len(f.Secret))
+		if !split {
+			continue // there without joining anything
+		}
+		if len(fs) <= fewFindings && (strings.Contains(line, f.Secret) || strings.Contains(next, f.Secret)) {
+			continue
+		}
+		if known.related(f.Secret, -1) {
 			continue
 		}
 		f.Description += " (split into several strings)"
 		f.Encoding = "split"
-		if k := strings.Index(line, f.Secret[:min(len(f.Secret), 6)]); k >= 0 {
-			f.Column = utf8.RuneCountInString(line[:k]) + 1
+		if f.start = -1; start < len(line) {
+			f.Column, f.start = cols.next(start), start
 		}
 		out = append(out, f)
 	}

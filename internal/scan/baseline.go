@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 
 	"github.com/shizukaprotect/hushhound/internal/rules"
@@ -70,21 +71,24 @@ func Filter(findings []Finding, baseline map[string]bool, min rules.Severity) (l
 	if len(baseline) == 0 {
 		return findings, 0
 	}
+	short := map[*[]peer]bool{} // places with more findings than the baseline knows
+	for _, f := range findings {
+		if _, done := short[f.peers]; done || f.peers == nil {
+			continue
+		}
+		short[f.peers] = slices.ContainsFunc(*f.peers, func(p peer) bool {
+			return !baseline[p.fingerprint] && p.severity.Rank() >= min.Rank()
+		})
+	}
 	left = findings[:0]
 	for _, f := range findings {
 		if !baseline[f.Fingerprint] {
 			left = append(left, f)
 			continue
 		}
-		if f.peers == nil {
-			continue
-		}
-		for _, p := range *f.peers {
-			if !baseline[p.fingerprint] && p.severity.Rank() >= min.Rank() {
-				left = append(left, f)
-				unsure++
-				break
-			}
+		if f.peers != nil && short[f.peers] {
+			left = append(left, f)
+			unsure++
 		}
 	}
 	return left, unsure
