@@ -203,19 +203,33 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 		inHeader bool // between "diff --git" and the first "@@": only here is "+++ " a file name
 		newLine  int
 		out      []Finding
-		peeked   int // bytes of the current file's added content checked for NUL so far
-		content  int // index in out of the current file's first content finding
+		text     diffText // decodes the current file's added lines
+		content  int      // index in out of the current file's first content finding
 	)
+	// dropContent removes what was found in a file that turned out to be binary; the finding on
+	// its name stays
+	dropContent := func() {
+		out = out[:content]
+		pem.pending = pem.pending[:0]
+	}
+	endFile := func() {
+		if text.undecided() {
+			dropContent()
+		}
+		text = diffText{}
+		content = len(out)
+	}
 	maxLine := int(min(s.MaxFileSize, MaxArchiveSize))
 	for {
 		line, err := readLine(br, maxLine)
 		if line == "" && err != nil {
+			endFile()
 			if err == io.EOF {
 				return out, nil
 			}
 			return out, err
 		}
-		line = strings.TrimRight(line, "\r\n")
+		line = strings.TrimSuffix(line, "\n")
 		switch {
 		case withCommits && strings.HasPrefix(line, header):
 			parts := strings.SplitN(strings.TrimPrefix(line, header), "\x00", 3)
@@ -223,8 +237,10 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 			if len(parts) == 3 {
 				cur = commitInfo{parts[0], parts[1], parts[2]}
 			}
+			endFile()
 			file, skip, inHeader = "", true, false
 		case strings.HasPrefix(line, "diff --git "):
+			endFile()
 			file, skip, inHeader = "", true, true
 			pem.pending = pem.pending[:0]
 		case inHeader && strings.HasPrefix(line, "+++ "):
@@ -247,22 +263,20 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 					out = append(out, withCommit(f, cur))
 				}
 			}
-			peeked, content = 0, len(out)
+			content = len(out)
 		case strings.HasPrefix(line, "@@ "):
 			newLine, inHeader = hunkStart(line), false
 		case !inHeader && strings.HasPrefix(line, "+") && file != "" && !skip:
-			if peeked < binaryPeek {
-				if strings.IndexByte(line[1:min(len(line), 1+binaryPeek-peeked)], 0) >= 0 {
-					// binary: keep the finding on its name, drop those on its content
-					out, skip = out[:content], true
-					pem.pending = pem.pending[:0]
-					break
-				}
-				peeked += len(line)
+			added, isBinary := text.next(line[1:])
+			if isBinary {
+				dropContent()
+				skip = true
+				break
 			}
-			pem.next(out, line[1:])
-			found := s.scanLine(file, newLine, line[1:], inTest)
-			pem.watch(len(out), found, line[1:])
+			added = strings.TrimRight(added, "\r")
+			pem.next(out, added)
+			found := s.scanLine(file, newLine, added, inTest)
+			pem.watch(len(out), found, added)
 			for _, f := range found {
 				out = append(out, withCommit(f, cur))
 			}
@@ -271,6 +285,7 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 			newLine++
 		}
 		if err == io.EOF {
+			endFile()
 			return out, nil
 		}
 	}

@@ -3,6 +3,8 @@
 ## [Unreleased]
 
 ### Fixed
+- `staged` (the pre-commit hook) and `history` skipped UTF-16 files as binary; only `scan` read
+  them.
 - Unencrypted OpenSSH private keys were all taken for the same key, because the first line of
   their body is the same: two in one file were reported as one, and `history` that saw one took
   the others for it. The same went for some keys written on one line, as in JSON, which were
