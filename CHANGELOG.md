@@ -58,6 +58,7 @@ The most serious problems are described in
 - The Markdown report, which the action writes to the step summary, showed a custom rule's
   description as Markdown: a pull request from a fork could put links, images or HTML in the
   summary through its own `.hushhound.json`. Text from the scanned repository is now escaped.
+  ([GHSA-899f-w839-x664](https://github.com/shizukaprotect/hushhound/security/advisories/GHSA-899f-w839-x664))
 - A config that silences everything is an error: `allow.paths` patterns that match every file
   (`**`, `*`), `allow.regexes` patterns that match any value (`.`, `.{8,}`), and `disable` with
   every rule. They made every scan report "No secrets found".
