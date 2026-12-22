@@ -29,9 +29,10 @@
 - `hushhound history . --output report.json`, with the flag after the path, passed the flag to git:
   the whole history was written to that file, secrets included, and hushhound reported "No
   secrets found" with exit code 0. Options after the path that do not choose commits are now an
-  error, for every command.
+  error, for every command. ([GHSA-mc49-3cvw-3p27](https://github.com/shizukaprotect/hushhound/security/advisories/GHSA-mc49-3cvw-3p27))
 - Reports and baselines no longer follow a symbolic link at the output path. A repository with a
   link named `hushhound.sarif`, the action's default, could have a file outside it overwritten.
+  ([GHSA-mc49-3cvw-3p27](https://github.com/shizukaprotect/hushhound/security/advisories/GHSA-mc49-3cvw-3p27))
 - `history` ignores replacement refs (`git replace`), which could show a clean file in place of the
   real one, and git hooks are switched off.
 - Passwords are redacted whole. They used to show their first four characters and their length,
@@ -128,6 +129,7 @@
   `staged`), `gpg.program` with `log.showSignature` (`history`), and `core.sshCommand` in a
   partial clone (`history`). A normal `git clone` does not copy that file; an unpacked archive
   or a shared folder does. These settings are now overridden and git may not use the network.
+  ([GHSA-6wjq-6q6f-cg6j](https://github.com/shizukaprotect/hushhound/security/advisories/GHSA-6wjq-6q6f-cg6j))
 - Release binaries, the container image and the action's source build use Go 1.27 instead of
   1.22, which no longer gets security fixes. go.mod still allows building with 1.22, and CI tests
   both.
