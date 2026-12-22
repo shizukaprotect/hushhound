@@ -230,6 +230,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "hushhound:", err)
 		return exitError
 	}
+	if n := sc.TooLarge(); n > 0 {
+		fmt.Fprintf(stderr, "hushhound: warning: %d file(s) larger than %s were not scanned; raise max_file_size in %s to include them\n", n, sizeText(sc.MaxFileSize), config.FileName)
+	}
 
 	if o.verify {
 		verifyFindings(findings, stderr)
@@ -504,4 +507,15 @@ func awsPairs(findings []scan.Finding) map[int]verify.Job {
 		}
 	}
 	return out
+}
+
+// sizeText writes a byte count the way people read it: 5 MiB, 300 KiB or 1000 bytes.
+func sizeText(n int64) string {
+	switch {
+	case n >= 1<<20 && n%(1<<20) == 0:
+		return fmt.Sprintf("%d MiB", n>>20)
+	case n >= 1<<10 && n%(1<<10) == 0:
+		return fmt.Sprintf("%d KiB", n>>10)
+	}
+	return fmt.Sprintf("%d bytes", n)
 }

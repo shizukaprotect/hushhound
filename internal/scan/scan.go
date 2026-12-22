@@ -19,6 +19,8 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/shizukaprotect/hushhound/internal/config"
@@ -110,6 +112,8 @@ type Scanner struct {
 	NoArchives bool
 	// MLAll also reports the classifier's less certain findings, at low severity.
 	MLAll bool
+
+	tooLarge atomic.Int64 // files not scanned because of their size
 
 	filter   *rules.Prefilter
 	mlMarker *rules.Rule
@@ -350,6 +354,13 @@ func (s *Scanner) ScanReader(file string, r io.Reader) ([]Finding, error) {
 	br.Reset(r)
 	defer func() { br.Reset(nil); readers.Put(br) }()
 	head, _ := br.Peek(8192)
+	if order := utf16Order(head); order != nil {
+		text, err := decodeUTF16(br, order, s.MaxFileSize)
+		if err != nil {
+			return nil, err
+		}
+		return s.ScanReader(file, strings.NewReader(text))
+	}
 	if bytes.IndexByte(head, 0) >= 0 {
 		return nil, nil
 	}
@@ -435,7 +446,11 @@ func (s *Scanner) ScanFile(path, display string) ([]Finding, error) {
 	if err != nil {
 		return out, err
 	}
-	if !info.Mode().IsRegular() || info.Size() > MaxArchiveSize {
+	if !info.Mode().IsRegular() {
+		return out, nil
+	}
+	if info.Size() > MaxArchiveSize {
+		s.tooLarge.Add(1)
 		return out, nil
 	}
 	f, err := os.Open(path)
@@ -450,6 +465,7 @@ func (s *Scanner) ScanFile(path, display string) ([]Finding, error) {
 		return append(out, more...), err
 	}
 	if info.Size() > s.MaxFileSize {
+		s.tooLarge.Add(1)
 		return out, nil
 	}
 	if _, err := f.Seek(0, io.SeekStart); err != nil {
@@ -555,4 +571,59 @@ func asciiLower(s string) string {
 		}
 	}
 	return string(b)
+}
+
+// TooLarge is how many files this scanner left out because they were larger than MaxFileSize
+// (or, for archives, MaxArchiveSize).
+func (s *Scanner) TooLarge() int64 { return s.tooLarge.Load() }
+
+// utf16Order tells UTF-16 text from binary: a byte order mark, or, without one, text whose
+// every other byte is NUL, as ASCII looks in UTF-16. It returns nil for anything else.
+func utf16Order(head []byte) func([]byte) uint16 {
+	le := func(b []byte) uint16 { return uint16(b[0]) | uint16(b[1])<<8 }
+	be := func(b []byte) uint16 { return uint16(b[1]) | uint16(b[0])<<8 }
+	switch {
+	case len(head) >= 2 && head[0] == 0xFF && head[1] == 0xFE:
+		return le
+	case len(head) >= 2 && head[0] == 0xFE && head[1] == 0xFF:
+		return be
+	}
+	n := len(head) &^ 1
+	if n < 16 {
+		return nil
+	}
+	var zeroEven, zeroOdd int
+	for i := 0; i < n; i += 2 {
+		if head[i] == 0 {
+			zeroEven++
+		}
+		if head[i+1] == 0 {
+			zeroOdd++
+		}
+	}
+	pairs := n / 2
+	switch {
+	case zeroOdd*10 >= pairs*9 && zeroEven == 0:
+		return le
+	case zeroEven*10 >= pairs*9 && zeroOdd == 0:
+		return be
+	}
+	return nil
+}
+
+// decodeUTF16 reads at most max bytes of UTF-16 and returns them as UTF-8, without a byte order
+// mark.
+func decodeUTF16(r io.Reader, order func([]byte) uint16, max int64) (string, error) {
+	raw, err := io.ReadAll(io.LimitReader(r, max))
+	if err != nil {
+		return "", err
+	}
+	units := make([]uint16, 0, len(raw)/2)
+	for i := 0; i+1 < len(raw); i += 2 {
+		units = append(units, order(raw[i:i+2]))
+	}
+	if len(units) > 0 && units[0] == 0xFEFF {
+		units = units[1:]
+	}
+	return string(utf16.Decode(units)), nil
 }

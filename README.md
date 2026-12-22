@@ -560,8 +560,9 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
 <summary><b>Files, history, matching and testing</b></summary>
 
 - **Files:** in a git repository, `git ls-files` lists what to scan; elsewhere the directory is
-  walked, skipping `node_modules`, `.venv` and similar folders. Binary files and files over
-  5 MiB are skipped, symlinks are not followed, and files are scanned in parallel.
+  walked, skipping `node_modules`, `.venv` and similar folders. UTF-16 files (with or without a byte order mark)
+  are decoded and scanned. Binary files and files over 5 MiB (`max_file_size`) are skipped, with
+  a warning that says how many were too large, symlinks are not followed, and files are scanned in parallel.
 - **History and staged changes:** hushhound reads `git log -p` and `git diff --cached` and
   scans only added lines; a merge is compared with its first parent. Git runs with external diff drivers, textconv, pagers, file system monitors and signature
   checks switched off, and with no network transport allowed, so a partial clone's missing
