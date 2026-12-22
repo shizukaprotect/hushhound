@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"sort"
 )
 
 // Archives are read with fixed budgets, so a zip bomb or a deeply nested archive costs at most
@@ -28,6 +29,10 @@ const (
 	// compressed tar still means decompressing it, which maxArchiveTotal does not count.
 	maxUnpacked = 4 << 30
 	zipInMemory = 32 << 20
+	// maxExpansion times its own size, but at least minArchiveTotal, is what is scanned of an
+	// archive. Source code compresses to a tenth or so.
+	maxExpansion    = 200
+	minArchiveTotal = 64 << 20
 )
 
 type archiveKind int
@@ -52,6 +57,30 @@ func sniff(head []byte) archiveKind {
 	return notArchive
 }
 
+// opens reports whether head, the start of a file sniff took for a gzip or tar archive, holds a
+// valid header. Text can start with the same bytes.
+func opens(kind archiveKind, head []byte) bool {
+	switch kind {
+	case gzipStream:
+		_, err := gzip.NewReader(bytes.NewReader(head))
+		return !errors.Is(err, gzip.ErrHeader)
+	case tarArchive:
+		_, err := tar.NewReader(bytes.NewReader(head)).Next()
+		return !errors.Is(err, tar.ErrHeader)
+	}
+	return true
+}
+
+// packed recognizes compressed formats the standard library cannot read or hushhound does not.
+func packed(head []byte) bool {
+	for _, magic := range []string{"\xfd7zXZ\x00", "7z\xbc\xaf\x27\x1c", "\x28\xb5\x2f\xfd", "Rar!\x1a\x07"} {
+		if bytes.HasPrefix(head, []byte(magic)) {
+			return true
+		}
+	}
+	return len(head) >= 10 && bytes.HasPrefix(head, []byte("BZh")) && string(head[4:10]) == "1AY&SY"
+}
+
 type archiveBudget struct{ left int64 }
 
 func (b *archiveBudget) take(n int64) bool {
@@ -59,29 +88,36 @@ func (b *archiveBudget) take(n int64) bool {
 	return b.left >= 0
 }
 
-var errBudget = errors.New("archive too large or too deeply nested; the rest was skipped")
+var (
+	errBudget     = errors.New("archive too large, too repetitive or too deeply nested; the rest was skipped")
+	errUnreadable = errors.New("starts like an archive but cannot be opened as one; scanned as plain text")
+	errOverlap    = errors.New("entries of this archive overlap, as in a zip bomb; the overlapping ones were skipped")
+	errUnlisted   = errors.New("holds data that its list of entries leaves out; that was not scanned")
+	errEncrypted  = errors.New("encrypted entries were not scanned")
+)
 
 // archiveWalk collects what one top-level archive yields.
 type archiveWalk struct {
 	s        *Scanner
-	budget   archiveBudget
-	unpacked archiveBudget
+	budget   archiveBudget // bytes to scan
+	unpacked archiveBudget // bytes to decompress
 	out      []Finding
 	firstErr error
 }
 
-// unpack reads decompressed data until the archive's share is used up.
-type unpack struct {
+// metered reads until one of the archive's budgets is used up.
+type metered struct {
 	w       *archiveWalk
+	budget  *archiveBudget
 	r       io.Reader
 	display string
 }
 
-func (u *unpack) Read(p []byte) (int, error) {
-	n, err := u.r.Read(p)
-	if !u.w.unpacked.take(int64(n)) {
-		err = fmt.Errorf("%s: %w", u.display, errBudget)
-		u.w.fail(err)
+func (m *metered) Read(p []byte) (int, error) {
+	n, err := m.r.Read(p)
+	if !m.budget.take(int64(n)) {
+		err = fmt.Errorf("%s: %w", m.display, errBudget)
+		m.w.fail(err)
 		return 0, err
 	}
 	return n, err
@@ -93,77 +129,143 @@ func (w *archiveWalk) fail(err error) {
 	}
 }
 
-// scanArchiveFile scans the entries of the archive at path. display names it in findings;
-// entries are shown as archive.zip!dir/file.
-func (s *Scanner) scanArchiveFile(path, display string, kind archiveKind) ([]Finding, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	w := &archiveWalk{s: s, budget: archiveBudget{left: maxArchiveTotal}, unpacked: archiveBudget{left: maxUnpacked}}
+// scanArchive scans the entries of the archive in f. display names it in findings; entries are
+// shown as archive.zip!dir/file. opened is false if it is not an archive after all.
+func (s *Scanner) scanArchive(f *os.File, size int64, display string, kind archiveKind) (found []Finding, opened bool, err error) {
+	// what is scanned is also held to a multiple of the file's size: a few kilobytes of zip can
+	// expand to a gigabyte that takes an hour to scan
+	total := min(int64(maxArchiveTotal), max(minArchiveTotal, size*maxExpansion))
+	w := &archiveWalk{s: s, budget: archiveBudget{left: total}, unpacked: archiveBudget{left: maxUnpacked}}
 	if kind == zipArchive {
-		w.zip(f, info.Size(), display, 1)
-	} else {
-		w.stream(f, display, kind, 1)
+		opened = w.zip(f, size, display, 1)
+		return w.out, opened, w.firstErr
 	}
-	return w.out, w.firstErr
+	head := make([]byte, 4096)
+	n, _ := f.ReadAt(head, 0)
+	if !opens(kind, head[:n]) {
+		return nil, false, nil
+	}
+	if _, err := f.Seek(0, io.SeekStart); err != nil {
+		return nil, true, err
+	}
+	w.stream(f, display, kind, 1)
+	return w.out, true, w.firstErr
 }
 
-// zip walks a zip archive, which needs random access.
-func (w *archiveWalk) zip(r io.ReaderAt, size int64, display string, depth int) {
+// zip walks a zip archive, which needs random access. It returns false if it is not one.
+func (w *archiveWalk) zip(r io.ReaderAt, size int64, display string, depth int) bool {
 	zr, err := zip.NewReader(r, size)
 	if err != nil {
-		return // not a valid zip after all
+		return false
+	}
+	overlapping := overlaps(zr.File, size)
+	if !startsListed(r, zr.File) {
+		w.fail(fmt.Errorf("%s: %w", display, errUnlisted))
 	}
 	for i, zf := range zr.File {
 		if i >= maxEntries {
 			w.fail(fmt.Errorf("%s: %w", display, errBudget))
 			break
 		}
-		if zf.FileInfo().IsDir() {
+		if zf.FileInfo().IsDir() && zf.UncompressedSize64 == 0 && zf.CompressedSize64 <= 2 {
+			continue // two bytes are an empty deflate stream
+		}
+		if overlapping[i] {
+			w.fail(fmt.Errorf("%s: %w", display, errOverlap))
+			continue
+		}
+		if zf.Flags&1 != 0 {
+			w.out = append(w.out, w.s.ScanPath(display+"!"+zf.Name)...)
+			w.fail(fmt.Errorf("%s: %w", display, errEncrypted))
 			continue
 		}
 		rc, err := zf.Open()
 		if err != nil {
+			w.out = append(w.out, w.s.ScanPath(display+"!"+zf.Name)...)
+			w.fail(fmt.Errorf("%s!%s: not scanned: %w", display, zf.Name, err))
 			continue
 		}
-		w.entry(display, zf.Name, rc, int64(zf.UncompressedSize64), depth)
+		w.entry(display, zf.Name, rc, int64(min(zf.UncompressedSize64, 1<<62)), depth)
 		rc.Close()
 	}
+	return true
+}
+
+// overlaps returns the entries whose data overlaps that of an earlier one, or lies outside the
+// file. Listing the same data many times makes a small zip take hours to scan.
+func overlaps(files []*zip.File, size int64) map[int]bool {
+	type part struct {
+		start, end int64
+		index      int
+	}
+	bad := map[int]bool{}
+	var parts []part
+	for i, zf := range files[:min(len(files), maxEntries)] {
+		if zf.CompressedSize64 == 0 {
+			continue
+		}
+		start, err := zf.DataOffset()
+		if err != nil || zf.CompressedSize64 > uint64(size) {
+			continue // opening or reading it reports the error
+		}
+		parts = append(parts, part{start, start + int64(zf.CompressedSize64), i})
+	}
+	sort.SliceStable(parts, func(a, b int) bool { return parts[a].start < parts[b].start })
+	end := int64(0)
+	for _, p := range parts {
+		if p.start < end {
+			bad[p.index] = true
+			continue
+		}
+		end = p.end
+	}
+	return bad
+}
+
+// startsListed reports whether the entry at the very start of a zip is one of those it lists.
+// Text between the first bytes and a zip appended to them would otherwise go unmentioned.
+func startsListed(r io.ReaderAt, files []*zip.File) bool {
+	var h [30]byte
+	if _, err := r.ReadAt(h[:], 0); err != nil || string(h[:4]) != "PK\x03\x04" {
+		return true // starts with something else, as a self-extracting program does
+	}
+	data := 30 + int64(h[26]) + int64(h[27])<<8 + int64(h[28]) + int64(h[29])<<8
+	for _, zf := range files {
+		if at, err := zf.DataOffset(); err == nil && at == data {
+			return true
+		}
+	}
+	return len(files) == 0
 }
 
 // stream walks a gzip or tar stream without holding it.
 func (w *archiveWalk) stream(r io.Reader, display string, kind archiveKind, depth int) {
-	switch kind {
-	case gzipStream:
-		gz, err := gzip.NewReader(r)
-		if err != nil {
-			return
-		}
-		defer gz.Close()
-		br := bufio.NewReader(&unpack{w, gz, display})
-		head, _ := br.Peek(512)
-		if sniff(head) == tarArchive {
-			w.tar(br, display, depth)
-		} else {
-			// a single compressed file, config.json.gz, whose size the header does not give
-			w.entry(display, trimGz(path.Base(display)), br, -1, depth)
-		}
-	case tarArchive:
+	if kind == tarArchive {
 		w.tar(r, display, depth)
+		return
+	}
+	gz, err := gzip.NewReader(r)
+	if err != nil {
+		w.fail(fmt.Errorf("%s: %w", display, err))
+		return
+	}
+	defer gz.Close()
+	br := bufio.NewReader(&metered{w, &w.unpacked, gz, display})
+	head, _ := br.Peek(512)
+	if sniff(head) == tarArchive && opens(tarArchive, head) {
+		w.tar(br, display, depth)
+	} else {
+		// a single compressed file, config.json.gz, whose size the header does not give
+		w.entry(display, trimGz(path.Base(display)), br, -1, depth)
 	}
 }
 
-// entry scans one file inside an archive; n is its size, or -1 if unknown.
+// entry scans one file inside an archive; n is its size as the archive states it, or -1. Only
+// large sizes are believed: a small one could be a lie that hides the rest.
 func (w *archiveWalk) entry(display, name string, rd io.Reader, n int64, depth int) {
 	s := w.s
 	inner := display + "!" + name
-	if s.excluded(inner) || s.Config.AllowedPath(name) {
+	if s.excluded(inner) || s.excluded(name) {
 		return
 	}
 	w.out = append(w.out, s.ScanPath(inner)...)
@@ -171,32 +273,47 @@ func (w *archiveWalk) entry(display, name string, rd io.Reader, n int64, depth i
 		s.tooLarge.Add(1)
 		return
 	}
-	if n >= 0 && !w.budget.take(n) {
-		w.fail(fmt.Errorf("%s: %w", display, errBudget))
-		return
-	}
-	// read only what the budget and the size limits allow, whatever the header says
-	limit := int64(MaxArchiveSize)
-	if n >= 0 {
-		limit = n
-	}
-	br := bufio.NewReaderSize(io.LimitReader(rd, limit), 4096)
+	br := bufio.NewReaderSize(io.LimitReader(rd, MaxArchiveSize), 4096)
 	head, _ := br.Peek(512)
 	kind := sniff(head)
+	if kind != notArchive && kind != zipArchive {
+		if long, _ := br.Peek(4096); !opens(kind, long) {
+			kind = notArchive
+		}
+	}
+	if kind == notArchive && n > s.MaxFileSize {
+		s.tooLarge.Add(1)
+		return
+	}
+	body := &metered{w, &w.budget, br, display}
 	switch {
 	case kind == notArchive:
-		if n > s.MaxFileSize {
-			s.tooLarge.Add(1)
-			return
+		if packed(head) {
+			s.packed.Add(1)
 		}
-		more, _ := s.ScanReader(inner, io.LimitReader(br, s.MaxFileSize))
-		w.out = append(w.out, more...)
+		w.text(body, inner)
 	case depth >= maxArchiveDepth:
 		w.fail(fmt.Errorf("%s: %w", inner, errBudget))
 	case kind == zipArchive:
-		w.nestedZip(br, inner, depth+1)
+		w.nestedZip(body, inner, depth+1)
 	default:
 		w.stream(br, inner, kind, depth+1)
+	}
+}
+
+// text scans up to MaxFileSize bytes and counts the file as too large if there are more.
+func (w *archiveWalk) text(r io.Reader, display string) {
+	limited := &io.LimitedReader{R: r, N: w.s.MaxFileSize}
+	more, err := w.s.ScanReader(display, limited)
+	w.out = append(w.out, more...)
+	if err != nil {
+		w.fail(fmt.Errorf("%s: %w", display, err))
+		return
+	}
+	if limited.N == 0 {
+		if n, _ := io.ReadFull(r, make([]byte, 1)); n > 0 {
+			w.s.tooLarge.Add(1)
+		}
 	}
 }
 
@@ -205,10 +322,13 @@ func (w *archiveWalk) entry(display, name string, rd io.Reader, n int64, depth i
 func (w *archiveWalk) nestedZip(r io.Reader, display string, depth int) {
 	data, err := io.ReadAll(io.LimitReader(r, zipInMemory+1))
 	if err != nil {
-		return
+		w.fail(fmt.Errorf("%s: %w", display, err)) // a wrong checksum, say; what was read is still scanned
 	}
 	if len(data) <= zipInMemory {
-		w.zip(bytes.NewReader(data), int64(len(data)), display, depth)
+		if !w.zip(bytes.NewReader(data), int64(len(data)), display, depth) {
+			w.fail(fmt.Errorf("%s: %w", display, errUnreadable))
+			w.text(bytes.NewReader(data), display)
+		}
 		return
 	}
 	tmp, err := os.CreateTemp("", "hushhound-*.zip")
@@ -218,6 +338,9 @@ func (w *archiveWalk) nestedZip(r io.Reader, display string, depth int) {
 	}
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
+	// Unix lets go of the name now and of the data when the file is closed, so an interrupted scan
+	// leaves nothing behind. Windows refuses, and the deferred call removes it.
+	_ = os.Remove(tmp.Name())
 	_, err = io.Copy(tmp, io.MultiReader(bytes.NewReader(data), r))
 	data = nil
 	if err != nil {
@@ -229,21 +352,34 @@ func (w *archiveWalk) nestedZip(r io.Reader, display string, depth int) {
 		w.fail(err)
 		return
 	}
-	w.zip(tmp, info.Size(), display, depth)
+	if !w.zip(tmp, info.Size(), display, depth) {
+		w.fail(fmt.Errorf("%s: starts like a zip archive but cannot be opened as one; not scanned", display))
+	}
 }
 
 func (w *archiveWalk) tar(r io.Reader, display string, depth int) {
 	tr := tar.NewReader(r)
 	for i := 0; ; i++ {
 		h, err := tr.Next()
+		if err == io.EOF {
+			var rest nonZero // archives are padded with zeros after their end
+			_, _ = io.Copy(&rest, r)
+			if rest {
+				w.fail(fmt.Errorf("%s: %w", display, errUnlisted))
+			}
+			return
+		}
 		if err != nil {
+			w.fail(fmt.Errorf("%s: %w; the rest was not scanned", display, err))
 			return
 		}
 		if i >= maxEntries {
 			w.fail(fmt.Errorf("%s: %w", display, errBudget))
 			return
 		}
-		if h.Typeflag == tar.TypeReg {
+		switch h.Typeflag {
+		case tar.TypeLink, tar.TypeSymlink, tar.TypeChar, tar.TypeBlock, tar.TypeDir, tar.TypeFifo, tar.TypeXGlobalHeader:
+		default: // regular files, and rarer types that hold data
 			w.entry(display, h.Name, tr, h.Size, depth)
 		}
 	}
@@ -254,4 +390,19 @@ func trimGz(name string) string {
 		return name[:len(name)-len(ext)]
 	}
 	return name
+}
+
+// nonZero is a writer that becomes true when it is given a byte other than zero.
+type nonZero bool
+
+func (z *nonZero) Write(p []byte) (int, error) {
+	if !*z {
+		for _, c := range p {
+			if c != 0 {
+				*z = true
+				break
+			}
+		}
+	}
+	return len(p), nil
 }

@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"sort"
 	"strings"
@@ -184,14 +185,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "hushhound: --config:", err)
 		return exitError
 	}
-	cfg, err := config.Load(cfgPath)
+	load := config.Load
+	if o.configPath == "" {
+		load = config.LoadRepo
+	}
+	cfg, err := load(cfgPath)
 	if err != nil {
-		fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
+		// one line: the message quotes the config, which must not get to start a line of its own
+		fmt.Fprintln(stderr, "hushhound:", report.Clean(err.Error()))
 		return exitError
 	}
 	sc, err := scan.New(cfg)
 	if err != nil {
-		fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
+		fmt.Fprintln(stderr, "hushhound:", report.Clean(err.Error()))
 		return exitError
 	}
 	sc.KeepTestSeverity = o.keepTestSeverity
@@ -211,21 +217,37 @@ func run(args []string, stdout, stderr io.Writer) int {
 	var findings []scan.Finding
 	switch cmd {
 	case "scan":
-		if info, err := os.Stat(target); err != nil {
+		// a link named on the command line is meant; links found while scanning are not followed
+		where := target
+		if real, err := filepath.EvalSymlinks(target); err == nil {
+			where = real
+		}
+		if info, err := os.Stat(where); err != nil {
 			fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 			return exitError
 		} else if !info.IsDir() {
-			findings, err = sc.ScanFile(target, filepath.ToSlash(target))
-			if err != nil {
+			if !info.Mode().IsRegular() {
+				fmt.Fprintf(stderr, "hushhound: %s is neither a file nor a directory\n", report.Clean(target))
+				return exitError
+			}
+			findings, err = sc.ScanFile(where, filepath.ToSlash(target))
+			if unread := (*os.PathError)(nil); errors.As(err, &unread) {
 				fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 				return exitError
+			} else if err != nil { // part of an archive, say; the rest was scanned
+				fmt.Fprintln(stderr, "hushhound: warning:", report.Clean(err.Error()))
+				err = nil
 			}
 			break
 		}
 		var errs []error
-		findings, errs = sc.ScanDir(target, !o.noGit)
+		findings, errs = sc.ScanDir(where, !o.noGit)
 		for _, e := range errs {
-			fmt.Fprintln(stderr, "hushhound: warning:", report.Clean(e.Error()))
+			kind := "warning"
+			if note := scan.Note(""); errors.As(e, &note) {
+				kind = "note"
+			}
+			fmt.Fprintf(stderr, "hushhound: %s: %s\n", kind, report.Clean(e.Error()))
 		}
 	case "history":
 		if err := scan.CheckRepo(target); err != nil {
@@ -245,6 +267,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if n := sc.TooLarge(); n > 0 {
 		fmt.Fprintf(stderr, "hushhound: warning: %d file(s) larger than %s were not scanned; raise max_file_size in %s to include them\n", n, sizeText(sc.MaxFileSize), config.FileName)
+	}
+	if n := sc.Packed(); n > 0 {
+		fmt.Fprintf(stderr, "hushhound: note: %d file(s) compressed with xz, bzip2, zstd, 7-Zip or RAR were not scanned; unpack them first\n", n)
 	}
 	if n := sc.Nested(); n > 0 {
 		fmt.Fprintf(stderr, "hushhound: note: %d submodule(s) or nested repositories were not scanned; scan each by its own path\n", n)
@@ -351,6 +376,9 @@ func cleanLines(s string) string {
 	lines := strings.Split(s, "\n")
 	for i := range lines {
 		lines[i] = report.Clean(strings.TrimLeft(lines[i], "\t"))
+		if strings.HasPrefix(strings.TrimSpace(lines[i]), "::") {
+			lines[i] = `\x3a` + strings.TrimSpace(lines[i])[1:] // not a command to GitHub Actions
+		}
 	}
 	return strings.Join(lines, "\n")
 }
@@ -457,25 +485,34 @@ func installHook(args []string, stdout, stderr io.Writer) int {
 	if !filepath.IsAbs(dir) {
 		dir = filepath.Join(repo, dir)
 	}
+	if err := hooksDirIsOwn(repo, dir); err != nil {
+		fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
+		return exitError
+	}
 	path := filepath.Join(dir, "pre-commit")
 	const script = "#!/bin/sh\n" + hookMarker + "\nexec hushhound staged\n"
 	if info, err := os.Lstat(path); err == nil {
-		old, err := os.ReadFile(path)
-		if err != nil || !strings.Contains(string(old), hookMarker) {
-			fmt.Fprintf(stderr, "hushhound: %s already exists and was not installed by hushhound; add \"hushhound staged\" to it yourself\n", path)
+		var old []byte
+		if info.Mode().IsRegular() && info.Size() < 1<<20 {
+			old, _ = os.ReadFile(path)
+		}
+		if !strings.Contains(string(old), hookMarker) {
+			fmt.Fprintf(stderr, "hushhound: %s already exists and was not installed by hushhound; add \"hushhound staged\" to it yourself\n", report.Clean(path))
 			return exitError
 		}
 		if string(old) != script {
 			// ours, with lines added since: keep them
 			if !strings.Contains(string(old), "hushhound staged") {
-				fmt.Fprintf(stderr, "hushhound: %s was changed and no longer runs hushhound; add \"hushhound staged\" to it yourself\n", path)
+				fmt.Fprintf(stderr, "hushhound: %s was changed and no longer runs hushhound; add \"hushhound staged\" to it yourself\n", report.Clean(path))
 				return exitError
 			}
-			if err := os.Chmod(path, info.Mode().Perm()|0o111); err != nil {
-				fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
+			if runtime.GOOS != "windows" && info.Mode().Perm()&0o111 == 0 {
+				// git ignores it as it is. Making it run would run whatever else it holds, and a
+				// repository from an archive can bring a hook along.
+				fmt.Fprintf(stderr, "hushhound: %s has other lines in it and is not executable, so git ignores it; read it, then run: chmod +x on it, or delete it and run install-hook again\n", report.Clean(path))
 				return exitError
 			}
-			fmt.Fprintf(stdout, "%s already runs hushhound; left as it is\n", path)
+			fmt.Fprintf(stdout, "%s already runs hushhound; left as it is\n", report.Clean(path))
 			return exitClean
 		}
 	}
@@ -491,11 +528,75 @@ func installHook(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 		return exitError
 	}
-	fmt.Fprintf(stdout, "Installed %s\n", path)
+	fmt.Fprintf(stdout, "Installed %s\n", report.Clean(path))
 	if out, err := exec.Command("git", "-C", repo, "config", "core.hooksPath").Output(); err == nil {
-		fmt.Fprintf(stdout, "Git is set to use this folder for hooks (core.hooksPath = %s); every repository with that setting runs this one.\n", strings.TrimSpace(string(out)))
+		fmt.Fprintf(stdout, "Git is set to use this folder for hooks (core.hooksPath = %s); every repository with that setting runs this one.\n", report.Clean(strings.TrimSpace(string(out))))
 	}
 	return exitClean
+}
+
+// hooksDirIsOwn returns an error if the repository itself sends its hooks somewhere outside it,
+// through core.hooksPath in its own config or a link at .git/hooks. The user's global setting
+// may point anywhere.
+func hooksDirIsOwn(repo, dir string) error {
+	git := func(args ...string) string {
+		out, err := exec.Command("git", append([]string{"-C", repo}, args...)...).Output()
+		if err != nil {
+			return ""
+		}
+		return strings.TrimRight(string(out), "\r\n")
+	}
+	if set := git("config", "core.hooksPath"); set != "" && (set == git("config", "--global", "--includes", "core.hooksPath") || set == git("config", "--system", "--includes", "core.hooksPath")) {
+		return nil
+	}
+	real := func(p string) string {
+		if !filepath.IsAbs(p) {
+			p = filepath.Join(repo, p)
+		}
+		p, err := filepath.Abs(p)
+		if err != nil {
+			return ""
+		}
+		for rest := ""; ; {
+			if r, err := filepath.EvalSymlinks(p); err == nil {
+				return filepath.Join(r, rest)
+			}
+			if _, err := os.Lstat(p); err == nil {
+				return "" // a link to nowhere
+			}
+			parent := filepath.Dir(p)
+			if parent == p {
+				return ""
+			}
+			rest, p = filepath.Join(filepath.Base(p), rest), parent
+		}
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return err
+	}
+	to := real(abs)
+	// the work tree is the folder with .git in it; git would believe core.worktree
+	top := real(".")
+	for top != "" {
+		if _, err := os.Lstat(filepath.Join(top, ".git")); err == nil {
+			break
+		}
+		if parent := filepath.Dir(top); parent != top {
+			top = parent
+		} else {
+			top = ""
+		}
+	}
+	for _, own := range []string{git("rev-parse", "--git-common-dir"), top} {
+		if own == "" || to == "" {
+			continue
+		}
+		if rel, err := filepath.Rel(real(own), to); err == nil && filepath.IsLocal(rel) {
+			return nil
+		}
+	}
+	return fmt.Errorf("this repository keeps its hooks outside itself, in %s; not writing there", dir)
 }
 
 // mlFeatures writes one JSON line per ML candidate in a directory: file, line and the feature

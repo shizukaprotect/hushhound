@@ -3,11 +3,36 @@
 ## [Unreleased]
 
 ### Security
+- A `.hushhound.json` that is a symbolic link is refused, and configs are read up to 1 MiB. A
+  repository could commit a link to `/dev/zero`, which filled the memory of every command. The same
+  went for a baseline kept in the repository, which is now read up to 32 MiB.
+- `scan` read files outside the directory when a tracked folder had been replaced by a link, or
+  the index held `../` paths.
+- `history` believed `.git/info/grafts` and a forged commit-graph file, which can hide commits. (The
+  same kind of problem as `git replace` in 0.16.0.)
+- `install-hook` made an existing hook executable if it mentioned hushhound, whatever else was in it,
+  and wrote through a repository's own `core.hooksPath` or a linked `.git/hooks` to folders
+  outside it.
+- A report path that is a link to a device or pipe was still followed.
+- A few megabytes of private-key headers on one line, or a small zip listing the same data many
+  times, kept a scan busy for minutes to hours and used gigabytes of memory.
 - The action: `args` after the first line were ignored without a word, `--config` included;
   `fail-on-findings: TRUE` meant false; a `sarif-file` in a linked folder was written outside the
   workspace; and a report from the pull request stayed in place when the scan failed.
 
 ### Fixed
+- `staged` missed a file that replaces a symbolic link.
+- `scan` reported a clean result for a directory or file named through a link, and for pipes.
+- `staged` and `history` dropped a text file's findings when a NUL byte was added far down in it, and
+  a false UTF-16 mark hid a file from every command.
+- `history` read only the newest stash.
+- More of what is left out is now mentioned: archives and entries that are encrypted, damaged,
+  mislabelled or in an unknown compression, data before a zip or after a tar, the rest of a long `.gz`, xz and similar files, lines over
+  `max_file_size` in `history`, `allow.paths` inside archives, files hidden by `.git/info/exclude`,
+  and tracked files in folders such as `node_modules` when git cannot read the repository.
+- `.hushhound.json` itself is scanned.
+- An interrupted scan no longer leaves a temporary copy of a nested archive behind (except on
+  Windows).
 - The install commands in the README stop when the checksum does not match.
 
 ## [0.17.0] — 2026-12-22

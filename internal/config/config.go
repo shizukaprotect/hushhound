@@ -18,10 +18,6 @@ import (
 // FileName is the config file hushhound looks for in the scanned directory.
 const FileName = ".hushhound.json"
 
-// IsConfigFile reports whether a path relative to the scanned directory is its config file,
-// whose rules may look like secrets. One in a subdirectory has no effect and is scanned.
-func IsConfigFile(path string) bool { return path == FileName }
-
 // classifierID is what turns the classifier off in "disable" (scan.MLRuleID).
 const classifierID = "ml-secret"
 
@@ -53,15 +49,36 @@ type Config struct {
 	allowRes   []*regexp.Regexp
 }
 
+// maxConfigSize is far more than a config needs. Without a limit, a config that is a link to
+// /dev/zero would fill the memory.
+const maxConfigSize = 1 << 20
+
+// LoadRepo reads the config a scanned directory brings along, if it has one. It must be a file
+// of its own: a repository can hold a symbolic link, which could point anywhere on the machine.
+func LoadRepo(path string) (*Config, error) {
+	if info, err := os.Lstat(path); err == nil && !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s is not a regular file; if you trust it, name it with --config", path)
+	}
+	return Load(path)
+}
+
 // Load reads the file at path. A missing file gives an empty config and no error.
 func Load(path string) (*Config, error) {
 	c := &Config{}
-	data, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return c, c.compile()
 	}
 	if err != nil {
 		return nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxConfigSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxConfigSize {
+		return nil, fmt.Errorf("%s: larger than %d bytes, which no config needs", path, maxConfigSize)
 	}
 	text := strings.TrimPrefix(string(data), "\ufeff") // as Windows editors write it
 	dec := json.NewDecoder(strings.NewReader(text))
@@ -131,7 +148,7 @@ func (c *Config) AllowedSecret(s string) bool {
 // Rules returns the built-in rules minus the disabled ones, plus the custom rules.
 func (c *Config) Rules() ([]*rules.Rule, []*rules.PathRule, error) {
 	builtin := rules.Builtin()
-	known := map[string]bool{classifierID: true}
+	known := map[string]bool{classifierID: true, awsPairID: true}
 	for _, r := range builtin {
 		known[r.ID] = true
 	}
@@ -272,3 +289,7 @@ func everyFile(re *regexp.Regexp) bool {
 	}
 	return true
 }
+
+// awsPairID is what --verify calls an AWS key ID and secret together (verify.AWSPair). A custom
+// rule with this id could have its matches sent to AWS.
+const awsPairID = "aws-access-key-pair"
