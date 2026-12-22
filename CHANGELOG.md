@@ -5,6 +5,8 @@
 ### Fixed
 - A `--config` file that does not exist is an error; it used to be ignored, so a typo scanned
   without the allowlist and rules in it.
+- `staged` did not check the name of a file renamed or copied to a risky name, such as
+  `git mv settings.txt .env`.
 
 ## [0.14.1] — 2026-12-22
 

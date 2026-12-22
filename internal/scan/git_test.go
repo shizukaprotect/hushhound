@@ -198,3 +198,19 @@ func TestIsShallow(t *testing.T) {
 		t.Error("a --depth 1 clone is shallow")
 	}
 }
+
+// A file renamed or copied to a risky name is as much a leak as one added under it.
+func TestStagedRenameToRiskyName(t *testing.T) {
+	for _, conf := range []string{"true", "false"} { // diff.renames=false shows a rename as delete + add
+		t.Run("diff.renames="+conf, func(t *testing.T) {
+			dir := newRepo(t)
+			write(t, dir, "settings.txt", "A=1\n")
+			commit(t, dir, "base")
+			git(t, dir, "config", "diff.renames", conf)
+			git(t, dir, "mv", "settings.txt", ".env")
+			if got := staged(t, dir); got != "dotenv-file@.env" {
+				t.Errorf("got %q", got)
+			}
+		})
+	}
+}
