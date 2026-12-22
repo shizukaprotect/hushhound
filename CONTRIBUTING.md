@@ -21,9 +21,16 @@ Anything else:
 3. **Never write a secret-shaped string in the source**, not even a fake one: build test values
    at run time with the helpers in `internal/testdata` (`td.J("prefix", td.Rand(...))`).
    hushhound scans itself in CI, and GitHub push protection blocks real-looking tokens.
-4. Add the rule to the table in the README and to the CHANGELOG.
+4. Add the rule to the table in the README and to the CHANGELOG. If the number of rules changes,
+   update it in both READMEs, `docs/banner.svg`, `docs/banner.png` and `scripts/build-site.py`.
 
 Prefer formats with a fixed prefix or a checksum. A rule that only matches "40 random
 characters" will flood users with false positives.
+
+## Pictures and examples
+
+`docs/demo.gif`, `docs/screens/` and the console examples in the READMEs show real output. After a
+change to the output, rebuild them with
+`go build -o hushhound . && python3 scripts/make-demo.py --hushhound ./hushhound`.
 
 Questions and ideas are welcome in [Discussions](https://github.com/shizukaprotect/hushhound/discussions); issues labeled [good first issue](https://github.com/shizukaprotect/hushhound/labels/good%20first%20issue) are a good place to start. Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).

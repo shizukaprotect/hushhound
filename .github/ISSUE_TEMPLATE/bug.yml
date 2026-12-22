@@ -17,4 +17,4 @@ body:
     id: version
     attributes:
       label: hushhound version and OS
-      placeholder: hushhound v0.4.0, Ubuntu 24.04
+      placeholder: the output of "hushhound version", Ubuntu 24.04
