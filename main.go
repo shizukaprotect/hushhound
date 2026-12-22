@@ -316,7 +316,7 @@ func listRules(args []string, w, stderr io.Writer) int {
 	}
 	var all []ruleInfo
 	for _, r := range rules.Builtin() {
-		all = append(all, ruleInfo{r.ID, r.Description, r.Severity, "content", r.Verified, verify.Supported(r.ID)})
+		all = append(all, ruleInfo{r.ID, r.Description, r.Severity, "content", r.Verified, verify.Checkable(r.ID)})
 	}
 	for _, r := range rules.BuiltinPaths() {
 		all = append(all, ruleInfo{r.ID, r.Description, r.Severity, "file-name", false, false})
@@ -411,22 +411,29 @@ func mlFeatures(args []string, stdout, stderr io.Writer) int {
 // verifyFindings checks the keys whose provider has a read-only check, and marks the
 // findings. A live key becomes high severity wherever it is, test files included.
 func verifyFindings(findings []scan.Finding, stderr io.Writer) {
-	var jobs []verify.Job
-	for _, f := range findings {
+	jobs := map[int]verify.Job{} // finding index -> its check
+	for i, f := range findings {
 		if f.Secret != "" && verify.Supported(f.RuleID) {
-			jobs = append(jobs, verify.Job{RuleID: f.RuleID, Key: f.Secret})
+			jobs[i] = verify.Job{RuleID: f.RuleID, Key: f.Secret}
 		}
+	}
+	for i, j := range awsPairs(findings) {
+		jobs[i] = j
 	}
 	if len(jobs) == 0 {
 		return
 	}
+	var list []verify.Job
+	for _, j := range jobs {
+		list = append(list, j)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
-	results := verify.New(getVersion()).CheckAll(ctx, jobs)
+	results := verify.New(getVersion()).CheckAll(ctx, list)
 	live := 0
-	for i, f := range findings {
-		r, ok := results[verify.Job{RuleID: f.RuleID, Key: f.Secret}]
-		if !ok || r.Status == "" {
+	for i, j := range jobs {
+		r := results[j]
+		if r.Status == "" {
 			continue
 		}
 		findings[i].Verification, findings[i].VerifiedBy = string(r.Status), r.Host
@@ -435,5 +442,34 @@ func verifyFindings(findings []scan.Finding, stderr io.Writer) {
 			live++
 		}
 	}
-	fmt.Fprintf(stderr, "hushhound: checked %d key(s) with their providers: %d live\n", len(results), live)
+	fmt.Fprintf(stderr, "hushhound: checked %d key(s) with their providers: %d finding(s) live\n", len(results), live)
+}
+
+// awsPairs matches each AWS access key ID with the nearest secret access key in the same
+// file, within 20 lines, and returns the check for both findings.
+func awsPairs(findings []scan.Finding) map[int]verify.Job {
+	out := map[int]verify.Job{}
+	for i, id := range findings {
+		if id.RuleID != "aws-access-key-id" || id.Secret == "" {
+			continue
+		}
+		best, dist := -1, 21
+		for k, sec := range findings {
+			if sec.RuleID != "aws-secret-access-key" || sec.File != id.File || sec.Commit != id.Commit {
+				continue
+			}
+			d := sec.Line - id.Line
+			if d < 0 {
+				d = -d
+			}
+			if d < dist {
+				best, dist = k, d
+			}
+		}
+		if best >= 0 {
+			j := verify.Job{RuleID: verify.AWSPair, Key: id.Secret + ":" + findings[best].Secret}
+			out[i], out[best] = j, j
+		}
+	}
+	return out
 }

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // fake answers every provider: the client rewrites each request's host to the test server
@@ -123,5 +124,43 @@ func TestCheckAllDedupes(t *testing.T) {
 	res := v.CheckAll(context.Background(), jobs)
 	if len(f.seen) != 2 || len(res) != 2 || res[Job{"npm-token", "b"}].Status != Rejected {
 		t.Errorf("%d requests, %+v", len(f.seen), res)
+	}
+}
+
+// The "get-vanilla" case of AWS's Signature Version 4 test suite.
+func TestSignV4TestSuite(t *testing.T) {
+	req, _ := http.NewRequest("GET", "https://example.amazonaws.com/", nil)
+	now, _ := time.Parse("20060102T150405Z", "20150830T123600Z")
+	signV4(req, nil, "AKIDEXAMPLE", "wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY", "us-east-1", "service", now)
+	want := "AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, Signature=5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31"
+	if got := req.Header.Get("Authorization"); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+}
+
+func TestAWSPair(t *testing.T) {
+	v, f := newFake(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Original-Host") != "sts.amazonaws.com" || !strings.HasPrefix(r.Header.Get("Authorization"), "AWS4-HMAC-SHA256 Credential=AKIAGOOD") {
+			w.WriteHeader(400)
+			return
+		}
+		if strings.Contains(r.Header.Get("Authorization"), "AKIAGOODKEY/") {
+			w.Write([]byte(`<GetCallerIdentityResponse><GetCallerIdentityResult><Arn>arn:aws:iam::123456789012:user/ci</Arn></GetCallerIdentityResult></GetCallerIdentityResponse>`))
+			return
+		}
+		w.WriteHeader(403)
+	})
+	ctx := context.Background()
+	if r := v.Check(ctx, AWSPair, "AKIAGOODKEY:secret"); r.Status != Live {
+		t.Errorf("live key: %+v", r)
+	}
+	if r := v.Check(ctx, AWSPair, "AKIAGOODREVOKED:secret"); r.Status != Rejected {
+		t.Errorf("revoked key: %+v", r)
+	}
+	if r := v.Check(ctx, AWSPair, "ASIATEMP:secret"); r.Status != Unknown {
+		t.Errorf("temporary key: %+v", r)
+	}
+	if len(f.seen) != 2 || f.seen[0].Method != "POST" {
+		t.Errorf("%d requests", len(f.seen))
 	}
 }

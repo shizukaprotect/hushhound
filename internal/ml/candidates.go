@@ -218,7 +218,7 @@ func valueAfter(line string, j int, kind string) (Candidate, bool) {
 		c.Op = "--"
 		j++
 	default:
-		for j < n && (line[j] == '"' || line[j] == '\'' || line[j] == ']') {
+		for j < n && (line[j] == '"' || line[j] == '\'' || line[j] == ']' || line[j] == '\\') {
 			j++
 		}
 		for j < n && (line[j] == ' ' || line[j] == '\t') {
@@ -246,6 +246,20 @@ func valueAfter(line string, j int, kind string) (Candidate, bool) {
 	}
 	if j >= n {
 		return c, false
+	}
+	// JSON inside a string: {\"sig\":\"v\"}
+	if line[j] == '\\' && j+1 < n && (line[j+1] == '"' || line[j+1] == '\'') {
+		q := line[j+1]
+		k := strings.Index(line[j+2:], "\\"+string(q))
+		if k < 4 || k > 300 {
+			return c, false
+		}
+		v := line[j+2 : j+2+k]
+		if strings.TrimSpace(v) != v {
+			return c, false
+		}
+		c.Quoted, c.Start, c.Value = true, j+2, v
+		return c, true
 	}
 	q := line[j]
 	if q == '"' || q == '\'' || q == '`' {

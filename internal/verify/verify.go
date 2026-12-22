@@ -116,8 +116,14 @@ var checks = map[string]check{
 		}},
 }
 
-// Supported reports whether findings of a rule can be checked.
-func Supported(ruleID string) bool { _, ok := checks[ruleID]; return ok }
+// Supported reports whether a job for this rule ID can be checked.
+func Supported(ruleID string) bool { _, ok := checks[ruleID]; return ok || ruleID == AWSPair }
+
+// Checkable reports whether findings of a rule can be checked, alone or, for AWS keys, as
+// an access key ID and secret key found near each other.
+func Checkable(ruleID string) bool {
+	return Supported(ruleID) || ruleID == "aws-access-key-id" || ruleID == "aws-secret-access-key"
+}
 
 // Rules lists the rule IDs that can be checked.
 func Rules() []string {
@@ -149,6 +155,9 @@ func noRedirects(*http.Request, []*http.Request) error { return http.ErrUseLastR
 
 // Check asks the provider of ruleID about key.
 func (v *Verifier) Check(ctx context.Context, ruleID, key string) Result {
+	if ruleID == AWSPair {
+		return v.checkAWS(ctx, key)
+	}
 	c, ok := checks[ruleID]
 	if !ok {
 		return Result{Status: Unknown, Detail: "no check for this rule"}

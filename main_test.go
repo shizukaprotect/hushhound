@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"github.com/shizukaprotect/hushhound/internal/scan"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -199,5 +200,18 @@ func TestRulesJSON(t *testing.T) {
 	}
 	if kinds["content"] < 200 || kinds["file-name"] == 0 || kinds["classifier"] != 1 || verifiable < 20 {
 		t.Fatalf("kinds %v, %d verifiable", kinds, verifiable)
+	}
+}
+
+func TestAWSPairs(t *testing.T) {
+	fs := []scan.Finding{
+		{RuleID: "aws-access-key-id", File: "a.env", Line: 1, Secret: "AKIA1"},
+		{RuleID: "aws-secret-access-key", File: "a.env", Line: 2, Secret: "s1"},
+		{RuleID: "aws-secret-access-key", File: "a.env", Line: 90, Secret: "far"},
+		{RuleID: "aws-access-key-id", File: "b.env", Line: 1, Secret: "AKIA2"},
+	}
+	p := awsPairs(fs)
+	if len(p) != 2 || p[0].Key != "AKIA1:s1" || p[1] != p[0] {
+		t.Fatalf("%+v", p)
 	}
 }

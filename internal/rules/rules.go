@@ -170,6 +170,9 @@ func basicCredentials(v string) bool {
 		return false
 	}
 	user, pass, ok := strings.Cut(string(raw), ":")
+	if user == "Aladdin" && pass == "open sesame" {
+		return false // the example from RFC 7617, quoted in many HTTP libraries
+	}
 	return ok && user != "" && len(pass) >= 4 && !IsPlaceholder(pass)
 }
 
@@ -307,12 +310,18 @@ func core() []*Rule {
 			Keywords: []string{"sntrys_"}, Regex: re(`\b(sntrys_eyJ[A-Za-z0-9+/=]{40,}_[A-Za-z0-9+/]{43})`), Group: 1},
 		{ID: "putty-private-key", Description: "PuTTY private key file", Severity: High,
 			Keywords: []string{"putty-user-key-file-"}, Regex: re(`^(PuTTY-User-Key-File-[0-9]: \S+)`), Group: 1},
-		{ID: "basic-auth-header", Description: "HTTP Basic credentials in an Authorization header", Severity: High,
-			Keywords: []string{"basic "}, Regex: re(`(?i)authorization["']?\s*[:=]\s*["']?basic\s+([A-Za-z0-9+/]{12,}={0,2})`), Group: 1,
+		// Any "Basic <base64>", in a header or not: the check that it decodes to user:password
+		// keeps this precise.
+		{ID: "basic-auth-header", Description: "HTTP Basic credentials (base64 of user:password)", Severity: High,
+			Keywords: []string{"basic "}, Regex: re(`(?i)\bbasic\s+([A-Za-z0-9+/]{12,}={0,2})(?:[^A-Za-z0-9+/=]|$)`), Group: 1,
 			Check: basicCredentials},
-		{ID: "bearer-token-header", Description: "Bearer token in an Authorization header", Severity: Medium,
-			Keywords: []string{"bearer "}, Regex: re(`(?i)authorization["']?\s*[:=]\s*["']?bearer\s+([A-Za-z0-9_\-.~+/]{20,}=*)`), Group: 1,
+		{ID: "bearer-token-header", Description: "Bearer token", Severity: Medium,
+			Keywords: []string{"bearer "}, Regex: re(`(?i)\bbearer\s+([A-Za-z0-9_\-.~+/]{20,}=*)`), Group: 1,
 			Entropy: true, Check: func(s string) bool { return plausibleGenericSecret(s) && !strings.HasPrefix(s, "eyJ") }}, // JWTs: the jwt rule
+		// NTLM type 3 (authenticate) messages carry a challenge response that can be cracked
+		// offline; types 1 and 2 hold no secret and are not reported.
+		{ID: "ntlm-authenticate", Description: "NTLM authentication message (crackable challenge response)", Severity: Medium,
+			Keywords: []string{"tlrmtvntuaadaaaa"}, Regex: re(`\b(TlRMTVNTUAADAAAA[A-Za-z0-9+/]{40,}={0,2})`), Group: 1},
 		{ID: "curl-user-password", Description: "Password passed to curl -u", Severity: High,
 			Keywords: []string{"curl"}, Regex: re(`\bcurl\b.*?\s(?:-u|--user)\s+['"]?[^:\s'"]+:([^\s'"@]{6,})`), Group: 1,
 			Check: func(s string) bool { return !IsPlaceholder(s) && !strings.HasPrefix(s, "$") }},

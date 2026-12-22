@@ -67,9 +67,10 @@ func TestIgnoresLookalikes(t *testing.T) {
 		`token = os.environ["GITHUB_TOKEN"]`,
 		`password: "aaaaaaaaaaaaaaaaaaaa"`,
 		"postgres://user:password@localhost/db",
-		"https://user:${DB_PASS}@host/db",
 		"redis://default:" + td.Rand(34, 16, td.Alnum) + "@localhost",
 		"amqp://guest:" + td.Rand(35, 16, td.Alnum) + "@127.0.0.1",
+		`// "Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==" returns ("Aladdin", "open sesame", true).`,
+		"https://user:${DB_PASS}@host/db",
 		"https://admin:" + td.Rand(36, 16, td.Alnum) + "@api.example.com",
 		"postgres://u:" + td.Rand(37, 16, td.Alnum) + "@db.test",
 		`description = "This token is used to authenticate the request"`,
@@ -238,6 +239,26 @@ func TestStructuralRules(t *testing.T) {
 		"wireguard-private-key": "PrivateKey = " + td.Rand(83, 42, td.Alnum) + "A=",
 		"docker-config-auth":    `"auth": "` + cred + `"`,
 		"npmrc-auth":            "//registry.example.com/:_authToken=" + td.Rand(84, 36, "0123456789abcdef-"),
+		"ntlm-authenticate":     "Proxy-Authorization: NTLM TlRMTVNTUAADAAAA" + td.Rand(85, 120, td.Alnum) + "==",
+	}
+	// "Basic" and "Bearer" values are found outside an Authorization header too
+	for id, line := range map[string]string{
+		"basic-auth-header":   `  - Basic ` + cred,
+		"bearer-token-header": `"value": "Bearer ` + td.Rand(86, 64, "0123456789abcdef") + `"`,
+	} {
+		found := false
+		for _, g := range find(line) {
+			found = found || g == id
+		}
+		if !found {
+			t.Errorf("%s: no match in %q", id, line)
+		}
+	}
+	// NTLM negotiate and challenge messages hold no secret
+	for _, line := range []string{"Authorization: NTLM TlRMTVNTUAABAAAA" + td.Rand(87, 60, td.Alnum), "WWW-Authenticate: NTLM TlRMTVNTUAACAAAA" + td.Rand(88, 60, td.Alnum)} {
+		if got := find(line); len(got) != 0 {
+			t.Errorf("%q: %v", line, got)
+		}
 	}
 	for id, line := range cases {
 		got := find(line)
