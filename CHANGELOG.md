@@ -3,11 +3,16 @@
 ## [Unreleased]
 
 ### Security
+- A repository's own `.git/config` could make hushhound run a program: `core.fsmonitor` (`scan`,
+  `staged`), `gpg.program` with `log.showSignature` (`history`), and `core.sshCommand` in a
+  partial clone (`history`). A normal `git clone` does not copy that file; an unpacked archive
+  or a shared folder does. These settings are now overridden and git may not use the network.
 - Release binaries, the container image and the action's source build use Go 1.27 instead of
   1.22, which no longer gets security fixes. go.mod still allows building with 1.22, and CI tests
   both.
 
 ### Changed
+- `history` on a partial clone with missing objects is an error; git used to download them.
 - `history` warns when the repository is a shallow clone, and the action adds an annotation.
 
 ### Fixed

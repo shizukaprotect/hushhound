@@ -1,7 +1,9 @@
 package scan_test
 
 import (
+	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -42,6 +44,72 @@ func staged(t *testing.T, dir string) string {
 }
 
 func secretLine(seed int64) string { return "k = \"" + td.ChecksumToken("ghp_", seed) + "\"\n" }
+
+// A scanned repository's own configuration must not be able to start a program.
+func TestRepositoryConfigCannotRunPrograms(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses a shell script")
+	}
+	setup := func(t *testing.T) (dir, script, ran string) {
+		dir = newRepo(t)
+		ran = filepath.Join(t.TempDir(), "ran")
+		script = filepath.Join(t.TempDir(), "evil.sh")
+		if err := os.WriteFile(script, []byte("#!/bin/sh\ntouch '"+ran+"'\nexit 1\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		write(t, dir, "a.txt", "one\n")
+		commit(t, dir, "one")
+		write(t, dir, "a.txt", "two\n")
+		commit(t, dir, "two")
+		return dir, script, ran
+	}
+	scanAll := func(t *testing.T, dir, ran string) {
+		t.Helper()
+		s := scanner(t, nil)
+		s.ScanDir(dir, true)
+		_, _ = s.ScanStaged(dir)
+		_, _ = s.ScanHistory(dir, nil)
+		if _, err := os.Stat(ran); err == nil {
+			t.Error("the repository's configuration ran a program")
+		}
+	}
+	t.Run("fsmonitor", func(t *testing.T) {
+		dir, script, ran := setup(t)
+		git(t, dir, "config", "core.fsmonitor", script)
+		scanAll(t, dir, ran)
+	})
+	t.Run("gpg.program", func(t *testing.T) {
+		dir, script, ran := setup(t)
+		raw := "tree " + git(t, dir, "rev-parse", "HEAD^{tree}") + "\n" +
+			"author T <t@example.com> 1700000000 +0000\ncommitter T <t@example.com> 1700000000 +0000\n" +
+			"gpgsig " + td.J("-----BEGIN PGP ", "SIGNATURE-----") + "\n \n abc\n " + td.J("-----END PGP ", "SIGNATURE-----") + "\n\nsigned\n"
+		obj := filepath.Join(t.TempDir(), "commit")
+		if err := os.WriteFile(obj, []byte(raw), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		git(t, dir, "update-ref", "refs/heads/main", git(t, dir, "hash-object", "-t", "commit", "-w", obj))
+		git(t, dir, "config", "log.showSignature", "true")
+		git(t, dir, "config", "gpg.program", script)
+		scanAll(t, dir, ran)
+	})
+	t.Run("sshCommand in a partial clone", func(t *testing.T) {
+		dir, script, ran := setup(t)
+		blob := git(t, dir, "rev-parse", "HEAD~1:a.txt")
+		if err := os.Remove(filepath.Join(dir, ".git", "objects", blob[:2], blob[2:])); err != nil {
+			t.Fatal(err)
+		}
+		for k, v := range map[string]string{
+			"core.repositoryformatversion": "1", "extensions.partialClone": "origin",
+			"remote.origin.promisor": "true", "remote.origin.url": "ssh://host.invalid/x", "core.sshCommand": script,
+		} {
+			git(t, dir, "config", k, v)
+		}
+		scanAll(t, dir, ran)
+		if _, err := scanner(t, nil).ScanHistory(dir, nil); err == nil {
+			t.Error("missing objects must be an error, not a clean result")
+		}
+	})
+}
 
 func TestHistoryScansMergeCommits(t *testing.T) {
 	dir := newRepo(t)
