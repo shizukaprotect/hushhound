@@ -372,6 +372,11 @@ func core() []*Rule {
 		{ID: "paseto", Description: "PASETO token (local tokens are encrypted, public ones signed)", Severity: Medium,
 			Keywords: []string{"v1.local.", "v2.local.", "v3.local.", "v4.local.", "v1.public.", "v2.public.", "v3.public.", "v4.public."},
 			Regex:    re(`(?:^|[^A-Za-z0-9_.\-])(v[1-4]\.(?:local|public)\.[A-Za-z0-9_\-]{40,})`), Group: 1, Entropy: true},
+		// Akamai EdgeGrid client and access tokens (.edgerc). The API host has the same shape
+		// followed by ".luna.akamaiapis.net"; a dot after the token rules the host out.
+		{ID: "akamai-edgegrid-token", Description: "Akamai EdgeGrid client or access token", Severity: High,
+			Keywords: []string{"akab-"},
+			Regex:    re(`(akab-[a-z0-9]{16}-[a-z0-9]{16})(?:$|[^A-Za-z0-9_.\-])`), Group: 1, Glued: wordBytes + "-"},
 		// NATS NKEY seeds: base32, "S" for seed, then the key type (user, account, operator,
 		// server, cluster, curve), whose encoding puts an "A" in third place.
 		{ID: "nats-nkey-seed", Description: "NATS NKEY seed (private key)", Severity: High,
