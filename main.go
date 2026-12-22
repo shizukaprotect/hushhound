@@ -12,8 +12,10 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime/debug"
+	"sort"
 	"strings"
 	"time"
 
@@ -65,6 +67,10 @@ func main() {
 	// half as often is about 6% faster and stays well under 100 MB. GOGC still overrides.
 	if os.Getenv("GOGC") == "" {
 		debug.SetGCPercent(200)
+	}
+	// past this the collector works harder instead of letting garbage pile up; not a hard limit
+	if os.Getenv("GOMEMLIMIT") == "" {
+		debug.SetMemoryLimit(256 << 20)
 	}
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
@@ -222,8 +228,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintln(stderr, "hushhound: warning:", report.Clean(e.Error()))
 		}
 	case "history":
-		if !scan.IsGitRepo(target) {
-			fmt.Fprintf(stderr, "hushhound: %s is not a git repository\n", target)
+		if err := scan.CheckRepo(target); err != nil {
+			fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 			return exitError
 		}
 		if scan.IsShallow(target) {
@@ -234,11 +240,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 		findings, err = sc.ScanStaged(target)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "hushhound:", err)
+		fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 		return exitError
 	}
 	if n := sc.TooLarge(); n > 0 {
 		fmt.Fprintf(stderr, "hushhound: warning: %d file(s) larger than %s were not scanned; raise max_file_size in %s to include them\n", n, sizeText(sc.MaxFileSize), config.FileName)
+	}
+	if n := sc.Nested(); n > 0 {
+		fmt.Fprintf(stderr, "hushhound: note: %d submodule(s) or nested repositories were not scanned; scan each by its own path\n", n)
+	}
+	if n := sc.Excluded(); n > 0 && cmd != "staged" {
+		fmt.Fprintf(stderr, "hushhound: note: %d path(s) skipped because of allow.paths in %s\n", n, report.Clean(cfgPath))
 	}
 
 	if o.verify {
@@ -280,6 +292,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	if o.format == "sarif" || o.format == "github" {
+		// GitHub looks these files up from the directory the job runs in
+		prefix := pathPrefix(cmd, target)
+		for i := range findings {
+			findings[i].File = path.Join(prefix, findings[i].File)
+		}
+	}
+
 	color := !o.noColor && o.output == "" && os.Getenv("NO_COLOR") == "" && isTerminal(stdout)
 	ropts := report.Options{Color: color, Version: getVersion()}
 	write := func(out io.Writer) error {
@@ -313,6 +333,47 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return exitFindings
 	}
 	return exitClean
+}
+
+// cleanLines is report.Clean for a message of several lines, as git writes them.
+func cleanLines(s string) string {
+	lines := strings.Split(s, "\n")
+	for i := range lines {
+		lines[i] = report.Clean(strings.TrimLeft(lines[i], "\t"))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// pathPrefix is what to put before the paths of findings to make them relative to the current
+// directory: the scanned directory, or for git commands the root of the repository. It is empty
+// when that is the current directory or outside it.
+func pathPrefix(cmd, target string) string {
+	if cmd == "scan" {
+		if info, err := os.Stat(target); err != nil || !info.IsDir() {
+			return ""
+		}
+	} else if target = scan.TopLevel(target); target == "" {
+		return ""
+	}
+	cwd, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	if target, err = filepath.Abs(target); err != nil {
+		return ""
+	}
+	// git resolves links in the path of a repository, os.Getwd may not
+	if c, err := filepath.EvalSymlinks(cwd); err == nil {
+		cwd = c
+	}
+	if t, err := filepath.EvalSymlinks(target); err == nil {
+		target = t
+	}
+	rel, err := filepath.Rel(cwd, target)
+	if err != nil || rel == "." || !filepath.IsLocal(rel) {
+		return ""
+	}
+	return filepath.ToSlash(rel)
 }
 
 func isTerminal(w io.Writer) bool {
@@ -386,20 +447,43 @@ func installHook(args []string, stdout, stderr io.Writer) int {
 		dir = filepath.Join(repo, dir)
 	}
 	path := filepath.Join(dir, "pre-commit")
-	if old, err := os.ReadFile(path); err == nil && !strings.Contains(string(old), hookMarker) {
-		fmt.Fprintf(stderr, "hushhound: %s already exists and was not installed by hushhound; add \"hushhound staged\" to it yourself\n", path)
-		return exitError
+	const script = "#!/bin/sh\n" + hookMarker + "\nexec hushhound staged\n"
+	if info, err := os.Lstat(path); err == nil {
+		old, err := os.ReadFile(path)
+		if err != nil || !strings.Contains(string(old), hookMarker) {
+			fmt.Fprintf(stderr, "hushhound: %s already exists and was not installed by hushhound; add \"hushhound staged\" to it yourself\n", path)
+			return exitError
+		}
+		if string(old) != script {
+			// ours, with lines added since: keep them
+			if !strings.Contains(string(old), "hushhound staged") {
+				fmt.Fprintf(stderr, "hushhound: %s was changed and no longer runs hushhound; add \"hushhound staged\" to it yourself\n", path)
+				return exitError
+			}
+			if err := os.Chmod(path, info.Mode().Perm()|0o111); err != nil {
+				fmt.Fprintln(stderr, "hushhound:", err)
+				return exitError
+			}
+			fmt.Fprintf(stdout, "%s already runs hushhound; left as it is\n", path)
+			return exitClean
+		}
 	}
-	script := "#!/bin/sh\n" + hookMarker + "\nexec hushhound staged\n"
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		fmt.Fprintln(stderr, "hushhound:", err)
 		return exitError
 	}
-	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+	err = os.WriteFile(path, []byte(script), 0o755)
+	if err == nil {
+		err = os.Chmod(path, 0o755) // git ignores a hook that is not executable, and WriteFile keeps an old file's mode
+	}
+	if err != nil {
 		fmt.Fprintln(stderr, "hushhound:", err)
 		return exitError
 	}
 	fmt.Fprintf(stdout, "Installed %s\n", path)
+	if out, err := exec.Command("git", "-C", repo, "config", "core.hooksPath").Output(); err == nil {
+		fmt.Fprintf(stdout, "Git is set to use this folder for hooks (core.hooksPath = %s); every repository with that setting runs this one.\n", strings.TrimSpace(string(out)))
+	}
 	return exitClean
 }
 
@@ -490,22 +574,35 @@ func verifyFindings(findings []scan.Finding, stderr io.Writer) {
 // awsPairs matches each AWS access key ID with the nearest secret access key in the same
 // file, within 20 lines, and returns the check for both findings.
 func awsPairs(findings []scan.Finding) map[int]verify.Job {
+	type place struct{ file, commit string }
+	secrets := map[place][]int{} // finding indices, by line
+	for i, f := range findings {
+		if f.RuleID == "aws-secret-access-key" {
+			p := place{f.File, f.Commit}
+			secrets[p] = append(secrets[p], i)
+		}
+	}
+	for _, s := range secrets {
+		sort.SliceStable(s, func(a, b int) bool { return findings[s[a]].Line < findings[s[b]].Line })
+	}
 	out := map[int]verify.Job{}
 	for i, id := range findings {
 		if id.RuleID != "aws-access-key-id" || id.Secret == "" {
 			continue
 		}
+		near := secrets[place{id.File, id.Commit}]
+		after := sort.Search(len(near), func(k int) bool { return findings[near[k]].Line >= id.Line })
 		best, dist := -1, 21
-		for k, sec := range findings {
-			if sec.RuleID != "aws-secret-access-key" || sec.File != id.File || sec.Commit != id.Commit {
+		for _, k := range []int{after - 1, after} {
+			if k < 0 || k >= len(near) {
 				continue
 			}
-			d := sec.Line - id.Line
+			d := findings[near[k]].Line - id.Line
 			if d < 0 {
 				d = -d
 			}
 			if d < dist {
-				best, dist = k, d
+				best, dist = near[k], d
 			}
 		}
 		if best >= 0 {

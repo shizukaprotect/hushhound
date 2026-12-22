@@ -120,7 +120,7 @@ func (r *Rule) match(line string, from, to int, _ string) (out []Match, edge boo
 			continue
 		}
 		s, e := idx[2*r.Group], idx[2*r.Group+1]
-		if s < 0 {
+		if s < 0 || s == e {
 			continue
 		}
 		secret := part[s:e]

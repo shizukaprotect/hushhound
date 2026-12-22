@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -270,5 +271,64 @@ func TestFlagsAfterThePath(t *testing.T) {
 		if code, _, errs := runCLI(args...); code != exitError || !strings.Contains(errs, "before the path") {
 			t.Errorf("%v: exit %d, %s", args, code, errs)
 		}
+	}
+}
+
+// GitHub reads SARIF paths as URIs and finds files from the job's directory.
+func TestPathsForGitHub(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "sub")
+	if err := os.MkdirAll(filepath.Join(sub, "my app"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	line := []byte("export GH=" + td.ChecksumToken("ghp_", 101) + "\n")
+	if err := os.WriteFile(filepath.Join(sub, "my app", "a#1 5%.sh"), line, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	old, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(old) }()
+	for _, target := range []string{"sub", sub} {
+		if _, out, _ := runCLI("scan", "--no-git", "--format", "sarif", target); !strings.Contains(out, `"uri": "sub/my%20app/a%231%205%25.sh"`) {
+			t.Errorf("sarif, %s:\n%s", target, out)
+		}
+		if _, out, _ := runCLI("scan", "--no-git", "--format", "github", target); !strings.Contains(out, "file=sub/my app/a#1 5%25.sh,") {
+			t.Errorf("github, %s: %s", target, out)
+		}
+	}
+	if _, out, _ := runCLI("scan", "--no-git", "sub"); strings.Contains(out, "sub/my app") {
+		t.Errorf("text output keeps paths relative to the scanned directory: %s", out)
+	}
+}
+
+func TestInstallHookKeepsAddedLines(t *testing.T) {
+	dir := t.TempDir()
+	if out, err := exec.Command("git", "init", "-q", dir).CombinedOutput(); err != nil {
+		t.Skipf("git: %s", out)
+	}
+	if code, _, errs := runCLI("install-hook", dir); code != exitClean {
+		t.Fatal(errs)
+	}
+	hook := filepath.Join(dir, ".git", "hooks", "pre-commit")
+	mine := "#!/bin/sh\n" + hookMarker + "\nhushhound staged || exit 1\nmake lint\n"
+	if err := os.WriteFile(hook, []byte(mine), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(hook, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := runCLI("install-hook", dir); code != exitClean {
+		t.Fatal(errs)
+	}
+	if got, _ := os.ReadFile(hook); string(got) != mine {
+		t.Errorf("the hook was overwritten: %s", got)
+	}
+	if info, _ := os.Stat(hook); runtime.GOOS != "windows" && info.Mode()&0o100 == 0 {
+		t.Error("the hook is still not executable, so git would ignore it")
 	}
 }

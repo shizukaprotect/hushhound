@@ -29,6 +29,7 @@ var gitOverrides = []string{
 	"diff.relative=false",
 	"diff.submodule=short",
 	"diff.suppressBlankEmpty=false",
+	"i18n.logOutputEncoding=UTF-8",
 	"log.showRoot=true",
 	"log.diffMerges=first-parent", // what -m means in ScanHistory; before git 2.32 it means every parent
 }
@@ -52,6 +53,30 @@ func gitCmd(dir string, args ...string) *exec.Cmd {
 func IsGitRepo(dir string) bool {
 	out, err := gitCmd(dir, "rev-parse", "--is-inside-work-tree").Output()
 	return err == nil && strings.TrimSpace(string(out)) == "true"
+}
+
+// CheckRepo returns why git cannot read a repository at dir, bare ones included, or nil. A
+// directory owned by somebody else is a repository git refuses to read, and says how to allow.
+func CheckRepo(dir string) error {
+	var stderr bytes.Buffer
+	cmd := gitCmd(dir, "rev-parse", "--git-dir")
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		if stderr.Len() == 0 {
+			return fmt.Errorf("cannot run git: %w", err)
+		}
+		return fmt.Errorf("git cannot read a repository in %s: %s", dir, strings.TrimPrefix(strings.TrimSpace(stderr.String()), "fatal: "))
+	}
+	return nil
+}
+
+// TopLevel returns the root of the work tree dir is in, or "".
+func TopLevel(dir string) string {
+	out, err := gitCmd(dir, "rev-parse", "--show-toplevel").Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimRight(string(out), "\r\n")
 }
 
 // revisionOptions are the git log options that choose commits. Any other could change the
@@ -194,7 +219,7 @@ func (s *Scanner) ScanStaged(repo string) ([]Finding, error) {
 		return nil, err
 	}
 	for _, n := range bytes.Split(names, []byte{0}) {
-		if len(n) > 0 && !s.Config.AllowedPath(string(n)) {
+		if len(n) > 0 && !s.excluded(string(n)) {
 			findings = append(findings, s.ScanPath(string(n))...)
 		}
 	}
@@ -337,7 +362,7 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 				}
 			}
 			file = strings.TrimPrefix(p, "b/")
-			skip = s.Config.AllowedPath(file) || config.IsConfigFile(pathBase(file))
+			skip = s.excluded(file) || config.IsConfigFile(file)
 			inTest = !s.KeepTestSeverity && IsTestPath(file)
 			if !skip && withCommits {
 				for _, f := range s.ScanPath(file) {
@@ -470,11 +495,4 @@ func hunkStart(h string) int {
 		return 0
 	}
 	return n
-}
-
-func pathBase(p string) string {
-	if i := strings.LastIndexByte(p, '/'); i >= 0 {
-		return p[i+1:]
-	}
-	return p
 }

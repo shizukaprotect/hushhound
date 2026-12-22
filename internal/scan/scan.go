@@ -224,6 +224,8 @@ type Scanner struct {
 	MLAll bool
 
 	tooLarge atomic.Int64 // files not scanned because of their size
+	nested   atomic.Int64 // submodules and other repositories inside the scanned one
+	skipped  sync.Map     // paths left out because of allow.paths
 
 	filter   *rules.Prefilter
 	mlMarker *rules.Rule
@@ -632,6 +634,9 @@ func (s *Scanner) scanFile(path, display string) ([]Finding, error) {
 	if err != nil {
 		return out, err
 	}
+	if info.IsDir() {
+		s.nested.Add(1) // git lists a submodule as one entry
+	}
 	if !info.Mode().IsRegular() {
 		return out, nil
 	}
@@ -665,15 +670,24 @@ func (s *Scanner) scanFile(path, display string) ([]Finding, error) {
 // asks git (tracked files plus untracked ones that are not ignored); elsewhere it walks the
 // directory, skipping dependency and tool folders.
 func ListFiles(root string, useGit bool) ([]string, error) {
+	files, errs := listFiles(root, useGit)
+	if len(files) == 0 && len(errs) > 0 {
+		return nil, errs[0]
+	}
+	return files, nil
+}
+
+// listFiles is ListFiles that also returns why some directories could not be read.
+func listFiles(root string, useGit bool) (files []string, errs []error) {
 	if useGit && IsGitRepo(root) {
 		if files, err := gitFiles(root); err == nil {
 			return files, nil
 		}
 	}
-	var files []string
 	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return nil // unreadable entries are skipped, not fatal
+			errs = append(errs, err) // the rest is still scanned
+			return nil
 		}
 		if d.IsDir() {
 			if p != root && skipDirs[d.Name()] {
@@ -687,20 +701,19 @@ func ListFiles(root string, useGit bool) ([]string, error) {
 		}
 		return nil
 	})
-	return files, err
+	if err != nil {
+		errs = append(errs, err)
+	}
+	return files, errs
 }
 
 // ScanDir scans every file ListFiles returns, in parallel. Errors on single files are
 // collected rather than stopping the scan.
 func (s *Scanner) ScanDir(root string, useGit bool) ([]Finding, []error) {
-	files, err := ListFiles(root, useGit)
-	if err != nil {
-		return nil, []error{err}
-	}
+	files, errs := listFiles(root, useGit)
 	var (
 		mu       sync.Mutex
 		findings []Finding
-		errs     []error
 		wg       sync.WaitGroup
 	)
 	jobs := make(chan string)
@@ -712,7 +725,8 @@ func (s *Scanner) ScanDir(root string, useGit bool) ([]Finding, []error) {
 				fs, err := s.ScanFile(filepath.Join(root, filepath.FromSlash(rel)), rel)
 				mu.Lock()
 				findings = append(findings, fs...)
-				if err != nil {
+				// a file git still tracks may have been deleted from the work tree
+				if err != nil && !errors.Is(err, os.ErrNotExist) {
 					errs = append(errs, err)
 				}
 				mu.Unlock()
@@ -720,7 +734,7 @@ func (s *Scanner) ScanDir(root string, useGit bool) ([]Finding, []error) {
 		}()
 	}
 	for _, f := range files {
-		if s.Config.AllowedPath(f) || config.IsConfigFile(filepath.Base(f)) {
+		if config.IsConfigFile(f) || s.excluded(f) {
 			continue
 		}
 		jobs <- f
@@ -762,6 +776,25 @@ func asciiLower(s string) string {
 // TooLarge is how many files this scanner left out because they were larger than MaxFileSize
 // (or, for archives, MaxArchiveSize).
 func (s *Scanner) TooLarge() int64 { return s.tooLarge.Load() }
+
+// Nested is how many submodules and other repositories inside the scanned one were left out.
+func (s *Scanner) Nested() int64 { return s.nested.Load() }
+
+// excluded reports whether allow.paths leaves a path out, and remembers it.
+func (s *Scanner) excluded(path string) bool {
+	if !s.Config.AllowedPath(path) {
+		return false
+	}
+	s.skipped.Store(path, true)
+	return true
+}
+
+// Excluded is how many paths allow.paths left out.
+func (s *Scanner) Excluded() int {
+	n := 0
+	s.skipped.Range(func(any, any) bool { n++; return true })
+	return n
+}
 
 // utf16Order tells UTF-16 text from binary: a byte order mark, or, without one, text whose
 // every other byte is NUL, as ASCII looks in UTF-16. It returns nil for anything else.

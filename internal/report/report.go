@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
@@ -135,8 +136,10 @@ type sarifLog struct {
 	Runs    []sarifRun `json:"runs"`
 }
 type sarifRun struct {
-	Tool    sarifTool     `json:"tool"`
-	Results []sarifResult `json:"results"`
+	Tool sarifTool `json:"tool"`
+	// ColumnKind says how startColumn counts; the default would be UTF-16 units
+	ColumnKind string        `json:"columnKind"`
+	Results    []sarifResult `json:"results"`
 }
 type sarifTool struct {
 	Driver sarifDriver `json:"driver"`
@@ -191,6 +194,18 @@ func level(s rules.Severity) string {
 	return "note"
 }
 
+// fileURI writes a path as a relative URI: "my app/a#1.py" would otherwise be read as the file
+// "my app/a".
+func fileURI(path string) string {
+	parts := strings.Split(path, "/")
+	for i := range parts {
+		parts[i] = url.PathEscape(parts[i])
+	}
+	// a colon in the first part would make it a scheme
+	parts[0] = strings.ReplaceAll(parts[0], ":", "%3A")
+	return strings.Join(parts, "/")
+}
+
 // SARIF writes a SARIF 2.1.0 log.
 func SARIF(w io.Writer, findings []scan.Finding, o Options) error {
 	ruleSeen := map[string]bool{}
@@ -212,7 +227,7 @@ func SARIF(w io.Writer, findings []scan.Finding, o Options) error {
 		if f.Commit != "" {
 			msg += " (added in commit " + f.Commit + ")"
 		}
-		loc := sarifLocation{PhysicalLocation: sarifPhysical{ArtifactLocation: sarifArtifact{URI: f.File}}}
+		loc := sarifLocation{PhysicalLocation: sarifPhysical{ArtifactLocation: sarifArtifact{URI: fileURI(f.File)}}}
 		if f.Line > 0 {
 			loc.PhysicalLocation.Region = &sarifRegion{StartLine: f.Line, StartColumn: f.Column}
 		}
@@ -229,8 +244,9 @@ func SARIF(w io.Writer, findings []scan.Finding, o Options) error {
 		Schema:  "https://json.schemastore.org/sarif-2.1.0.json",
 		Version: "2.1.0",
 		Runs: []sarifRun{{
-			Tool:    sarifTool{Driver: sarifDriver{Name: "hushhound", Version: o.Version, InformationURI: "https://github.com/shizukaprotect/hushhound", Rules: srules}},
-			Results: results,
+			Tool:       sarifTool{Driver: sarifDriver{Name: "hushhound", Version: o.Version, InformationURI: "https://github.com/shizukaprotect/hushhound", Rules: srules}},
+			ColumnKind: "unicodeCodePoints",
+			Results:    results,
 		}},
 	}
 	enc := json.NewEncoder(w)
