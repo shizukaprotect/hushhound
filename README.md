@@ -449,7 +449,8 @@ hushhound history --baseline .hushhound-baseline.json
 
 Five scanners, default settings, one 2-core machine: hushhound 0.13.0, gitleaks 8.30.1,
 trufflehog 3.100.2, Nosey Parker 0.24.0 and Kingfisher 2.23.0. Each ran without network
-access to providers (no key checks). Later hushhound releases have not been measured again.
+access to providers (no key checks). The CredData precision and recall below were measured again
+with hushhound 0.18.0 and gitleaks; the times and the other tables are from 0.13.0.
 
 ### Independent: Samsung CredData
 
@@ -462,8 +463,8 @@ reports any line of it.
 
 | Held-out repositories | Precision | Recall | F1 | Recall w/o UUID | Time, 1 GB |
 | --- | :---: | :---: | :---: | :---: | :---: |
-| **hushhound** | 0.847 | 0.441 | 0.580 | 0.559 | 9 s |
-| **hushhound `--ml all`** | 0.768 | **0.602** | **0.675** | **0.762** | 8 s |
+| **hushhound** | 0.848 | 0.443 | 0.582 | 0.560 | 9 s |
+| **hushhound `--ml all`** | 0.768 | **0.603** | **0.676** | **0.763** | 8 s |
 | gitleaks | 0.844 | 0.212 | 0.339 | 0.268 | 41 s |
 | Kingfisher `--confidence low` | 0.887 | 0.208 | 0.337 | 0.263 | 9 s |
 | Nosey Parker | 0.700 | 0.172 | 0.277 | 0.219 | 3 s |
