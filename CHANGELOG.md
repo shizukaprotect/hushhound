@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- `--format csv`: one row per finding for spreadsheets, secrets redacted as in every format.
+  Cells that start with `=`, `+`, `-` or `@` get a leading apostrophe so a spreadsheet does not
+  run them as formulas.
+
 ## [0.13.0] — 2026-12-22
 
 ### Added

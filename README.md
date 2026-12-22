@@ -153,6 +153,7 @@ hushhound scan --no-git ~/projects                     # any folder, git or not
 hushhound history . main~50..main                      # only the last 50 commits of main
 hushhound scan --min-severity high --format json       # machine-readable, high only
 hushhound history --format sarif --output leaks.sarif  # for GitHub code scanning
+hushhound history --format csv --output leaks.csv      # for a spreadsheet
 hushhound scan --ml all                                # audit: also likely passwords, as low
 hushhound scan --verify                                # ask providers which keys still work
 docker save myapp -o image.tar && hushhound scan image.tar   # every layer of an image
@@ -163,7 +164,7 @@ docker save myapp -o image.tar && hushhound scan image.tar   # every layer of an
 
 | Flag | Effect |
 | --- | --- |
-| `--format` | `text` (default), `json`, `sarif` for GitHub code scanning, `github` for Actions annotations, `markdown` for a summary table |
+| `--format` | `text` (default), `json`, `sarif` for GitHub code scanning, `github` for Actions annotations, `markdown` for a summary table, `csv` for spreadsheets |
 | `--output FILE` | Write the report to a file instead of the terminal |
 | `--min-severity` | Hide findings below `low`, `medium` or `high` |
 | `--baseline FILE` | Ignore findings recorded in a baseline |
