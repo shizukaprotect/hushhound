@@ -96,7 +96,25 @@ runs:
         HH_ARGS: ${{ inputs.args }}
       run: |
         case "$HH_MODE" in scan|history) ;; *) echo "::error::mode must be scan or history"; exit 2 ;; esac
-        read -r -a extra <<< "$HH_ARGS"
+        # "TRUE" or a typo must not turn a failing scan green
+        HH_FAIL="$(printf '%s' "$HH_FAIL" | tr '[:upper:]' '[:lower:]')"
+        case "$HH_FAIL" in true|false) ;; *) echo "::error::fail-on-findings must be true or false"; exit 2 ;; esac
+        # args may be written on several lines; read alone would stop after the first
+        read -r -a extra <<< "${HH_ARGS//[$'\r\n']/ }"
+        if [ -n "$HH_SARIF" ]; then
+          # a pull request can bring a link where the report goes, or a report of its own, which must
+          # not be uploaded if this scan fails
+          here="$(pwd -P)"; inside=true
+          case "$HH_SARIF" in
+            "$here"/*|"${GITHUB_WORKSPACE:-$here}"/*) ;;
+            /*|[A-Za-z]:*) inside=false ;; # another folder, chosen by the workflow
+          esac
+          case "$inside" in
+            true) to="$(cd -P -- "$(dirname -- "$HH_SARIF")" 2>/dev/null && pwd -P)" || { echo "::error::the folder of sarif-file does not exist"; exit 2; }
+               case "$to/" in "$here"/*) ;; *) echo "::error::sarif-file leads out of the workspace, through a link or .."; exit 2 ;; esac ;;
+          esac
+          rm -f -- "$HH_SARIF"
+        fi
         if [ "$HH_MODE" = history ] && [ "$(git -C "$HH_PATH" rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
           echo "::warning title=hushhound::Shallow checkout: older commits were not scanned. Set fetch-depth: 0 on actions/checkout."
         fi

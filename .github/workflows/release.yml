@@ -12,8 +12,13 @@ on:
 permissions:
   contents: read
 
+# one release at a time
+concurrency:
+  group: release
+
 jobs:
   release:
+    if: github.ref == 'refs/heads/main' # workflow_dispatch can be started from any branch
     runs-on: ubuntu-latest
     permissions:
       contents: write      # create the tag and the release
@@ -45,6 +50,7 @@ jobs:
           # still gets security fixes. Raise this, ci.yml, action.yml and the Dockerfile together.
           go-version: "1.27.x"
           check-latest: true
+          cache: false # nothing other workflows left behind goes into a release
       - name: Test
         if: steps.v.outputs.skip != 'true'
         run: go test ./...

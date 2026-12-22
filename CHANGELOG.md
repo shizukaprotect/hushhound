@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+### Security
+- The action: `args` after the first line were ignored without a word, `--config` included;
+  `fail-on-findings: TRUE` meant false; a `sarif-file` in a linked folder was written outside the
+  workspace; and a report from the pull request stayed in place when the scan failed.
+
+### Fixed
+- The install commands in the README stop when the checksum does not match.
+
 ## [0.17.0] — 2026-12-22
 
 ### Security
