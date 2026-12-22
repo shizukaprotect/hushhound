@@ -14,7 +14,7 @@ func TestReplaceRefsCannotHideAFile(t *testing.T) {
 	if err := os.WriteFile(clean, []byte("x = 1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	git(t, dir, "replace", git(t, dir, "rev-parse", "HEAD:a.py"), git(t, dir, "hash-object", "-w", clean))
+	git(t, dir, "replace", git(t, dir, "rev-parse", "HEAD:a.py"), git(t, dir, "-c", "core.autocrlf=false", "hash-object", "-w", clean))
 	if got := history(t, dir); got != "github-pat@a.py" {
 		t.Errorf("got %q", got)
 	}
