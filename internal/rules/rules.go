@@ -377,6 +377,12 @@ func core() []*Rule {
 		{ID: "akamai-edgegrid-token", Description: "Akamai EdgeGrid client or access token", Severity: High,
 			Keywords: []string{"akab-"},
 			Regex:    re(`(akab-[a-z0-9]{16}-[a-z0-9]{16})(?:$|[^A-Za-z0-9_.\-])`), Group: 1, Glued: wordBytes + "-"},
+		// Salesforce OAuth access and session tokens: the org ID (00D + 12 or 15 characters),
+		// "!", then the token. The org ID alone is not a secret.
+		{ID: "salesforce-access-token", Description: "Salesforce access or session token", Severity: High,
+			Keywords: []string{"00d"},
+			Regex:    re(`(00D[0-9A-Za-z]{12}(?:[0-9A-Za-z]{3})?![0-9A-Za-z._]{60,})`), Group: 1, Glued: wordBytes,
+			Pre: func(l string) bool { return strings.Contains(l, "!") }},
 		// NATS NKEY seeds: base32, "S" for seed, then the key type (user, account, operator,
 		// server, cluster, curve), whose encoding puts an "A" in third place.
 		{ID: "nats-nkey-seed", Description: "NATS NKEY seed (private key)", Severity: High,

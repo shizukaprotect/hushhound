@@ -8,6 +8,8 @@
   run them as formulas.
 - Rule `akamai-edgegrid-token`: Akamai EdgeGrid client and access tokens (`akab-…`) from `.edgerc`
   files. The API host, which has the same prefix, is not reported.
+- Rule `salesforce-access-token`: Salesforce OAuth access and session tokens (org ID, `!`, token).
+  An org ID on its own is not reported.
 
 ## [0.13.0] — 2026-12-22
 
