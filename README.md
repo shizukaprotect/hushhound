@@ -55,8 +55,8 @@ $ hushhound history
 HIGH settings.py:4:17  GitHub personal access token (classic)
     secret:      ghp_****** (40 chars)
     rule:        github-pat
-    commit:      76d2f8dcc800ee02a483e4b4f120535a63fbf656 (Ada, 2026-12-21T14:44:46+03:00)
-    fingerprint: 6bb2686d58d8dbc3065050fb
+    commit:      a5fc5a7fec24f785c3debdbb27c8cdf0a49c27bc (Ada, 2026-12-21T14:44:46+03:00)
+    fingerprint: 6eeda82b0b2fedf62dc79127
 
 1 finding(s): 1 high, 0 medium, 0 low
 ```
@@ -190,7 +190,8 @@ endpoint is sent to that provider, and only there, over HTTPS: `api.github.com/u
 `slack.com/api/auth.test`, `api.stripe.com/v1/balance`, `api.openai.com/v1/models` and so on,
 21 providers in all. An AWS access key ID is checked together with the nearest secret access key
 in the same file (within 20 lines), with a signed STS `GetCallerIdentity` call. Redirects are not followed, so a key cannot be forwarded elsewhere.
-Nothing is created or changed. The answer is one of:
+Nothing is created or changed. At most 100 keys of each type are sent, the likeliest first, and
+hushhound says how many were not sent or got no answer. The answer is one of:
 
 - **live**: the provider accepted it. The finding becomes `high`, even in a test file. Revoke it.
 - **rejected**: refused. Usually revoked or expired, but a key for a self-hosted GitLab or
@@ -219,12 +220,12 @@ $ git add .env
 $ git commit -m "add database url"
 MEDIUM .env  .env file (usually holds secrets)
     rule:        dotenv-file
-    fingerprint: b706a7117ce22f4b45fab6a7
+    fingerprint: e82efb7010ca99788a5b8790
 
 HIGH .env:1:30  Password in a connection URL
     secret:      ******
     rule:        url-credentials
-    fingerprint: 079f0beea259f802a4cfca13
+    fingerprint: 7f557c88383da56ecc1c4216
 
 2 finding(s): 1 high, 1 medium, 0 low
 
@@ -389,9 +390,13 @@ reversed with a guess list, so a value somebody may have chosen is recognized by
 instead: the rule, the file, the name it is assigned to and how many there are. If one more
 appears in that place, hushhound reports all of them, since it cannot tell which is new. The
 price: a password *replaced* by another in the same place is not reported by `scan` or `staged`
-(`history` does report it). Baselines from 0.15.0 and older are refused; write a new one. Those
-from 0.14 and older hash every value, weak passwords included, so also delete the old file from
-the repository.
+(`history` does report it).
+
+**Coming from an older version?** Write the baseline again with 0.18.0 or later. Baselines from
+0.16 and 0.17 still load, but some findings may show up as new, and they can hold hashes
+of weak passwords; those from 0.15 and older are refused, and up to 0.14 they hash every value.
+Review the findings first, and treat a weak password in a published baseline as leaked: the old file
+stays in the git history.
 
 ```sh
 hushhound history --write-baseline .hushhound-baseline.json
@@ -444,7 +449,7 @@ hushhound history --baseline .hushhound-baseline.json
 
 Five scanners, default settings, one 2-core machine: hushhound 0.13.0, gitleaks 8.30.1,
 trufflehog 3.100.2, Nosey Parker 0.24.0 and Kingfisher 2.23.0. Each ran without network
-access to providers (no key checks).
+access to providers (no key checks). Later hushhound releases have not been measured again.
 
 ### Independent: Samsung CredData
 
@@ -611,8 +616,9 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
   checks switched off, and with no network transport allowed, so a partial clone's missing
   objects are an error rather than a download. These are the settings in a repository's own
   `.git/config` known to make git start a program during these commands, and a test checks each
-  of them. Versions up to 0.14.0 did not switch off the monitor, signature checks or transports:
-  scan a repository you did not clone yourself only with 0.14.1 or later.
+  of them. Older versions have
+  [known vulnerabilities](https://github.com/shizukaprotect/hushhound/security/advisories) here:
+  scan a repository you do not trust only with 0.18.0 or later.
   A shallow clone gets a warning, since its older commits cannot be scanned.
 - **Matching:** one Aho–Corasick pass over a line, case-insensitive and with a compact table,
   finds which rule keywords occur; only those rules' regular expressions run. Go's RE2 engine

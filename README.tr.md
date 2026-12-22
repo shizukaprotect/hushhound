@@ -28,8 +28,8 @@ $ hushhound history
 HIGH settings.py:4:17  GitHub personal access token (classic)
     secret:      ghp_****** (40 chars)
     rule:        github-pat
-    commit:      76d2f8dcc800ee02a483e4b4f120535a63fbf656 (Ada, 2026-12-21T14:44:46+03:00)
-    fingerprint: 6bb2686d58d8dbc3065050fb
+    commit:      a5fc5a7fec24f785c3debdbb27c8cdf0a49c27bc (Ada, 2026-12-21T14:44:46+03:00)
+    fingerprint: 6eeda82b0b2fedf62dc79127
 
 1 finding(s): 1 high, 0 medium, 0 low
 ```

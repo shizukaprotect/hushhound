@@ -301,10 +301,10 @@ def index_page(secs, link, version, bench):
 <section class="band">
   <h2>Interface</h2>
   <div class="shots">
-    <figure><img src="docs/screens/scan.png" alt="hushhound scan output: Stripe, Slack and AWS keys found, secrets redacted" width="1040" height="746" loading="lazy"><figcaption><b>Scan files.</b> Every finding with its rule and fingerprint; the secret itself is redacted.</figcaption></figure>
+    <figure><img src="docs/screens/scan.png" alt="hushhound scan output: Stripe, Slack and AWS keys found, secrets redacted" width="1040" height="748" loading="lazy"><figcaption><b>Scan files.</b> Every finding with its rule and fingerprint; the secret itself is redacted.</figcaption></figure>
     <figure><img src="docs/screens/history.png" alt="hushhound history output: an OpenAI key found in a file deleted two commits ago" width="1040" height="328" loading="lazy"><figcaption><b>Scan history.</b> A key deleted two commits ago is still in git, reported at the commit that added it.</figcaption></figure>
-    <figure><img src="docs/screens/hook.png" alt="A git commit blocked by the hushhound pre-commit hook because of a .env file" width="1040" height="444" loading="lazy"><figcaption><b>Block the commit.</b> The pre-commit hook stops a <code>.env</code> file before it is committed.</figcaption></figure>
-    <figure class="wide"><img src="docs/screens/summary.png" alt="hushhound findings table in a GitHub Actions job summary" width="1140" height="438" loading="lazy"><figcaption><b>GitHub Actions.</b> The Action writes a findings table to the job summary.</figcaption></figure>
+    <figure><img src="docs/screens/hook.png" alt="A git commit blocked by the hushhound pre-commit hook because of a .env file" width="1040" height="445" loading="lazy"><figcaption><b>Block the commit.</b> The pre-commit hook stops a <code>.env</code> file before it is committed.</figcaption></figure>
+    <figure class="wide"><img src="docs/screens/summary.png" alt="hushhound findings table in a GitHub Actions job summary" width="1140" height="415" loading="lazy"><figcaption><b>GitHub Actions.</b> The Action writes a findings table to the job summary.</figcaption></figure>
   </div>
   <p style="font-size:14px;color:var(--muted)">Screenshots from a demo repository with made-up keys.</p>
 </section>
