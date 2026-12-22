@@ -45,9 +45,7 @@ func Unguessable(v string) bool {
 		return false
 	}
 	if isHex(v) {
-		// 32 and 40 digits may be the MD5, NTLM or SHA-1 of a password, which a guess list
-		// reverses as easily as the password itself
-		return len(v) != 32 && len(v) != 40
+		return !MaybeHash(v)
 	}
 	if Entropy(v) < 4 || ClassChanges(v) < 0.4 {
 		return false
@@ -90,4 +88,22 @@ func mostlyText(b []byte) bool {
 		}
 	}
 	return n*10 >= len(b)*9
+}
+
+// GeneratedTail reports whether a value of several parts joined by dashes ends in one that is
+// long and random. Anybody can write a password after Slack's prefix; its own tokens end in 24
+// characters or more that say nothing.
+func GeneratedTail(v string) bool {
+	tail := v[strings.LastIndexByte(v, '-')+1:]
+	return len(tail) >= 24 && LooksRandom(tail)
+}
+
+// MaybeHash reports hex digits as many as an MD5, NTLM, SHA-1 or SHA-2 has. It may be that of a
+// password, which a guess list reverses as easily as the password itself.
+func MaybeHash(v string) bool {
+	switch len(v) {
+	case 32, 40, 56, 64, 96, 128:
+		return isHex(v)
+	}
+	return false
 }

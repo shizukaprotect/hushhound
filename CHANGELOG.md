@@ -2,7 +2,14 @@
 
 ## [Unreleased]
 
+From a full audit of 0.17.0. No format changes; see the first entry about existing baselines.
+
 ### Security
+- **Write existing baselines again.** Fingerprints of values next to a provider's name
+  (`discord_password`, `sentry_…`), of made-up Slack-like tokens and of 56, 64, 96 and 128 hex digits
+  (SHA-2) were a hash of the value, so anybody who could read a baseline or SARIF file could test guesses
+  for a weak password. They now depend on the place only, and the values are shown as `******`.
+  With an old baseline these findings are reported as new; nothing is hidden.
 - A `.hushhound.json` that is a symbolic link is refused, and configs are read up to 1 MiB. A
   repository could commit a link to `/dev/zero`, which filled the memory of every command. The same
   went for a baseline kept in the repository, which is now read up to 32 MiB.
@@ -14,8 +21,14 @@
   and wrote through a repository's own `core.hooksPath` or a linked `.git/hooks` to folders
   outside it.
 - A report path that is a link to a device or pipe was still followed.
+- A config error could print lines that GitHub Actions takes for commands. The older `##[…]`
+  syntax is broken up in names too, and GitHub and CSV output spell out control characters as text
+  output does.
 - A few megabytes of private-key headers on one line, or a small zip listing the same data many
   times, kept a scan busy for minutes to hours and used gigabytes of memory.
+- With `--verify`, at most 100 keys per key type are sent, the likeliest first, and unanswered or
+  unsent keys are counted. Thousands of made-up keys could hide a live one.
+- A secret that is also part of a file or author name is redacted there.
 - The action: `args` after the first line were ignored without a word, `--config` included;
   `fail-on-findings: TRUE` meant false; a `sarif-file` in a linked folder was written outside the
   workspace; and a report from the pull request stayed in place when the scan failed.

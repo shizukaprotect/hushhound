@@ -121,12 +121,12 @@ func TestGitHubAnnotations(t *testing.T) {
 		t.Fatalf("%d lines for %d findings:\n%s", len(lines), len(fs), b.String())
 	}
 	for i, prefix := range []string{"::error file=my app/a#1 5%25.sh,line=3,col=7,", "::warning file=c%3Ax/.env,title=",
-		"::notice file=", "::error file=b.py,", "::error file=evil%0A%3A%3Aadd-mask%3A%3Ax%2Cy%3Az.py,"} {
+		"::notice file=", "::error file=b.py,", "::error file=evil\\x0a%3A%3Aadd-mask%3A%3Ax%2Cy%3Az.py,"} {
 		if !strings.HasPrefix(lines[i], prefix) {
 			t.Errorf("line %d: %q, want prefix %q", i, lines[i], prefix)
 		}
 	}
-	if !strings.Contains(lines[0], "LIVE: api.github.com") || !strings.Contains(lines[4], "two%0Alines") {
+	if !strings.Contains(lines[0], "LIVE: api.github.com") || !strings.Contains(lines[4], `two\x0alines`) {
 		t.Errorf("messages: %q / %q", lines[0], lines[4])
 	}
 }

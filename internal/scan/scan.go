@@ -198,6 +198,26 @@ func (f *Finding) Redacted() string {
 	return "******"
 }
 
+// RedactAll replaces the secrets of findings with what reports may show, also where a file or
+// an author is named after one.
+func RedactAll(fs []Finding) {
+	names := map[string]string{} // secrets that are part of a name, and what to show
+	for i := range fs {
+		f := &fs[i]
+		if len(f.Secret) >= 12 && (strings.Contains(f.File, f.Secret) || strings.Contains(f.Author, f.Secret)) {
+			names[f.Secret] = f.Redacted()
+		}
+	}
+	for i := range fs {
+		f := &fs[i]
+		f.Secret = f.Redacted()
+		for secret, shown := range names {
+			f.File = strings.ReplaceAll(f.File, secret, shown)
+			f.Author = strings.ReplaceAll(f.Author, secret, shown)
+		}
+	}
+}
+
 func itoa(n int) string {
 	if n == 0 {
 		return "0"
@@ -322,7 +342,7 @@ func (s *Scanner) ruleFindings(file string, lineNo int, text string, inTest bool
 				RuleID: r.ID, Description: r.Description, Severity: r.Severity,
 				File: file, Line: lineNo, Column: cols.next(m.Start), start: m.Start,
 				Secret: m.Secret, key: valueKey(r.ID, m.Secret),
-				strong: r.Generated && len(m.Secret) >= 20 || r.ID != "private-key" && rules.Unguessable(m.Secret),
+				strong: unguessable(r, m.Secret),
 			}
 			if inTest && !r.Verified {
 				f.Severity, f.InTest = rules.Low, true
@@ -331,6 +351,19 @@ func (s *Scanner) ruleFindings(file string, lineNo int, text string, inTest bool
 		}
 	}
 	return out, mlHit
+}
+
+// unguessable reports whether a hash of the value can be published; see assignFingerprints.
+func unguessable(r *rules.Rule, v string) bool {
+	switch {
+	case r.ID == "private-key":
+		return false // the match is only the header; pemTracker looks at the body
+	case r.ID == "slack-token":
+		return rules.GeneratedTail(v)
+	case r.Generated && len(v) >= 20:
+		return !rules.MaybeHash(v) // aws_secret_password_sha1 = "…" looks like an AWS secret key
+	}
+	return rules.Unguessable(v)
 }
 
 // MLRuleID names the classifier's findings; config `disable` turns the classifier off with it.

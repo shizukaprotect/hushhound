@@ -106,9 +106,9 @@ func CSV(w io.Writer, findings []scan.Finding) error {
 		if f.InTest {
 			inTest = "true"
 		}
-		row := []string{string(f.Severity), f.RuleID, f.Description, f.File, num(f.Line), num(f.Column),
-			strings.Join(lines, " "), f.Secret, f.Fingerprint, inTest, conf, f.Encoding, f.Verification,
-			f.Commit, f.Author, f.Date}
+		row := []string{string(f.Severity), f.RuleID, Clean(f.Description), Clean(f.File), num(f.Line), num(f.Column),
+			strings.Join(lines, " "), Clean(f.Secret), f.Fingerprint, inTest, conf, f.Encoding, f.Verification,
+			f.Commit, Clean(f.Author), f.Date}
 		for i := range row {
 			row[i] = cellSafe(row[i])
 		}
@@ -265,14 +265,14 @@ func GitHub(w io.Writer, findings []scan.Finding) error {
 	}
 	for _, f := range findings {
 		cmd := map[rules.Severity]string{rules.High: "error", rules.Medium: "warning", rules.Low: "notice"}[f.Severity]
-		props := "file=" + esc(f.File)
+		props := "file=" + esc(Clean(f.File))
 		if f.Line > 0 {
 			props += fmt.Sprintf(",line=%d,col=%d", f.Line, f.Column)
 		}
 		props += ",title=" + esc("hushhound: "+f.RuleID)
-		msg := f.Description
+		msg := Clean(f.Description)
 		if f.Secret != "" {
-			msg += " (" + f.Secret + ")"
+			msg += " (" + Clean(f.Secret) + ")"
 		}
 		if f.Commit != "" {
 			msg += " added in " + f.Commit
@@ -315,7 +315,7 @@ func Markdown(w io.Writer, findings []scan.Finding) error {
 		if f.Secret != "" {
 			secret = "`" + cell(Clean(f.Secret)) + "`"
 		}
-		desc := f.Description
+		desc := Clean(f.Description)
 		if f.Verification != "" {
 			desc += ", " + verification(f)
 		}

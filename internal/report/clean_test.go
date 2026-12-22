@@ -18,6 +18,8 @@ func TestClean(t *testing.T) {
 		"a\u202eyp.exe":           `a\u202eyp.exe`,
 		"a\u009b8m":               `a\u009b8m`,
 		"a\xffb":                  `a\xffb`,
+		"a##[stop-commands]b":     `a#\x23[stop-commands]b`,
+		"a\u2028b\u3164":          `a\u2028b\u3164`,
 	} {
 		if got := report.Clean(in); got != want {
 			t.Errorf("Clean(%q) = %q, want %q", in, got, want)
@@ -27,11 +29,13 @@ func TestClean(t *testing.T) {
 
 // A repository chooses its file and author names; neither may reach the terminal raw.
 func TestTextHasNoEscapeSequencesFromTheRepository(t *testing.T) {
-	fs := []scan.Finding{{RuleID: "x", Description: "d", Severity: rules.High, File: "a\x1b[8m.py", Line: 1, Column: 1,
+	fs := []scan.Finding{{RuleID: "x", Description: "d\x1b[8m", Severity: rules.High, File: "a\x1b[8m.py", Line: 1, Column: 1,
 		Secret: "\x1b[8m**", Commit: "abc", Author: "m\x1b[2K", Date: "2026"}}
 	for name, write := range map[string]func(*bytes.Buffer) error{
 		"text":     func(b *bytes.Buffer) error { return report.Text(b, fs, report.Options{}) },
 		"markdown": func(b *bytes.Buffer) error { return report.Markdown(b, fs) },
+		"github":   func(b *bytes.Buffer) error { return report.GitHub(b, fs) },
+		"csv":      func(b *bytes.Buffer) error { return report.CSV(b, fs) },
 	} {
 		var b bytes.Buffer
 		if err := write(&b); err != nil {

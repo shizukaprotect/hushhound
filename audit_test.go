@@ -503,6 +503,22 @@ func TestInstallHookStaysInTheRepository(t *testing.T) {
 	})
 }
 
+func TestNamesMadeOfSecretsAreRedacted(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("path lengths")
+	}
+	tok := td.ChecksumToken("ghp_", 14)
+	dir := t.TempDir()
+	put(t, "k = \""+tok+"\"\n", dir, tok, "a.py")
+	put(t, tokenLine(17), dir, tok, "b.py")
+	for _, format := range []string{"text", "json", "sarif", "github", "markdown", "csv"} {
+		code, out, _ := runCLI("scan", "--no-git", "--format", format, dir)
+		if code != exitFindings || strings.Contains(out, tok) {
+			t.Errorf("%s: exit %d, token shown: %v", format, code, strings.Contains(out, tok))
+		}
+	}
+}
+
 func TestReportOverALinkToADevice(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no /dev/null")
