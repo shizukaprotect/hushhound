@@ -227,6 +227,7 @@ def layout(page, title, body, version, description, toc=""):
 </div>
 <footer class="foot">
   <p>hushhound v{version} · MIT · <a href="{REPO}">source</a> · <a href="{REPO}/releases/latest">releases</a> · <a href="{REPO}/blob/main/CHANGELOG.md">changelog</a> · <a href="{REPO}/security/policy">security</a></p>
+  <p style="font-size:12px">Dog icon: "Sniffing dog" by <a href="https://game-icons.net/1x1/delapouite/sniffing-dog.html">Delapouite</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, recolored.</p>
 </footer>
 </body>
 </html>
@@ -296,6 +297,16 @@ def index_page(secs, link, version, bench):
 <section class="band">
   <h2>See it work</h2>
   <img class="demo" src="docs/demo.gif" alt="hushhound finds a token in git history that a later commit removed, then blocks a commit that adds a .env file" width="940" height="372" loading="lazy">
+</section>
+<section class="band">
+  <h2>Interface</h2>
+  <div class="shots">
+    <figure><img src="docs/screens/scan.png" alt="hushhound scan output: Stripe, Slack and AWS keys found, secrets redacted" width="1040" height="746" loading="lazy"><figcaption><b>Scan files.</b> Every finding with its rule and fingerprint; the secret itself is redacted.</figcaption></figure>
+    <figure><img src="docs/screens/history.png" alt="hushhound history output: an OpenAI key found in a file deleted two commits ago" width="1040" height="328" loading="lazy"><figcaption><b>Scan history.</b> A key deleted two commits ago is still in git, reported at the commit that added it.</figcaption></figure>
+    <figure><img src="docs/screens/hook.png" alt="A git commit blocked by the hushhound pre-commit hook because of a .env file" width="1040" height="444" loading="lazy"><figcaption><b>Block the commit.</b> The pre-commit hook stops a <code>.env</code> file before it is committed.</figcaption></figure>
+    <figure class="wide"><img src="docs/screens/summary.png" alt="hushhound findings table in a GitHub Actions job summary" width="1140" height="438" loading="lazy"><figcaption><b>GitHub Actions.</b> The Action writes a findings table to the job summary.</figcaption></figure>
+  </div>
+  <p style="font-size:14px;color:var(--muted)">Screenshots from a demo repository with made-up keys.</p>
 </section>
 <section class="band">
   <h2>Why hushhound</h2>
