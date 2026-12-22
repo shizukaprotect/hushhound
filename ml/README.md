@@ -30,9 +30,12 @@ CredData teaches the model what its annotators called a secret. To keep that fro
 every tutorial password into a finding, the model also trains on code that holds no real
 secrets: every candidate in the MIT-licensed projects in [`negatives.txt`](negatives.txt) is a
 negative. Their code is fetched at pinned commits and never added to this repository.
-`--negative-weight 4` is the largest weight that kept F1 on the validation repositories within
-0.02 of training without negatives (weights 2, 4 and 12 were tried); on fastapi and rails,
-which no training step saw, it cuts the classifier's `--ml all` findings by a fifth.
+With `--negative-weight 4` (1, 2, 4 and 12 were tried), they cut the classifier's
+`--ml all` findings on fastapi and rails, which no training step saw, by 29%. They also cost
+recall: F1 on the test repositories is 0.648 instead of 0.652, and on the validation
+repositories 0.581 instead of 0.648, almost all of it one repository with 54 identical
+signature lines. We keep them because false alarms on real code are what make people stop
+running a scanner; leaving out `--negatives` reproduces the model without them.
 
 ## Split
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.10.0] — 2026-12-22
+
+### Added
+- `--verify` checks AWS keys: an access key ID and the nearest secret access key in the same
+  file (within 20 lines) go to STS `GetCallerIdentity`, signed with Signature Version 4
+  (tested against AWS's own test suite). 21 providers in all.
+- Rule `ntlm-authenticate`: NTLM type 3 messages, whose challenge response can be cracked
+  offline. Negotiate and challenge messages are not reported.
+
+### Changed
+- `Basic` and `Bearer` credentials are found outside `Authorization` headers too (in YAML
+  lists, JSON values, test fixtures). A Basic value must still decode to `user:password`;
+  RFC 7617's `Aladdin:open sesame` example is skipped.
+- The classifier reads values in JSON inside strings (`{\"sig\":\"…\"}`).
+- On CredData's held-out repositories `--ml all` finds 0.587 of credentials (was 0.578);
+  the default mode 0.376 (was 0.375).
+- CI: actions/upload-artifact 7.0.2.
+
 ## [0.9.0] — 2026-12-21
 
 ### Changed
