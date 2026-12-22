@@ -3,6 +3,7 @@ package scan_test
 import (
 	"encoding/base64"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -186,5 +187,21 @@ func TestShortOneLineKeysAreNotJoinedToTheNextLine(t *testing.T) {
 	fs, err := scanner(t, nil).ScanReader("keys.md", strings.NewReader(text))
 	if err != nil || len(fs) != 1 || fs[0].Occurrences != 2 {
 		t.Fatalf("one key twice must be one finding: %+v %v", fs, err)
+	}
+}
+
+// ":1:x.py" means something else to git than the file "1:x.py".
+func TestStagedBaselineWithAnOddFileName(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a file name cannot hold a colon")
+	}
+	dir := newRepo(t)
+	const name = "1:x.py"
+	write(t, dir, name, urlLine("Zeytin-Dali.77"))
+	commit(t, dir, "old")
+	known := saved(t, scanDir(t, dir))
+	write(t, dir, name, urlLine("Zeytin-Dali.77")+urlLine("Kirmizi-Balkon.31"))
+	if got := left(t, scanStaged(t, dir), known); got != "Kirmizi-Balkon.31" {
+		t.Errorf("got %q", got)
 	}
 }

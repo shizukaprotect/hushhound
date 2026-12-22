@@ -20,6 +20,8 @@
   as new.
 
 ### Fixed
+- With a baseline, `staged` misjudged passwords in files whose name starts with a digit and a
+  colon (`1:x.py`), which git took for a merge stage.
 - `staged` (the pre-commit hook) and `history` skipped UTF-16 files as binary; only `scan` read
   them.
 - Unencrypted OpenSSH private keys were all taken for the same key, because the first line of

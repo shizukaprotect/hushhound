@@ -185,7 +185,7 @@ func (s *Scanner) placeInIndex(repo string, findings []Finding) {
 		if !ok {
 			whole = map[id]Finding{}
 			files[f.File] = whole
-			cmd := gitCmd(repo, "cat-file", "blob", ":"+f.File)
+			cmd := gitCmd(repo, "cat-file", "blob", ":0:"+f.File) // :0: so that a name like "1:x" is not taken for a stage
 			out, err := cmd.StdoutPipe()
 			if err != nil || cmd.Start() != nil {
 				continue
