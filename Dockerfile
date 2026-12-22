@@ -4,7 +4,7 @@
 #
 # The binary is cross-compiled on the build machine, so a multi-platform build needs no
 # emulation: the final stage only copies files.
-FROM --platform=$BUILDPLATFORM golang:1.22 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27 AS build
 ARG TARGETOS TARGETARCH VERSION=dev
 WORKDIR /src
 COPY . .
