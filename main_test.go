@@ -345,3 +345,28 @@ func TestErrorsFromConfigAreCleaned(t *testing.T) {
 		t.Errorf("exit %d, stderr %q", code, errOut)
 	}
 }
+
+// "No secrets found" must not hide that something was left out on request.
+func TestWhatTheConfigSilencedIsSaid(t *testing.T) {
+	for cfg, want := range map[string]string{
+		`{"allow": {"regexes": ["^ghp_"]}}`: "1 value(s) not reported because of allow.regexes",
+		`{"allow": {"paths": ["*.sh"]}}`:    "1 path(s) skipped because of allow.paths",
+		`{"disable": ["github-pat"]}`:       "1 rule(s) switched off",
+	} {
+		dir, _ := leakyDir(t)
+		if err := os.WriteFile(filepath.Join(dir, ".hushhound.json"), []byte(cfg), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, errs := runCLI("scan", "--no-git", dir); !strings.Contains(errs, want) {
+			t.Errorf("%s: stderr %q", cfg, errs)
+		}
+	}
+	dir := t.TempDir()
+	line := "export GH=" + td.ChecksumToken("ghp_", 102) + " # hushhound:allow\n"
+	if err := os.WriteFile(filepath.Join(dir, "a.sh"), []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := runCLI("scan", "--no-git", dir); code != exitClean || !strings.Contains(errs, "1 line(s) not scanned because of a hushhound:allow") {
+		t.Errorf("exit %d, stderr %q", code, errs)
+	}
+}

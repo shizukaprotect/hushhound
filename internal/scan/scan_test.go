@@ -354,3 +354,27 @@ func TestClassifierFindsWhatNoRuleDescribes(t *testing.T) {
 		t.Error("disabled classifier still ran")
 	}
 }
+
+// allow.regexes applies to the classifier's findings too, and counts what it left out once.
+func TestAllowedValuesFromTheClassifier(t *testing.T) {
+	value := td.Rand(9, 24, td.Alnum)
+	line := "db_password = \"" + value + "\""
+	path := filepath.Join(t.TempDir(), "c.json")
+	if err := os.WriteFile(path, []byte(`{"disable": ["generic-secret"], "allow": {"regexes": ["^`+value[:8]+`"]}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := scanner(t, cfg)
+	s.MLAll = true
+	if fs := s.ScanLine("a.py", 1, line+line); len(fs) != 0 || s.Silenced() != 1 {
+		t.Errorf("%v, silenced %d, want no findings and 1", rulesOf(fs), s.Silenced())
+	}
+	plain := scanner(t, nil)
+	plain.MLAll = true
+	if fs := plain.ScanLine("a.py", 1, line); len(fs) == 0 {
+		t.Error("without the allowlist the value must be found, or this tests nothing")
+	}
+}

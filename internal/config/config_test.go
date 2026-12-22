@@ -1,11 +1,13 @@
 package config_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/shizukaprotect/hushhound/internal/config"
+	"github.com/shizukaprotect/hushhound/internal/rules"
 )
 
 func load(t *testing.T, text string) error {
@@ -36,6 +38,8 @@ func TestMistakesAreErrors(t *testing.T) {
 		`{"disable": []} {"disable": ["jwt"]}`,
 		// patterns that leave nothing to scan
 		`{"allow": {"paths": ["**"]}}`, `{"allow": {"paths": ["*"]}}`, `{"allow": {"paths": ["**/*"]}}`,
+		// patterns that silence every value
+		`{"allow": {"regexes": ["."]}}`, `{"allow": {"regexes": [".+"]}}`, `{"allow": {"regexes": [".{8,}"]}}`, `{"allow": {"regexes": ["(?i)[a-z0-9]"]}}`,
 		// ids end up in every report, Markdown included
 		"{\"rules\": [{\"id\": \"x`](https://evil.example)\", \"regex\": \"zz\"}]}",
 		`{"rules": [{"id": "a b", "regex": "zz"}]}`, `{"rules": [{"id": "", "regex": "zz"}]}`,
@@ -52,5 +56,19 @@ func TestMistakesAreErrors(t *testing.T) {
 		if err := load(t, text); err != nil {
 			t.Errorf("%s: %v", text, err)
 		}
+	}
+}
+
+func TestDisablingEveryRuleIsAnError(t *testing.T) {
+	ids := []string{"ml-secret"}
+	for _, r := range rules.Builtin() {
+		ids = append(ids, r.ID)
+	}
+	list, _ := json.Marshal(ids)
+	if load(t, `{"disable": `+string(list)+`}`) == nil {
+		t.Error("nothing is left to look for, and no error")
+	}
+	if err := load(t, `{"disable": `+string(list)+`, "rules": [{"id": "corp", "regex": "corp_[a-z]+"}]}`); err != nil {
+		t.Errorf("a custom rule is left: %v", err)
 	}
 }

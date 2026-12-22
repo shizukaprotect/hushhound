@@ -252,6 +252,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if n := sc.Excluded(); n > 0 && cmd != "staged" {
 		fmt.Fprintf(stderr, "hushhound: note: %d path(s) skipped because of allow.paths in %s\n", n, report.Clean(cfgPath))
 	}
+	if cmd != "staged" { // a commit hook would repeat these every time
+		if n := sc.Silenced(); n > 0 {
+			fmt.Fprintf(stderr, "hushhound: note: %d value(s) not reported because of allow.regexes in %s\n", n, report.Clean(cfgPath))
+		}
+		if n := len(cfg.Disable); n > 0 {
+			fmt.Fprintf(stderr, "hushhound: note: %d rule(s) switched off in %s\n", n, report.Clean(cfgPath))
+		}
+		if n := sc.Marked(); n > 0 {
+			fmt.Fprintf(stderr, "hushhound: note: %d line(s) not scanned because of a hushhound:allow comment\n", n)
+		}
+	}
 
 	if o.verify {
 		verifyFindings(findings, stderr)

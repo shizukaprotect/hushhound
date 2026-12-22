@@ -355,9 +355,10 @@ func verification(f scan.Finding) string {
 }
 
 // codeText makes text safe inside a Markdown code span in a table cell: it cannot end the span,
-// the cell or the line.
+// the cell or the line. A backslash before a pipe would undo the pipe's own escape, so there the
+// pipe becomes a broken bar.
 func codeText(s string) string {
-	return strings.NewReplacer("|", "\\|", "\n", " ", "\r", " ", "`", "'").Replace(s)
+	return strings.NewReplacer("\\|", "\\\u00a6", "|", "\\|", "\n", " ", "\r", " ", "`", "'").Replace(s)
 }
 
 // markdownText makes text from a scanned repository plain in Markdown: a custom rule's
