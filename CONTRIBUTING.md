@@ -25,3 +25,5 @@ Anything else:
 
 Prefer formats with a fixed prefix or a checksum. A rule that only matches "40 random
 characters" will flood users with false positives.
+
+Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
