@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+- UTF-16 files, as PowerShell, regedit and many Windows tools write them, are decoded and
+  scanned. Their NUL bytes made them look binary, so they were skipped.
+- `scan` warns how many files were not scanned because they were larger than `max_file_size`.
+
 ### Fixed
 - A `--config` file that does not exist is an error; it used to be ignored, so a typo scanned
   without the allowlist and rules in it.

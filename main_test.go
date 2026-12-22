@@ -243,3 +243,17 @@ func TestMissingConfigIsAnError(t *testing.T) {
 		t.Fatalf("default config: code %d", code)
 	}
 }
+
+func TestTooLargeWarning(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".hushhound.json"), []byte(`{"max_file_size": 1024}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "big.txt"), []byte(strings.Repeat("x\n", 1000)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, _, errOut := runCLI("scan", "--no-git", dir)
+	if !strings.Contains(errOut, "1 file(s) larger than 1 KiB were not scanned") {
+		t.Fatalf("stderr %q", errOut)
+	}
+}
