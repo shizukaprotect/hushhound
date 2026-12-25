@@ -283,8 +283,9 @@ func TestRedact(t *testing.T) {
 func TestIsTestPath(t *testing.T) {
 	yes := []string{"pkg/a_test.go", "src/app.test.ts", "web/x.spec.jsx", "tests/conf.py", "test_auth.py",
 		"spec/models/user_spec.rb", "src/test/java/AppTest.java", "a/__mocks__/b.js", "internal/testdata/x.txt",
-		"fixtures/creds.yml", "e2e/login.cy.js"}
-	no := []string{"main.go", "src/latest.py", "contest/x.go", "attestation.go", "docs/guide.md", "testimony.txt", "config/prod.yml"}
+		"fixtures/creds.yml", "e2e/login.cy.js", "src/LoginTests.kt", "Test.java", "app/test.cs", "src/login_test.swift", "src/HTTPTest.scala"}
+	no := []string{"main.go", "src/latest.py", "contest/x.go", "attestation.go", "docs/guide.md", "testimony.txt", "config/prod.yml",
+		"src/Latest.java", "App/Contest.swift", "src/Attest.kt", "src/Protests.cs", "src/latest.scala"}
 	for _, p := range yes {
 		if !scan.IsTestPath(p) {
 			t.Errorf("%s should be a test path", p)

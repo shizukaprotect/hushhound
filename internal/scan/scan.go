@@ -514,9 +514,9 @@ func containsAny(s string, set map[string]bool) bool {
 
 // testPath matches test code and test data: folders such as test/, tests/, spec/, testdata/,
 // fixtures/, __mocks__/, and file names such as x_test.go, x.test.ts, x.spec.js, test_x.py,
-// x_spec.rb, XTest.java. Secrets there are usually samples, so they are reported as low.
+// x_spec.rb, XTest.java (not Latest.java: there the case decides). Secrets there are usually samples, so they are reported as low.
 var testPath = regexp.MustCompile(`(?i)(^|/)(tests?|__tests__|specs?|testdata|test-data|testing|fixtures?|__fixtures__|test-fixtures|__mocks__|mocks?|e2e)/|` +
-	`(_test\.go|\.(test|spec)\.[cm]?[jt]sx?|_test\.py|_spec\.rb|Tests?\.(java|kt|cs|swift|scala)|_test\.(rs|exs?|dart|cc|cpp|c))$|(^|/)test_[^/]+\.py$`)
+	`(_test\.go|\.(test|spec)\.[cm]?[jt]sx?|_test\.py|_spec\.rb|((?-i:Tests?)|(^|[/_.\-])tests?)\.(java|kt|cs|swift|scala)|_test\.(rs|exs?|dart|cc|cpp|c))$|(^|/)test_[^/]+\.py$`)
 
 // IsTestPath reports whether a slash-separated path looks like test code or test data.
 func IsTestPath(p string) bool { return testPath.MatchString(p) }
