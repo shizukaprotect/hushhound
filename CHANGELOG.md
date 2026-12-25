@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed
+- PGP private keys (`BEGIN PGP PRIVATE KEY BLOCK`) were never reported: the rule's pattern had them, but
+  the keyword that decides whether the pattern runs did not.
+- Base64-encoded values over 4,096 characters were not decoded, so a Kubernetes secret with a
+  4096-bit RSA key was missed, or reported as a generic value if its name looked secret. The
+  limit is now 16,384. Such a key is now a `private-key` finding, new to an existing baseline.
+
 ## [0.18.0] — 2026-12-22
 
 From a full audit of 0.17.0. No format changes; see the first entry about existing baselines.
