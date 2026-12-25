@@ -268,7 +268,8 @@ const header = "\x00hushhound-commit\x00"
 
 // ScanHistory scans the lines added by every commit reachable from the given revisions
 // (default: all branches and tags). Each secret is reported once, at the oldest commit that
-// added it, since that is where it leaked. Merges are compared with their first parent, so a
+// added it, since that is where it leaked; one that is in a test file and elsewhere is reported
+// elsewhere, or --min-severity would hide it with the test file. Merges are compared with their first parent, so a
 // secret added while resolving a conflict, or sitting in a stash, is found too. --text makes
 // git print files it takes for binary; scanDiff does its own check, like a file scan.
 func (s *Scanner) ScanHistory(repo string, revs []string) ([]Finding, error) {
@@ -304,12 +305,15 @@ func (s *Scanner) ScanHistory(repo string, revs []string) ([]Finding, error) {
 	if perr != nil {
 		return nil, perr
 	}
-	// git log prints newest first: keep the last (oldest) sighting of each secret
+	// git log prints newest first: keep the last (oldest) sighting of each secret, among those of
+	// the highest severity
 	byFP := map[string]int{}
 	var uniq []Finding
 	for _, f := range findings {
 		if i, ok := byFP[f.key]; ok {
-			uniq[i] = f
+			if f.Severity.Rank() >= uniq[i].Severity.Rank() {
+				uniq[i] = f
+			}
 			continue
 		}
 		byFP[f.key] = len(uniq)
