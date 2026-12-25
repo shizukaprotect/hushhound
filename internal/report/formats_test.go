@@ -106,6 +106,55 @@ func TestSARIF(t *testing.T) {
 	}
 }
 
+// GitHub takes an alert's severity from its rule, so a first finding in a test file must not make
+// the rule, and with it a live key, look harmless.
+func TestSARIFRuleIsAsSevereAsItsWorstFinding(t *testing.T) {
+	finding := func(rule string, s rules.Severity) scan.Finding {
+		return scan.Finding{RuleID: rule, Severity: s, File: "a.py", Line: 1, Column: 1, Fingerprint: "f"}
+	}
+	var b bytes.Buffer
+	if err := report.SARIF(&b, []scan.Finding{
+		finding("a", rules.Low), finding("a", rules.High), finding("a", rules.Medium),
+		finding("b", rules.Medium), finding("b", rules.Low), finding("c", rules.Low),
+	}, report.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	var log struct {
+		Runs []struct {
+			Tool struct {
+				Driver struct {
+					Rules []struct {
+						ID                   string                 `json:"id"`
+						DefaultConfiguration struct{ Level string } `json:"defaultConfiguration"`
+						Properties           map[string]string      `json:"properties"`
+					} `json:"rules"`
+				} `json:"driver"`
+			} `json:"tool"`
+			Results []struct {
+				Level string `json:"level"`
+			} `json:"results"`
+		} `json:"runs"`
+	}
+	if err := json.Unmarshal(b.Bytes(), &log); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]string{"a": {"error", "8.0"}, "b": {"warning", "5.0"}, "c": {"note", "2.0"}}
+	got := log.Runs[0].Tool.Driver.Rules
+	if len(got) != len(want) {
+		t.Fatalf("%d rules, want %d", len(got), len(want))
+	}
+	for _, r := range got {
+		if w := want[r.ID]; r.DefaultConfiguration.Level != w[0] || r.Properties["security-severity"] != w[1] {
+			t.Errorf("rule %s: %s %s, want %v", r.ID, r.DefaultConfiguration.Level, r.Properties["security-severity"], w)
+		}
+	}
+	for i, level := range []string{"note", "error", "warning", "warning", "note", "note"} {
+		if log.Runs[0].Results[i].Level != level {
+			t.Errorf("result %d: level %s, want %s", i, log.Runs[0].Results[i].Level, level)
+		}
+	}
+}
+
 // Every finding is one workflow command, whatever its file name holds: a line break in a name
 // must not start a second command.
 func TestGitHubAnnotations(t *testing.T) {
