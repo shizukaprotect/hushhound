@@ -271,6 +271,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if n := sc.Packed(); n > 0 {
 		fmt.Fprintf(stderr, "hushhound: note: %d file(s) compressed with xz, bzip2, zstd, 7-Zip or RAR were not scanned; unpack them first\n", n)
 	}
+	if n := sc.Unopened(); n > 0 {
+		fmt.Fprintf(stderr, "hushhound: note: %d archive(s) or compressed file(s) were not opened, since %s reads only text; use \"hushhound scan\" to look inside\n", n, cmd)
+	}
 	if n := sc.Nested(); n > 0 {
 		fmt.Fprintf(stderr, "hushhound: note: %d submodule(s) or nested repositories were not scanned; scan each by its own path\n", n)
 	}

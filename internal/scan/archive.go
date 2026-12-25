@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"regexp"
 	"sort"
 )
 
@@ -81,6 +82,33 @@ func packed(head []byte) bool {
 	return len(head) >= 10 && bytes.HasPrefix(head, []byte("BZh")) && string(head[4:10]) == "1AY&SY"
 }
 
+// appendedZip reports whether a file that starts as something else ends with a zip archive, as a
+// self-extracting program or an executable jar does. A comment after the archive may hide it if it
+// is longer than a kilobyte.
+func appendedZip(f io.ReaderAt, size int64) bool {
+	tail := make([]byte, min(size, 1024))
+	if _, err := f.ReadAt(tail, size-int64(len(tail))); err != nil && err != io.EOF || !bytes.Contains(tail, []byte("PK\x05\x06")) {
+		return false
+	}
+	zr, err := zip.NewReader(f, size)
+	return err == nil && len(zr.File) > 0
+}
+
+// startsPacked reports whether line, the first one of a file in a diff, is the start of an archive or
+// a compressed file.
+func startsPacked(line string) bool {
+	head := []byte(line[:min(len(line), 4096)])
+	kind := sniff(head)
+	if kind == tarArchive && len(head) < 512 {
+		return false // the header of a tar archive has 512 bytes and no line end
+	}
+	return kind != notArchive && opens(kind, head) || packed(head)
+}
+
+// packedNames are the usual names of archives and compressed files, for a diff that does not show
+// how the file starts.
+var packedNames = regexp.MustCompile(`(?i)\.(zip|jar|war|ear|aar|apk|whl|nupkg|docx|xlsx|pptx|tar|t?gz|t?xz|t?bz2|t?zst|7z|rar)$`)
+
 type archiveBudget struct{ left int64 }
 
 func (b *archiveBudget) take(n int64) bool {
@@ -94,6 +122,7 @@ var (
 	errOverlap    = errors.New("entries of this archive overlap, as in a zip bomb; the overlapping ones were skipped")
 	errUnlisted   = errors.New("holds data that its list of entries leaves out; that was not scanned")
 	errEncrypted  = errors.New("encrypted entries were not scanned")
+	errAppended   = Note("a zip archive at its end was not opened; unpack it and scan the files")
 )
 
 // archiveWalk collects what one top-level archive yields.
