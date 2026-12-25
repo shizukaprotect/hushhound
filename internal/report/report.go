@@ -208,6 +208,14 @@ func fileURI(path string) string {
 
 // SARIF writes a SARIF 2.1.0 log.
 func SARIF(w io.Writer, findings []scan.Finding, o Options) error {
+	// a rule is as severe as its most severe finding: GitHub shows every alert with the rule's
+	// severity, and the first finding may be one in a test file
+	worst := map[string]rules.Severity{}
+	for _, f := range findings {
+		if s, ok := worst[f.RuleID]; !ok || f.Severity.Rank() > s.Rank() {
+			worst[f.RuleID] = f.Severity
+		}
+	}
 	ruleSeen := map[string]bool{}
 	var srules []sarifRule
 	results := []sarifResult{}
@@ -216,8 +224,8 @@ func SARIF(w io.Writer, findings []scan.Finding, o Options) error {
 			ruleSeen[f.RuleID] = true
 			srules = append(srules, sarifRule{
 				ID: f.RuleID, ShortDescription: sarifText{f.Description},
-				DefaultConfig: sarifConfig{level(f.Severity)},
-				Properties:    map[string]string{"security-severity": map[rules.Severity]string{rules.High: "8.0", rules.Medium: "5.0", rules.Low: "2.0"}[f.Severity]},
+				DefaultConfig: sarifConfig{level(worst[f.RuleID])},
+				Properties:    map[string]string{"security-severity": map[rules.Severity]string{rules.High: "8.0", rules.Medium: "5.0", rules.Low: "2.0"}[worst[f.RuleID]]},
 			})
 		}
 		msg := f.Description
