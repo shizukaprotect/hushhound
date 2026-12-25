@@ -198,22 +198,58 @@ func (f *Finding) Redacted() string {
 	return "******"
 }
 
-// RedactAll replaces the secrets of findings with what reports may show, also where a file or
-// an author is named after one.
-func RedactAll(fs []Finding) {
-	names := map[string]string{} // secrets that are part of a name, and what to show
+// minNamed is how long a value must be to be looked for in names: a short one is in them by chance.
+const minNamed = 12
+
+// NamedSecret is a secret that is part of a file's or an author's name, and what to show there.
+type NamedSecret struct{ secret, shown string }
+
+// NamedSecrets returns the secrets among fs that occur in the file or author name of any of
+// them. Call it before leaving out findings, since a name may hold the secret of one left out.
+func NamedSecrets(fs []Finding) []NamedSecret {
+	// all names, each once, and the starts of what they contain, so that the time does not grow
+	// with names times secrets
+	var all strings.Builder
+	seen, starts := map[string]bool{}, map[string]bool{}
 	for i := range fs {
-		f := &fs[i]
-		if len(f.Secret) >= 12 && (strings.Contains(f.File, f.Secret) || strings.Contains(f.Author, f.Secret)) {
-			names[f.Secret] = f.Redacted()
+		for _, name := range []string{fs[i].File, fs[i].Author} {
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			all.WriteString(name + "\x00")
+			for at := 0; at+minNamed <= len(name); at++ {
+				starts[name[at:at+minNamed]] = true
+			}
 		}
 	}
+	names := all.String()
+	var out []NamedSecret
+	done := map[string]bool{}
+	for i := range fs {
+		s := fs[i].Secret
+		if len(s) < minNamed || done[s] || !starts[s[:minNamed]] {
+			continue
+		}
+		done[s] = true
+		if strings.Contains(names, s) {
+			out = append(out, NamedSecret{s, fs[i].Redacted()})
+		}
+	}
+	// a secret that contains another one goes first, or part of it would stay
+	sort.SliceStable(out, func(i, j int) bool { return len(out[i].secret) > len(out[j].secret) })
+	return out
+}
+
+// RedactAll replaces the secrets of findings with what reports may show, also where a file or
+// an author is named after one of named.
+func RedactAll(fs []Finding, named []NamedSecret) {
 	for i := range fs {
 		f := &fs[i]
 		f.Secret = f.Redacted()
-		for secret, shown := range names {
-			f.File = strings.ReplaceAll(f.File, secret, shown)
-			f.Author = strings.ReplaceAll(f.Author, secret, shown)
+		for _, n := range named {
+			f.File = strings.ReplaceAll(f.File, n.secret, n.shown)
+			f.Author = strings.ReplaceAll(f.Author, n.secret, n.shown)
 		}
 	}
 }

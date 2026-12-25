@@ -519,6 +519,33 @@ func TestNamesMadeOfSecretsAreRedacted(t *testing.T) {
 	}
 }
 
+// A name may hold a secret that was found in another file, or in one that is left out of the report.
+func TestSecretsInNamesOfOtherFilesAreRedacted(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("path lengths")
+	}
+	tok := td.J("glc", "bt-", td.Rand(1200, 20, td.Alnum))
+	longer := tok + td.Rand(1201, 8, td.Alnum) // must not leave its end behind when tok is replaced
+	dir := gitRepo(t)
+	put(t, "k = \""+tok+"\"\nl = \""+longer+"\"\n", dir, "tests", "a.py") // low in a test file
+	put(t, tokenLine(18), dir, "backup-"+tok, "b.py")
+	put(t, tokenLine(19), dir, "backup-"+longer, "c.py")
+	commitAll(t, dir)
+	for _, cmd := range [][]string{{"scan"}, {"history"}, {"scan", "--min-severity", "high"}, {"history", "--min-severity", "high"}} {
+		for _, format := range []string{"text", "json", "sarif", "github", "markdown", "csv"} {
+			args := append(append([]string{}, cmd...), "--format", format, dir)
+			code, out, _ := runCLI(args...)
+			if code != exitFindings || strings.Contains(out, tok) || strings.Contains(out, longer[len(tok):]) {
+				t.Errorf("%v %s: exit %d, or a token is shown", cmd, format, code)
+			}
+		}
+	}
+	_, out, _ := runCLI("scan", "--no-redact", "--format", "json", dir)
+	if !strings.Contains(out, "backup-"+tok) {
+		t.Error("--no-redact must keep names as they are")
+	}
+}
+
 func TestReportOverALinkToADevice(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no /dev/null")
