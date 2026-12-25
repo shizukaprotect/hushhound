@@ -508,11 +508,19 @@ const fixtureDirs = `(^|/)(tests?|testdata|test-data|test-fixtures|testfixtures|
 func BuiltinPaths() []*PathRule {
 	return []*PathRule{
 		{ID: "dotenv-file", Description: ".env file (usually holds secrets)", Severity: Medium,
-			Pattern: re(`(^|/)\.env(\.[A-Za-z0-9_\-]+)?$`),
-			Except:  re(`(?i)(\.(example|sample|template|dist|defaults?|schema)$|` + fixtureDirs + `)`)},
+			// one or two parts after the name: .env.local, .env.production.local
+			Pattern: re(`(^|/)\.env(\.[A-Za-z0-9_\-]+){0,2}$`),
+			// the last line: with two parts, also .env.example.local, encrypted files and TypeScript
+			// declarations
+			Except: re(`(?i)(\.(example|sample|template|dist|defaults?|schema)$|` + fixtureDirs + `|` +
+				`(^|/)\.env\.((example|sample|template|dist|defaults?|schema)\.[^/]+|[^/.]+\.(gpg|asc|age|enc|encrypted|ts))$)`)},
 		{ID: "private-key-file", Description: "Private key file", Severity: High,
 			Pattern: re(`(^|/)(id_(rsa|dsa|ecdsa|ed25519)|[^/]+\.(pem|key|p12|pfx|jks|keystore|ppk))$`),
-			Except:  re(`(?i)(\.pub$|public|cert|\.crt$|example|sample|` + fixtureDirs + `)`)},
+			// A .pem file under certs/ or public/ is usually a certificate; if it holds a key, the
+			// private-key rule finds that in its text. The other kinds are often binary and nearly
+			// always hold a key, so only their own name counts: public.key, cacerts.jks.
+			Except: re(`(?i)((public|cert).*\.pem$|(public|cert)[^/]*\.key$|public[^/]*$|cacert[^/]*$|` +
+				`(public|cert).*trust[^/]*$|trust[^/]*cert[^/]*$|example|sample|` + fixtureDirs + `)`)},
 		{ID: "credentials-file", Description: "Credentials file", Severity: Medium,
 			Pattern: re(`(^|/)(\.pypirc|\.netrc|\.git-credentials|\.htpasswd|terraform\.tfstate(\.backup)?|service[-_]?account[^/]*\.json)$`),
 			Except:  re(`(?i)` + fixtureDirs)},
