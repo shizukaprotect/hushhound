@@ -655,7 +655,8 @@ func (k *pemKey) fold(f *Finding, text string) {
 	f.key, f.strong = valueKey(f.RuleID, f.Secret+k.body), k.data >= need
 }
 
-// dedupeInFile reports a secret repeated in one file once, at its first line, with a count.
+// dedupeInFile reports a secret repeated in one file once, at its first line, with a count and
+// the highest severity it has on any line (in a comment the classifier gives it a lower one).
 func dedupeInFile(raw []Finding) []Finding {
 	var out []Finding
 	first := map[string]int{}
@@ -666,6 +667,9 @@ func dedupeInFile(raw []Finding) []Finding {
 				out[i].Lines = []int{out[i].Line}
 			}
 			out[i].Occurrences++
+			if f.Severity.Rank() > out[i].Severity.Rank() {
+				out[i].Severity = f.Severity
+			}
 			if out[i].Lines[len(out[i].Lines)-1] != f.Line {
 				out[i].Lines = append(out[i].Lines, f.Line)
 			}

@@ -611,7 +611,9 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
   a warning that says how many were too large, symlinks are not followed, and files are scanned in parallel.
 - **History and staged changes:** hushhound reads `git log -p` and `git diff --cached` and
   scans only added lines, UTF-16 ones too, with two lines around them to recognize a private key
-  replaced under an unchanged header or a string continued on the next line; a merge is compared with its first parent. Every stash is
+  replaced under an unchanged header or a string continued on the next line; a merge is compared with its first parent. A secret
+  is reported once, at the oldest commit that added it; if it is in test files and in others, at the
+  oldest one outside them. Every stash is
   read, and files in `.git` that rewrite the ancestry of commits (grafts, replacement refs, the
   commit-graph cache) are not believed. Git runs with external diff drivers, textconv, pagers, file system monitors and signature
   checks switched off, and with no network transport allowed, so a partial clone's missing
