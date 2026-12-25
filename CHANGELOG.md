@@ -2,12 +2,31 @@
 
 ## [Unreleased]
 
+## [0.18.1] — 2026-12-26
+
+Bug fixes only. Formats do not change, but an existing baseline may show some findings once as new:
+those of the first two entries under "Fixed" and the one under "Changed".
+
+### Security
+- File and author names in reports are redacted against every finding of the scan, before any is
+  filtered out. Until now a name was only compared with its own finding, so a secret found in one
+  file and also part of another file's name could be printed. If you published a report of an older
+  version, look through the names in it.
+
+### Changed
+- `history` reports a secret that is in a test file and elsewhere at the oldest commit outside test
+  files, with that severity. It used to take the oldest commit of all, so `--min-severity medium`
+  could pass although the secret was also in production code.
+
 ### Fixed
 - PGP private keys (`BEGIN PGP PRIVATE KEY BLOCK`) were never reported: the rule's pattern had them, but
   the keyword that decides whether the pattern runs did not.
 - Base64-encoded values over 4,096 characters were not decoded, so a Kubernetes secret with a
   4096-bit RSA key was missed, or reported as a generic value if its name looked secret. The
   limit is now 16,384. Such a key is now a `private-key` finding, new to an existing baseline.
+- SARIF rules carry the severity of their most severe finding, not of the first.
+- `allow.paths` patterns with letters outside ASCII (`türkçe/`) or a leading `/` matched nothing. They
+  now skip what they name, and `/**` is refused like `**`.
 
 ## [0.18.0] — 2026-12-22
 
