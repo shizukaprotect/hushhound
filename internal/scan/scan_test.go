@@ -128,6 +128,18 @@ func TestGlob(t *testing.T) {
 		{"src/*.go", "src/a.go", true},
 		{"src/*.go", "src/x/a.go", false},
 		{"vendor", "vendor/a/b.go", true},
+		{"belgeler/türkçe/", "belgeler/türkçe/a.md", true},
+		{"*.şablon", "a/b.şablon", true},
+		{"文档/**", "文档/a/b.md", true},
+		{"d?ğer/", "diğer/a", true},
+		{"a\xffb/", "a\xffb/c", true},
+		{"/build/", "build/a.js", true},
+		{"/build/", "src/build/a.js", false},
+		{"/vendor", "vendor/a.go", true},
+		{"/vendor", "x/vendor/a.go", false},
+		{"/*.lock", "yarn.lock", true},
+		{"/*.lock", "a/yarn.lock", false},
+		{"/src/**/gen", "src/a/b/gen/x.go", true},
 	}
 	for _, c := range cases {
 		if got := config.Glob(c.glob).MatchString(c.path); got != c.want {

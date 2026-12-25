@@ -11,6 +11,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/shizukaprotect/hushhound/internal/rules"
 )
@@ -225,10 +226,12 @@ func (c *Config) Rules() ([]*rules.Rule, []*rules.PathRule, error) {
 
 // Glob turns a gitignore-style glob into a regexp over slash-separated paths:
 // "*" matches within one segment, "**" across segments, "?" one character. A pattern
-// without "/" matches the base name anywhere ("*.min.js").
+// without "/" matches the base name anywhere ("*.min.js"); a leading "/" ties it to the scanned
+// directory ("/build/").
 func Glob(g string) *regexp.Regexp {
 	g = strings.TrimPrefix(g, "./")
 	anywhere := !strings.Contains(strings.TrimSuffix(g, "/"), "/")
+	g = strings.TrimPrefix(g, "/")
 	dir := strings.HasSuffix(g, "/")
 	g = strings.TrimSuffix(g, "/")
 	var b strings.Builder
@@ -254,7 +257,10 @@ func Glob(g string) *regexp.Regexp {
 		case '?':
 			b.WriteString("[^/]")
 		default:
-			b.WriteString(regexp.QuoteMeta(string(c)))
+			// byte by byte would break up letters outside ASCII
+			r, n := utf8.DecodeRuneInString(g[i:])
+			b.WriteString(regexp.QuoteMeta(string(r)))
+			i += n - 1
 		}
 	}
 	if dir {

@@ -38,6 +38,7 @@ func TestMistakesAreErrors(t *testing.T) {
 		`{"disable": []} {"disable": ["jwt"]}`,
 		// patterns that leave nothing to scan
 		`{"allow": {"paths": ["**"]}}`, `{"allow": {"paths": ["*"]}}`, `{"allow": {"paths": ["**/*"]}}`,
+		`{"allow": {"paths": ["/**"]}}`, `{"allow": {"paths": ["/**/*"]}}`,
 		// patterns that silence every value
 		`{"allow": {"regexes": ["."]}}`, `{"allow": {"regexes": [".+"]}}`, `{"allow": {"regexes": [".{8,}"]}}`, `{"allow": {"regexes": ["(?i)[a-z0-9]"]}}`,
 		// ids end up in every report, Markdown included

@@ -373,7 +373,7 @@ lines that were allowed, and rules that were switched off.
 | Field | Meaning |
 | --- | --- |
 | `disable` | Rule IDs to switch off (see `hushhound rules`); `ml-secret` switches the classifier off |
-| `allow.paths` | Files to skip, as gitignore-style globs |
+| `allow.paths` | Files to skip, as gitignore-style globs; a leading `/` means the root of the scan (`/build/`) |
 | `allow.regexes` | Drop a finding when the secret matches one of these |
 | `rules` | Your own rules: `regex` is required, `group` picks the capture group holding the secret, lowercase `keywords` make it fast, `"entropy": true` also requires a random-looking value |
 | `max_file_size` | Skip larger files, in bytes (default 5 MiB) |
