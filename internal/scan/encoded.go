@@ -13,8 +13,8 @@ import (
 // baseline that accepts the plain secret accepts the encoded one too.
 
 const (
-	minBase64 = 20 // 15 bytes decoded: shorter values hold no token format
-	maxBase64 = 4096
+	minBase64 = 20    // 15 bytes decoded: shorter values hold no token format
+	maxBase64 = 16384 // a PEM file with an 8192-bit RSA key encodes to about 8,600
 )
 
 func base64Byte(c byte) bool { return base64Set[c] }

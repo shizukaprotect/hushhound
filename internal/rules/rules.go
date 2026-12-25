@@ -393,7 +393,7 @@ func core() []*Rule {
 		{ID: "telegram-bot-token", Description: "Telegram bot token", Severity: High,
 			Keywords: []string{":aa"}, Regex: re(`\b([0-9]{8,10}:AA[A-Za-z0-9_\-]{33})\b`), Group: 1},
 		{ID: "private-key", Description: "Private key (PEM)", Severity: High,
-			Keywords: []string{"private key-----"},
+			Keywords: []string{"private key-----", "private key block-----"}, // the second is PGP's
 			Regex:    re(`(-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----)`), Group: 1},
 		{ID: "jwt", Description: "JSON Web Token", Severity: Medium,
 			Keywords: []string{"eyj"}, Regex: re(`\b(eyJ[A-Za-z0-9_\-]{10,}\.eyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{20,})`), Group: 1},
