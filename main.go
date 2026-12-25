@@ -274,6 +274,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if n := sc.Nested(); n > 0 {
 		fmt.Fprintf(stderr, "hushhound: note: %d submodule(s) or nested repositories were not scanned; scan each by its own path\n", n)
 	}
+	if cmd != "staged" {
+		for _, g := range cfg.Allow.Paths {
+			if strings.HasPrefix(g, "!") {
+				fmt.Fprintf(stderr, "hushhound: warning: allow.paths in %s: %s is taken as a file name that starts with \"!\"; it does not bring back what another pattern skips\n", report.Clean(cfgPath), report.Clean(g))
+			}
+		}
+	}
 	if n := sc.Excluded(); n > 0 && cmd != "staged" {
 		fmt.Fprintf(stderr, "hushhound: note: %d path(s) skipped because of allow.paths in %s\n", n, report.Clean(cfgPath))
 	}

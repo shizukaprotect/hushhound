@@ -140,6 +140,8 @@ func TestGlob(t *testing.T) {
 		{"/*.lock", "yarn.lock", true},
 		{"/*.lock", "a/yarn.lock", false},
 		{"/src/**/gen", "src/a/b/gen/x.go", true},
+		{"pages/[id].js", "pages/[id].js", true},
+		{"pages/[id].js", "pages/i.js", false},
 	}
 	for _, c := range cases {
 		if got := config.Glob(c.glob).MatchString(c.path); got != c.want {
