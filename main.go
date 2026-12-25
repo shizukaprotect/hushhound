@@ -293,6 +293,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		verifyFindings(findings, stderr)
 	}
 
+	named := scan.NamedSecrets(findings) // before any finding is left out
 	rank := map[rules.Severity]int{rules.Low: 0, rules.Medium: 1, rules.High: 2}
 	kept := findings[:0]
 	for _, f := range findings {
@@ -323,7 +324,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if !o.noRedact {
-		scan.RedactAll(findings)
+		scan.RedactAll(findings, named)
 	}
 
 	if o.format == "sarif" || o.format == "github" {
