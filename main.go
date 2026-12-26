@@ -438,6 +438,13 @@ func listRules(args []string, w, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	format := fs.String("format", "text", "text or json")
 	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return exitClean
+		}
+		return exitError
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintf(stderr, "hushhound rules: takes no arguments, got %q\n", fs.Arg(0))
 		return exitError
 	}
 	type ruleInfo struct {
@@ -481,9 +488,24 @@ func listRules(args []string, w, stderr io.Writer) int {
 const hookMarker = "# installed by hushhound"
 
 func installHook(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("install-hook", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Usage = func() {
+		fmt.Fprint(stderr, "Usage: hushhound install-hook [repo]\n\nInstalls a git pre-commit hook that runs \"hushhound staged\" in repo (default: .).\n")
+	}
+	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return exitClean
+		}
+		return exitError
+	}
+	if fs.NArg() > 1 {
+		fmt.Fprintf(stderr, "hushhound install-hook: takes one repository, got %d\n", fs.NArg())
+		return exitError
+	}
 	repo := "."
-	if len(args) > 0 {
-		repo = args[0]
+	if fs.NArg() > 0 {
+		repo = fs.Arg(0)
 	}
 	out, err := exec.Command("git", "-C", repo, "rev-parse", "--git-path", "hooks").Output()
 	if err != nil {
