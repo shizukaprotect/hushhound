@@ -227,7 +227,8 @@ func (c *Config) Rules() ([]*rules.Rule, []*rules.PathRule, error) {
 // Glob turns a gitignore-style glob into a regexp over slash-separated paths:
 // "*" matches within one segment, "**" across segments, "?" one character. A pattern
 // without "/" matches the base name anywhere ("*.min.js"); a leading "/" ties it to the scanned
-// directory ("/build/").
+// directory ("/build/"). Brackets stand for themselves, as in the route file "pages/[id].js", and
+// so does "!".
 func Glob(g string) *regexp.Regexp {
 	g = strings.TrimPrefix(g, "./")
 	anywhere := !strings.Contains(strings.TrimSuffix(g, "/"), "/")
