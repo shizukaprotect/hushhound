@@ -2,6 +2,30 @@
 
 ## [Unreleased]
 
+## [0.18.2] — 2026-12-26
+
+Bug fixes only. Formats do not change. Projects that were clean may get new findings, and an existing
+baseline may show some findings once as new; the entries below say which.
+
+### Changed
+- `install-hook` and `rules` refuse extra arguments and unknown flags, which they used to ignore.
+
+### Fixed
+- `url-credentials` finds passwords in URLs without a user name (`redis://:password@host`) and with a
+  capitalised scheme (`Postgres://`). An existing baseline may show other passwords in the same file
+  once as new.
+- Google, SendGrid and Telegram tokens and 20-character GitLab tokens that end in a dash were missed;
+  longer GitLab and OpenAI tokens were reported without that dash, and are new to an existing baseline.
+- `.env` files with two parts after the name (`.env.production.local`) are flagged.
+- Key files such as `certs/client.p12` are flagged: `cert` or `public` in a folder's name now exempts
+  only `.pem` files.
+- `Latest.java`, `Contest.swift` and similar names no longer count as test files, which lowered their
+  findings to low. With `--min-severity medium` such findings now show up.
+- `history` and `staged` say how many archives and compressed files they did not open, and `scan`
+  mentions a zip archive at the end of another file, such as a self-extracting program.
+- A pattern in `allow.paths` that starts with `!` gives a warning: it does not bring files back.
+- `hushhound rules -h` and `install-hook -h` exit 0.
+
 ## [0.18.1] — 2026-12-26
 
 Bug fixes only. Formats do not change, but an existing baseline may show some findings once as new:
