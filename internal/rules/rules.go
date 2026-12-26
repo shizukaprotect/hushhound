@@ -324,6 +324,10 @@ func plausibleSQLPassword(v string) bool {
 	return strings.ContainsAny(strings.ToLower(v), "0123456789!#&+-_.,^~") || ClassChanges(v) >= 0.3
 }
 
+// tokenEnd ends a token of fixed length whose last character may be a dash. After a dash, \b would
+// ask for a letter or digit, so it misses such a token exactly where it ends.
+const tokenEnd = `(?:$|[^A-Za-z0-9_])`
+
 // re compiles with a word boundary that also works next to quotes, '=' and ':'.
 func re(expr string) *regexp.Regexp { return regexp.MustCompile(expr) }
 
@@ -364,7 +368,7 @@ func core() []*Rule {
 		{ID: "github-token", Description: "GitHub OAuth, app or refresh token", Severity: High,
 			Keywords: []string{"gho_", "ghu_", "ghs_", "ghr_"}, Regex: re(`\b(gh[ousr]_[A-Za-z0-9]{36})\b`), Group: 1},
 		{ID: "gitlab-pat", Description: "GitLab personal access token", Severity: High,
-			Keywords: []string{"glpat-"}, Regex: re(`\b(glpat-[A-Za-z0-9_\-]{20,})\b`), Group: 1},
+			Keywords: []string{"glpat-"}, Regex: re(`\b(glpat-[A-Za-z0-9_\-]{20,})`), Group: 1},
 		{ID: "aws-access-key-id", Description: "AWS access key ID", Severity: High,
 			Keywords: []string{"akia", "asia"}, Regex: re(`\b((?:AKIA|ASIA)[A-Z2-7]{16})\b`), Group: 1,
 			Check: func(s string) bool { return !strings.HasSuffix(s, "EXAMPLE") }},
@@ -372,7 +376,7 @@ func core() []*Rule {
 			Keywords: []string{"aws", "secret_access_key", "secretaccesskey"},
 			Regex:    re(`(?i)aws.{0,20}?secret.{0,20}?['"=:\s]\s*['"]?([A-Za-z0-9/+]{40})(?:['"\s,;]|$)`), Group: 1, Entropy: true},
 		{ID: "google-api-key", Description: "Google API key", Severity: High,
-			Keywords: []string{"aiza"}, Regex: re(`\b(AIza[0-9A-Za-z_\-]{35})\b`), Group: 1},
+			Keywords: []string{"aiza"}, Regex: re(`\b(AIza[0-9A-Za-z_\-]{35})` + tokenEnd), Group: 1},
 		{ID: "slack-token", Description: "Slack token", Severity: High,
 			Keywords: []string{"xox"}, Regex: re(`\b(xox[abposr]-[0-9A-Za-z\-]{10,})\b`), Group: 1},
 		{ID: "slack-webhook", Description: "Slack incoming webhook URL", Severity: Medium,
@@ -383,7 +387,7 @@ func core() []*Rule {
 			Keywords: []string{"sk_live_", "rk_live_"}, Regex: re(`\b((?:sk|rk)_live_[0-9A-Za-z]{24,})\b`), Group: 1},
 		{ID: "openai-api-key", Description: "OpenAI API key", Severity: High,
 			Keywords: []string{"sk-proj-", "sk-svcacct-", "sk-admin-", "t3blbkfj"},
-			Regex:    re(`\b(sk-(?:proj|svcacct|admin)-[A-Za-z0-9_\-]{40,}|sk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20})\b`), Group: 1},
+			Regex:    re(`\b(sk-(?:proj|svcacct|admin)-[A-Za-z0-9_\-]{40,}|sk-[A-Za-z0-9]{20}T3BlbkFJ[A-Za-z0-9]{20}\b)`), Group: 1},
 		{ID: "anthropic-api-key", Description: "Anthropic API key", Severity: High,
 			Keywords: []string{"sk-ant-"}, Regex: re(`\b(sk-ant-(?:api|admin)\d{2}-[A-Za-z0-9_\-]{80,})`), Group: 1},
 		{ID: "npm-token", Description: "npm access token", Severity: High,
@@ -391,11 +395,11 @@ func core() []*Rule {
 		{ID: "pypi-token", Description: "PyPI upload token", Severity: High,
 			Keywords: []string{"pypi-ageichlwas5vcmc"}, Regex: re(`\b(pypi-AgEIcHlwaS5vcmc[A-Za-z0-9_\-]{50,})`), Group: 1},
 		{ID: "sendgrid-api-key", Description: "SendGrid API key", Severity: High,
-			Keywords: []string{"sg."}, Regex: re(`\b(SG\.[A-Za-z0-9_\-]{22}\.[A-Za-z0-9_\-]{43})\b`), Group: 1},
+			Keywords: []string{"sg."}, Regex: re(`\b(SG\.[A-Za-z0-9_\-]{22}\.[A-Za-z0-9_\-]{43})` + tokenEnd), Group: 1},
 		{ID: "twilio-api-key", Description: "Twilio API key", Severity: High,
 			Keywords: []string{"sk"}, Regex: re(`(SK[0-9a-f]{32})(?:$|[^A-Za-z0-9_])`), Group: 1, Glued: wordBytes},
 		{ID: "telegram-bot-token", Description: "Telegram bot token", Severity: High,
-			Keywords: []string{":aa"}, Regex: re(`\b([0-9]{8,10}:AA[A-Za-z0-9_\-]{33})\b`), Group: 1},
+			Keywords: []string{":aa"}, Regex: re(`\b([0-9]{8,10}:AA[A-Za-z0-9_\-]{33})` + tokenEnd), Group: 1},
 		{ID: "private-key", Description: "Private key (PEM)", Severity: High,
 			Keywords: []string{"private key-----", "private key block-----"}, // the second is PGP's
 			Regex:    re(`(-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----)`), Group: 1},
