@@ -282,6 +282,7 @@ type Scanner struct {
 
 	tooLarge atomic.Int64 // files not scanned because of their size
 	packed   atomic.Int64 // files compressed in a format hushhound cannot read
+	unopened sync.Map     // paths of archives and compressed files that a diff showed
 	nested   atomic.Int64 // submodules and other repositories inside the scanned one
 	skipped  sync.Map     // paths left out because of allow.paths
 	silenced sync.Map     // values left out because of allow.regexes
@@ -757,6 +758,8 @@ func (s *Scanner) scanFile(path, display string) ([]Finding, error) {
 		unreadable = fmt.Errorf("%s: %w", filepath.ToSlash(display), errUnreadable)
 	} else if kind == notArchive && packed(head[:n]) {
 		s.packed.Add(1) // and read on: text can start like this, and what is packed is binary
+	} else if kind == notArchive && !s.NoArchives && appendedZip(f, info.Size()) {
+		unreadable = fmt.Errorf("%s: %w", filepath.ToSlash(display), errAppended)
 	}
 	if info.Size() > s.MaxFileSize {
 		s.tooLarge.Add(1)
@@ -894,6 +897,10 @@ func (s *Scanner) TooLarge() int64 { return s.tooLarge.Load() }
 // Packed is how many files were left out because they are compressed with xz, bzip2, zstd, 7-Zip
 // or RAR, which hushhound does not read.
 func (s *Scanner) Packed() int64 { return s.packed.Load() }
+
+// Unopened is how many archives and compressed files ScanHistory or ScanStaged came across, by
+// path. They read text only.
+func (s *Scanner) Unopened() int { return size(&s.unopened) }
 
 // Nested is how many submodules and other repositories inside the scanned one were left out.
 func (s *Scanner) Nested() int64 { return s.nested.Load() }

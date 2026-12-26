@@ -437,6 +437,7 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 		content  int      // index in out of the current file's first content finding
 		fromTop  bool     // the current hunk starts at the file's first line
 		nulTop   bool     // so did the one with the first NUL byte
+		first    bool     // the next line is the file's first
 		mixed    bool     // the current file has NUL bytes, but not at its top
 	)
 	// dropContent removes what was found in a file that turned out to be binary; the finding on
@@ -514,9 +515,17 @@ func (s *Scanner) scanDiff(r io.Reader, withCommits bool) ([]Finding, error) {
 			endHunk()
 			newLine = hunkStart(line)
 			fromTop = inHeader && newLine <= 1
+			first = fromTop
+			if inHeader && !fromTop && !skip && packedNames.MatchString(file) {
+				s.unopened.Store(file, true)
+			}
 			inHeader = false
 		case !inHeader && (strings.HasPrefix(line, "+") || strings.HasPrefix(line, " ")) && file != "" && !skip:
 			isNew := line[0] == '+'
+			if first && startsPacked(line[1:]) {
+				s.unopened.Store(file, true)
+			}
+			first = false
 			hadNUL := text.nul
 			added, isBinary := text.next(line[1:])
 			if text.nul && !hadNUL {

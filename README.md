@@ -611,7 +611,8 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
   a warning that says how many were too large, symlinks are not followed, and files are scanned in parallel.
 - **History and staged changes:** hushhound reads `git log -p` and `git diff --cached` and
   scans only added lines, UTF-16 ones too, with two lines around them to recognize a private key
-  replaced under an unchanged header or a string continued on the next line; a merge is compared with its first parent. A secret
+  replaced under an unchanged header or a string continued on the next line. Archives are not
+  opened, only counted in a note. A merge is compared with its first parent. A secret
   is reported once, at the oldest commit that added it; if it is in test files and in others, at the
   oldest one outside them. Every stash is
   read, and files in `.git` that rewrite the ancestry of commits (grafts, replacement refs, the
@@ -640,7 +641,8 @@ against their providers. **Choose gitleaks** for a long track record. Running tw
 - **Archives:** recognized by their first bytes, not their names, so `docker save` layers
   count. Up to three levels deep; at most 1 GiB, or 200 times the archive's size if that is less (but
   never less than 64 MiB), is scanned, and 4 GiB decompressed. A warning says when something is left
-  out: encrypted, damaged or overlapping entries, unknown compression. xz, bzip2, zstd, 7-Zip and RAR
+  out: encrypted, damaged or overlapping entries, unknown compression. A zip at the end of another
+  file (a self-extracting program) is mentioned, not read. xz, bzip2, zstd, 7-Zip and RAR
   files are counted, not read. Entries are streamed: an entry
   larger than `max_file_size` is skipped after a look at its first bytes unless it is itself an
   archive, and a nested zip over 32 MiB goes through a temporary file. A 400 KB zip bomb that
