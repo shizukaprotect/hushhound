@@ -2,28 +2,28 @@
 class Hushhound < Formula
   desc "Fast secret scanner for code and git history"
   homepage "https://github.com/shizukaprotect/hushhound"
-  version "0.18.1"
+  version "0.18.2"
   license "MIT"
 
   on_macos do
     on_arm do
-      url "https://github.com/shizukaprotect/hushhound/releases/download/v0.18.1/hushhound_0.18.1_darwin_arm64.tar.gz"
-      sha256 "617bba6207c27c805fec2c1656e364058af61b54035c573a72c1360a912d6f79"
+      url "https://github.com/shizukaprotect/hushhound/releases/download/v0.18.2/hushhound_0.18.2_darwin_arm64.tar.gz"
+      sha256 "afe91971afab2c52f8e1dfbedc7d7384aefc14b9648cfd81bf9e53a341ff7143"
     end
     on_intel do
-      url "https://github.com/shizukaprotect/hushhound/releases/download/v0.18.1/hushhound_0.18.1_darwin_amd64.tar.gz"
-      sha256 "8bbf2762607538f5a1947f04e6f380c4a52376d1e17c756158837bdc5b5de7c1"
+      url "https://github.com/shizukaprotect/hushhound/releases/download/v0.18.2/hushhound_0.18.2_darwin_amd64.tar.gz"
+      sha256 "1f63c4a5dbec66c4c9ae004c499a8615e36d02552b897ad830394da81845608b"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/shizukaprotect/hushhound/releases/download/v0.18.1/hushhound_0.18.1_linux_arm64.tar.gz"
-      sha256 "a51e916584e9ca824da0af10e81ce5f394bbbc98f774e6cb35605f86c17d959d"
+      url "https://github.com/shizukaprotect/hushhound/releases/download/v0.18.2/hushhound_0.18.2_linux_arm64.tar.gz"
+      sha256 "51eca7b718530b5fd62c059491ce9c72f68aa6f4ba1bc1d5751dac985ea5f914"
     end
     on_intel do
-      url "https://github.com/shizukaprotect/hushhound/releases/download/v0.18.1/hushhound_0.18.1_linux_amd64.tar.gz"
-      sha256 "3cac0e13fc160efd92b54c9dca71aec87995e38646c53c6a710507e9e84205af"
+      url "https://github.com/shizukaprotect/hushhound/releases/download/v0.18.2/hushhound_0.18.2_linux_amd64.tar.gz"
+      sha256 "ad9f618270e3a7930223d2207b2fd44da0c2b8f0fdfa5a306e718fa5bfaec575"
     end
   end
 
