@@ -31,6 +31,31 @@ func leakyDir(t *testing.T) (string, string) {
 	return dir, tok
 }
 
+func TestRulesAndInstallHookErrorPaths(t *testing.T) {
+	if code, _, errOut := runCLI("rules", "--format", "xml"); code != exitError || !strings.Contains(errOut, `unknown format "xml"`) {
+		t.Fatalf("rules --format xml: code %d, stderr %q", code, errOut)
+	}
+	if code, _, errOut := runCLI("rules", "--nope"); code != exitError || errOut == "" {
+		t.Fatalf("rules --nope: code %d, stderr %q", code, errOut)
+	}
+	if code, _, errOut := runCLI("install-hook", t.TempDir()); code != exitError || !strings.Contains(errOut, "is not a git repository") {
+		t.Fatalf("install-hook outside a git repository: code %d, stderr %q", code, errOut)
+	}
+	repo := t.TempDir()
+	if out, err := exec.Command("git", "init", repo).CombinedOutput(); err != nil {
+		t.Skipf("git init: %v\n%s", err, out)
+	}
+	if err := os.RemoveAll(filepath.Join(repo, ".git", "hooks")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, ".git", "hooks"), []byte("not a directory\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errOut := runCLI("install-hook", repo); code != exitError || errOut == "" {
+		t.Fatalf("install-hook with hooks as a file: code %d, stderr %q", code, errOut)
+	}
+}
+
 func TestExitCodesAndRedaction(t *testing.T) {
 	dir, tok := leakyDir(t)
 	code, out, _ := runCLI("scan", "--no-git", dir)
