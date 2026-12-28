@@ -15,6 +15,8 @@ func TestURLCredentialForms(t *testing.T) {
 		`url = "rediss://:` + pw + `@10.0.0.5:6380"`,
 		"Postgres://app:" + pw + "@db.internal/app",
 		"HTTPS://bob:" + pw + "@git.internal/x.git",
+		"postgres://app:" + pw + "@[2001:db8::10]/app", // an IPv6 literal host
+		"redis://:" + pw + "@[::ffff:10.0.0.5]:6379/0",
 	} {
 		var got []string
 		for _, r := range rules.Builtin() {
@@ -37,6 +39,8 @@ func TestURLCredentialForms(t *testing.T) {
 		"redis://:<password>@cache.internal",
 		"redis://:6379@cache", // a port, too short for a password
 		"Postgres://app:" + pw + "@LOCALHOST/app",
+		"redis://:" + pw + "@[::1]:6379", // loopback, in brackets
+		"redis://:" + pw + "@[0:0:0:0:0:0:0:1]:6379",
 		"cvs://:pserver:anoncvs@cvs.internal:/cvs/src", // the access method and the user
 		"see http://::1/ and mail me@host.internal",
 	} {

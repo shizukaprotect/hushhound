@@ -267,7 +267,7 @@ func basicCredentials(v string) bool {
 
 // localHosts matches a URL whose host is this machine or a name reserved for examples and
 // tests (RFC 2606, RFC 6761): credentials for those reach nothing outside a developer's laptop.
-var localHosts = regexp.MustCompile(`(?i)@(?:localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|[a-z0-9.\-]*\.?example(?:\.(?:com|org|net))?|[a-z0-9.\-]+\.(?:test|local|invalid|localhost))$`)
+var localHosts = regexp.MustCompile(`(?i)@(?:localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[(?:0*:){1,7}0*1?\]|[a-z0-9.\-]*\.?example(?:\.(?:com|org|net))?|[a-z0-9.\-]+\.(?:test|local|invalid|localhost))$`)
 
 // noURLPassword matches URLs whose "password" protects nothing: localHosts, and CVS roots written as
 // URLs, where the first word is the access method and the second the user (cvs://:pserver:anoncvs@host).
@@ -451,7 +451,7 @@ func core() []*Rule {
 		{ID: "url-credentials", Description: "Password in a connection URL", Severity: High,
 			Keywords: []string{"://"},
 			// the user name may be missing (redis://:password@host), and a scheme is written in any case
-			Regex: re(`\b(?:[A-Za-z][A-Za-z0-9+.\-]*)://[^\s:/@'"]*:([^\s/@'"]{6,})@[A-Za-z0-9.\-]+`), Group: 1,
+			Regex: re(`\b(?:[A-Za-z][A-Za-z0-9+.\-]*)://[^\s:/@'"]*:([^\s/@'"]{6,})@(?:[A-Za-z0-9.\-]+|\[[0-9A-Fa-f:.%]+\])`), Group: 1,
 			Check:  func(s string) bool { return !IsPlaceholder(s) && !strings.HasPrefix(s, "$") },
 			Reject: noURLPassword},
 		{ID: "azure-storage-key", Description: "Azure storage account key", Severity: High,
