@@ -440,3 +440,23 @@ func TestOnlyAChosenConfigSendsKeys(t *testing.T) {
 		t.Errorf("a key was checked without --verify:\n%s", out)
 	}
 }
+
+// A baseline says a finding is known and accepted, so its key is not sent to its provider
+// to be checked; writing a baseline reports nothing, so nothing is checked then either.
+func TestVerifySkipsBaselineFindings(t *testing.T) {
+	dir := t.TempDir()
+	cfg := filepath.Join(dir, "cfg.json")
+	put(t, `{"disable": ["ml-secret"], "rules": [{"id": "corp", "regex": "corp_[a-z0-9]+",
+		"verify": {"url": "https://127.0.0.1:1/{secret}", "live": "status == 200"}}]}`, dir, "cfg.json")
+	put(t, "x corp_abc123\n", dir, "a.txt")
+	baseline := filepath.Join(dir, "baseline.json")
+	if code, _, errs := runCLI("scan", "--no-git", "--config", cfg, "--write-baseline", baseline, dir); code != exitClean {
+		t.Fatalf("write-baseline: exit %d, stderr %q", code, errs)
+	}
+	if code, _, errs := runCLI("scan", "--no-git", "--verify", "--config", cfg, "--write-baseline", baseline, dir); code != exitClean || strings.Contains(errs, "checked") {
+		t.Errorf("writing a baseline checked a key: exit %d, stderr %q", code, errs)
+	}
+	if code, out, errs := runCLI("scan", "--no-git", "--verify", "--config", cfg, "--baseline", baseline, dir); code != exitClean || strings.Contains(errs, "checked") {
+		t.Errorf("a baselined key was checked: exit %d, stdout %q, stderr %q", code, out, errs)
+	}
+}

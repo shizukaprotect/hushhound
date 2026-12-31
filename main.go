@@ -300,27 +300,25 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	if o.verify || o.access {
-		custom := cfg.Verifiers()
-		if o.configPath == "" && len(custom) > 0 {
-			// the scanned directory brought this config along and could name any server
-			fmt.Fprintf(stderr, "hushhound: note: the verify checks of %d rule(s) in %s were not used; to send keys where they say, name the file with --config\n", len(custom), report.Clean(cfgPath))
-			custom = nil
-		}
-		verifyFindings(findings, custom, o.access, stderr)
-	}
-
 	named := scan.NamedSecrets(findings) // before any finding is left out
 	rank := map[rules.Severity]int{rules.Low: 0, rules.Medium: 1, rules.High: 2}
-	kept := findings[:0]
-	for _, f := range findings {
-		if rank[f.Severity] >= minRank {
-			kept = append(kept, f)
+	// atLeast drops the findings below --min-severity. It runs after --verify, so a key the
+	// provider accepts is raised to high and shown even if it was found at a lower severity.
+	atLeast := func() {
+		kept := findings[:0]
+		for _, f := range findings {
+			if rank[f.Severity] >= minRank {
+				kept = append(kept, f)
+			}
 		}
+		findings = kept
 	}
-	findings = kept
 
+	// The baseline is applied, and a new one written, before --verify: a finding the
+	// baseline accepts is not reported, so its key is not sent to its provider either,
+	// and writing a baseline reports nothing that a check could change.
 	if o.writeBaseline != "" {
+		atLeast()
 		if err := scan.WriteBaseline(o.writeBaseline, findings); err != nil {
 			fmt.Fprintln(stderr, "hushhound:", cleanLines(err.Error()))
 			return exitError
@@ -340,6 +338,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stderr, "hushhound: note: %d finding(s) shown are in the baseline, but there are now more passwords in the same place than it covers, and hushhound cannot tell which one is new\n", unsure)
 		}
 	}
+
+	if o.verify || o.access {
+		custom := cfg.Verifiers()
+		if o.configPath == "" && len(custom) > 0 {
+			// the scanned directory brought this config along and could name any server
+			fmt.Fprintf(stderr, "hushhound: note: the verify checks of %d rule(s) in %s were not used; to send keys where they say, name the file with --config\n", len(custom), report.Clean(cfgPath))
+			custom = nil
+		}
+		verifyFindings(findings, custom, o.access, stderr)
+	}
+	atLeast()
 	if !o.noRedact {
 		scan.RedactAll(findings, named)
 	}
